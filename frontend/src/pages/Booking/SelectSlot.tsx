@@ -1,3 +1,4 @@
+import { useBookingDates } from './useBookingDates';
 import { uniqueAvailableTimes } from './availableTimes';
 import { track } from '../../telemetry';
 import { useRef } from 'react';
@@ -20,7 +21,8 @@ interface SelectSlotProps {
 const SelectSlot = ({ onNext, onBack }: SelectSlotProps) => {
   const { state, setAddOns, setSlot, setGuests, setHold, setTherapist, setAvailabilityDate } = useBookingFlow();
   const preferred = state.therapistType ? 'type:' + state.therapistType : state.therapistId || '';
-  const date = state.availabilityDate ?? new Date().toLocaleDateString('en-CA');
+  const { today, last } = useBookingDates(state.spaId);
+  const date = state.availabilityDate && state.availabilityDate >= today && state.availabilityDate <= last ? state.availabilityDate : today;
   const reserving = useRef(false);
   const chosen = state.addOns ?? [];
   const addOnIds = chosen.map((a) => a.id);
@@ -197,7 +199,8 @@ const SelectSlot = ({ onNext, onBack }: SelectSlotProps) => {
           disabled={hold.isPending}
           label="Date"
           value={date}
-          min={new Date().toLocaleDateString('en-CA')}
+          min={today}
+          max={last}
           onChange={(e) => setAvailabilityDate(e.target.value)}
         />
       </div>

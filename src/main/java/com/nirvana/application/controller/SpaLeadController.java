@@ -3,6 +3,7 @@ package com.nirvana.application.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.nirvana.application.security.SecurityUtils;
 import com.nirvana.application.service.LeadOnboardingService;
+import com.nirvana.application.service.impl.BookingWindow;
 import com.nirvana.application.service.SpaLeadService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
@@ -41,7 +42,7 @@ public class SpaLeadController {
     /** Publishes consented imports with standard editable inventory. */
     @PostMapping("/onboard")
     public LeadOnboardingService.Result onboard(@Valid @RequestBody OnboardRequest body) {
-        return onboarding.onboard(body.leadIds(), body.days() == null ? 30 : body.days(), SecurityUtils.getCurrentUserId());
+        return onboarding.onboard(body.leadIds(), BookingWindow.days(body.days()), SecurityUtils.getCurrentUserId());
     }
 
     @GetMapping

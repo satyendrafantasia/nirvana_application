@@ -8,6 +8,7 @@ export interface Spa {
   closeTimeLocal?: string;
   workingDays?: string[];
   timezone?: string;
+  maxAdvanceBookingDays?: number;
   city?: string;
   rating?: number;
   reviewCount?: number;

@@ -45,7 +45,7 @@ export function OnboardLeads({ ready }: { ready: number }) {
   const [confirmed, setConfirmed] = useState(false);
   const run = useMutation({
     mutationFn: async () =>
-      (await client.post<OnboardResult>('/api/admin/spa-leads/onboard', { leadIds: [], permissionConfirmed: true, days: 30 }, { timeout: 600000 })).data,
+      (await client.post<OnboardResult>('/api/admin/spa-leads/onboard', { leadIds: [], permissionConfirmed: true }, { timeout: 600000 })).data,
     onSuccess: () => {
       setConfirmed(false);
       void qc.invalidateQueries({ queryKey: ['spa-leads'] });

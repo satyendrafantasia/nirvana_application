@@ -157,7 +157,7 @@ public class SpaReadService {
                 spa.getTaxPercent(),
                 full ? spa.getCommissionPct() : null,
                 spa.getMaxConcurrentServices(),
-                spa.getMaxAdvanceBookingDays(),
+                BookingWindow.days(spa.getMaxAdvanceBookingDays()),
                 spa.getMinNoticeMinutes(),
 
                 formatTime(spa.getOpenTimeLocal()),

@@ -1,4 +1,5 @@
 package com.nirvana.application.groups;
+import com.nirvana.application.service.impl.BookingWindow;
 
 import com.nirvana.application.model.Closure;
 import com.nirvana.application.model.Slot;
@@ -56,6 +57,7 @@ public class GroupAvailability {
         Spa spa = spas.findById(spaId).orElseThrow(() -> new EntityNotFoundException("Spa not found"));
         validate(spa, guests);
         ZoneId zone = TherapistRoster.zone(spa);
+        if (!date.isBefore(BookingWindow.endExclusive(spa))) return List.of();
         OffsetDateTime from = date.atStartOfDay(zone).toOffsetDateTime();
         OffsetDateTime to = date.plusDays(1).atStartOfDay(zone).toOffsetDateTime();
         for (Long service : distinctServices(guests)) availability.prepareStandardSlots(spa, date, 1, service);
@@ -79,6 +81,8 @@ public class GroupAvailability {
      */
     public Plan plan(Spa spa, OffsetDateTime start, List<GuestRequest> guests, List<Long> fixedSlots, List<Long> fixedTherapists) {
         validate(spa, guests);
+        if (!start.atZoneSameInstant(TherapistRoster.zone(spa)).toLocalDate().isBefore(BookingWindow.endExclusive(spa)))
+            throw new IllegalStateException("Choose an appointment within the spa’s booking window");
         var candidates = load(spa, guests, start, start.plusSeconds(1));
         var guestOptions = candidates.guestsAt(start.toInstant(), guests, fixedSlots, fixedTherapists);
         var seats = guestOptions == null ? null : GroupPlanner.plan(guestOptions);

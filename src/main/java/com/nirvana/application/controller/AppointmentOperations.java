@@ -6,6 +6,9 @@ import com.nirvana.application.model.enums.RoleType;
 import com.nirvana.application.repository.*;
 import com.nirvana.application.security.SecurityUtils;
 import com.nirvana.application.service.impl.BookingServiceImpl;
+import com.nirvana.application.service.impl.BookingWindow;
+import com.nirvana.application.service.impl.TherapistRoster;
+import java.time.ZoneOffset;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
@@ -61,7 +64,7 @@ public class AppointmentOperations {
     public record RequestTime(@NotNull Long slotId){}
     @PostMapping("/spas/{spa}/appointment-requests")
     public Map<String,Object> request(@PathVariable long spa,@Valid @RequestBody RequestTime input){
-        lock(spa);
+        var location=spas.lockSchedule(spa).orElseThrow();
         long guest=actor();
         int attempt=1;
         var prior=db.queryForList("""
@@ -77,12 +80,14 @@ public class AppointmentOperations {
             }
             attempt=((Number)last.get("attempt_no")).intValue()+1;
         }
+        var until=BookingWindow.endExclusive(location).atStartOfDay(TherapistRoster.zone(location))
+                .withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
         int created=db.update("""
             INSERT INTO appointment_request(spa_id,slot_id,user_id,attempt_no,state,deadline)
             SELECT s.spa_id,s.id,?,?,'PENDING',LEAST(s.start_ts,UTC_TIMESTAMP()+INTERVAL 2 HOUR)
             FROM slot s JOIN spa p ON p.id=s.spa_id WHERE p.id=? AND s.id=? AND p.booking_mode='REQUEST'
-            AND p.is_active=1 AND s.is_blocked=0 AND s.booked_units<s.capacity_unit AND s.start_ts>UTC_TIMESTAMP()
-            """,guest,attempt,spa,input.slotId());
+            AND p.is_active=1 AND s.is_blocked=0 AND s.booked_units<s.capacity_unit AND s.start_ts>UTC_TIMESTAMP() AND s.start_ts<?
+            """,guest,attempt,spa,input.slotId(),until);
         if(created!=1)throw new IllegalStateException("This time is unavailable for requests");
         var found=db.queryForMap("SELECT id,deadline FROM appointment_request WHERE spa_id=? AND slot_id=? AND user_id=? AND attempt_no=?",spa,input.slotId(),guest,attempt);
         requestAlerts.enqueue(num(found,"id"),"REQUEST_NEW");

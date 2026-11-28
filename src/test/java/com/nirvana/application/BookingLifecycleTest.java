@@ -30,7 +30,6 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -71,7 +70,7 @@ class BookingLifecycleTest {
 
     static final String SCHEDULE = "/api/owner/spas/1/schedule";
     static final ZoneId ZONE = ZoneId.of("Europe/London");
-    final LocalDate day = LocalDate.now(ZONE).plusMonths(3).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+    final LocalDate day = BookingTestDates.nextOpenDay(ZONE);
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

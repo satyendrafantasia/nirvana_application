@@ -16,6 +16,7 @@ interface SpaWire {
   closeTimeLocal?: string;
   workingDays?: string[];
   timezone?: string;
+  maxAdvanceBookingDays?: number;
   phone?: string;
   email?: string;
   websiteUrl?: string;

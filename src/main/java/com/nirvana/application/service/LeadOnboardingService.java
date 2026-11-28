@@ -3,6 +3,7 @@ package com.nirvana.application.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nirvana.application.model.Address;
 import com.nirvana.application.model.Spa;
+import com.nirvana.application.service.impl.BookingWindow;
 import com.nirvana.application.model.enums.KycStatus;
 import com.nirvana.application.repository.SpaRepository;
 import lombok.RequiredArgsConstructor;
@@ -65,7 +66,7 @@ public class LeadOnboardingService {
         List<String> problems = new ArrayList<>();
         for (Long id : ids) {
             try {
-                Outcome outcome = tx.execute(status -> onboardOne(id, days, adminId));
+                Outcome outcome = tx.execute(status -> onboardOne(id, BookingWindow.days(days), adminId));
                 switch (Objects.requireNonNull(outcome).kind) {
                     case CREATED -> { onboarded++; slots += outcome.slots; created.add(Map.of("leadId", id, "spaId", outcome.spaId, "name", outcome.name)); }
                     case LINKED -> linked++;
@@ -209,7 +210,7 @@ public class LeadOnboardingService {
 
     private long topUpSpa(long spaId) {
         Integer window = jdbc.queryForObject("SELECT max_advance_booking_days FROM spa WHERE id=?", Integer.class, spaId);
-        int days = Math.min(window == null || window < 1 ? 30 : window, MAX_DAYS);
+        int days = BookingWindow.days(window);
         Map<DayOfWeek, LeadHours.Day> week = new EnumMap<>(DayOfWeek.class);
         for (var rule : jdbc.queryForList("SELECT weekday, open_local, close_local FROM schedule_rule WHERE spa_id=? AND is_holiday=0", spaId)) {
             LocalTime open = ((java.sql.Time) rule.get("open_local")).toLocalTime(), close = ((java.sql.Time) rule.get("close_local")).toLocalTime();

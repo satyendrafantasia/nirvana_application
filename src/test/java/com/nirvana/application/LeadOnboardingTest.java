@@ -82,6 +82,7 @@ class LeadOnboardingTest {
         assertEquals("Onboard Test Spa", spa.get("name"));
         assertEquals("ChIJonboardTestSpa0001", spa.get("google_place_id"));
         assertEquals("APPROVED", spa.get("kyc_status"));
+        assertEquals(7, ((Number) spa.get("max_advance_booking_days")).intValue());
         assertEquals(Boolean.TRUE, spa.get("is_active"));
         assertEquals(Boolean.TRUE, spa.get("is_verified"));
         assertEquals("INSTANT", spa.get("booking_mode"), "guests can book a lead spa, not only enquire");
@@ -102,16 +103,16 @@ class LeadOnboardingTest {
         long serviceId = jdbc.queryForObject("SELECT id FROM service WHERE spa_id=? AND name='Deep Tissue Massage'", Long.class, spaId);
         LocalDate from = LocalDate.now(ZoneId.of("Asia/Kolkata")).plusDays(1);
         var week = availability.getAvailableSlotsForServiceRange(spaId, serviceId, from, 7, 1);
-        var first = week.days().stream().filter(d -> d.date().getDayOfWeek() == java.time.DayOfWeek.MONDAY).findFirst().orElseThrow().slots().get(0);
+        var first = week.days().get(0).slots().get(0);
         assertEquals(java.time.LocalTime.of(11, 0), first.startTs().atZoneSameInstant(ZoneId.of("Asia/Kolkata")).toLocalTime(),
                 "appointments start at the spa's local opening time");
         int total = 0;
         for (var day : week.days()) {
             int count = day.slots().size();
             total += count;
-            assertEquals(10,count);
+            assertEquals(day.date().equals(from.plusDays(6)) ? 0 : 10, count);
         }
-        assertEquals(70,total);
+        assertEquals(60,total);
 
         // Guests find it in search under either name for the city.
         for (String city : List.of("Gurgaon", "gurugram"))
@@ -133,14 +134,18 @@ class LeadOnboardingTest {
 
         // Running out of appointment times: the top-up refills the booking window from the spa's hours.
         String lastDay = "SELECT DATE(CONVERT_TZ(MAX(start_ts),'+00:00','+05:30')) FROM slot WHERE spa_id=?";
-        java.time.LocalDate cut = from.plusDays(6);
+        java.time.LocalDate cut = from.plusDays(4);
         jdbc.update("DELETE FROM generated_room_slot WHERE room_id IN (SELECT id FROM spa_room WHERE spa_id=?) AND DATE(original_start) > ?", spaId, cut);
         jdbc.update("DELETE FROM slot WHERE spa_id=? AND DATE(CONVERT_TZ(start_ts,'+00:00','+05:30')) > ?", spaId, cut);
         assertEquals(cut, jdbc.queryForObject(lastDay, java.time.LocalDate.class, spaId));
         // Retain one manually scheduled appointment well beyond the gap.
-        jdbc.update("INSERT INTO slot (created_at,updated_at,spa_id,service_id,room_id,start_ts,end_ts,capacity_unit,booked_units,is_blocked,status,version) SELECT NOW(),NOW(),spa_id,service_id,room_id,DATE_ADD(start_ts, INTERVAL 40 DAY),DATE_ADD(end_ts, INTERVAL 40 DAY),1,0,0,'OPEN',0 FROM slot WHERE spa_id=? LIMIT 1", spaId);
+        jdbc.update("INSERT INTO slot (created_at,updated_at,spa_id,service_id,room_id,start_ts,end_ts,capacity_unit,booked_units,is_blocked,status,version) SELECT NOW(),NOW(),spa_id,service_id,room_id,DATE_ADD(start_ts, INTERVAL 40 DAY),DATE_ADD(end_ts, INTERVAL 40 DAY),1,0,0,'OPEN',0 FROM slot WHERE spa_id=? AND service_id=? LIMIT 1", spaId, serviceId);
+        LocalDate retainedDate = jdbc.queryForObject(lastDay, LocalDate.class, spaId);
+        assertTrue(availability.getAvailableSlotsForServiceOnDate(spaId, serviceId, retainedDate, 1, 0).isEmpty(),
+                "a retained appointment outside the window cannot be sold");
         var later = availability.getAvailableSlotsForServiceRange(spaId, serviceId, cut.plusDays(1), 7, 1);
-        assertEquals(70, later.days().stream().mapToInt(d -> d.slots().size()).sum(), "standard hours every day");
+        assertEquals(10, later.days().get(0).slots().size(), "refill the last bookable day");
+        assertTrue(later.days().stream().skip(1).allMatch(d -> d.slots().isEmpty()));
         assertEquals(0, jdbc.queryForObject("""
                 SELECT COUNT(*) FROM (SELECT room_id, start_ts FROM slot WHERE spa_id=? GROUP BY room_id, start_ts HAVING COUNT(*) > 1) d""", Integer.class, spaId));
         long before = jdbc.queryForObject("SELECT COUNT(*) FROM slot WHERE spa_id=?", Long.class, spaId);

@@ -25,7 +25,6 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -46,7 +45,7 @@ class AddOnBookingTest {
     static final ZoneId ZONE = ZoneId.of("Europe/London");
     static final long CUSTOMER = 3, OWNER = 2;
     static final int SERVICE = 12_000, STONES = 50_000, EXTENSION = 40_000, OFF_PEAK = 600, TAX = 18_252, TOTAL = 119_652;
-    final LocalDate day = LocalDate.now(ZONE).plusMonths(5).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+    final LocalDate day = BookingTestDates.nextOpenDay(ZONE);
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;

@@ -214,7 +214,7 @@ public class SlotAvailabilityService {
         ZoneId zone = TherapistRoster.zone(spa);
         LocalDate today = LocalDate.now(zone);
         LocalDate last = first.plusDays(days - 1);
-        LocalDate horizon = today.plusDays(Optional.ofNullable(spa.getMaxAdvanceBookingDays()).orElse(30) - 1);
+        LocalDate horizon = BookingWindow.endExclusive(spa).minusDays(1);
         if (first.isBefore(today)) first = today;
         if (last.isAfter(horizon)) last = horizon;
         if (!first.isAfter(last)) {
@@ -280,7 +280,8 @@ public class SlotAvailabilityService {
             int extraMinutes
     ) {
         OffsetDateTime end = TherapistRoster.end(slot).plusMinutes(extraMinutes);
-        if (slot.getStartTs().isBefore(OffsetDateTime.now()) || Boolean.TRUE.equals(slot.getIsBlocked())) {
+        LocalDate day = slot.getStartTs().atZoneSameInstant(TherapistRoster.zone(slot.getSpa())).toLocalDate();
+        if (!day.isBefore(BookingWindow.endExclusive(slot.getSpa())) || slot.getStartTs().isBefore(OffsetDateTime.now()) || Boolean.TRUE.equals(slot.getIsBlocked())) {
             return false;
         }
         if (slot.getStatus() != SlotStatus.OPEN) {

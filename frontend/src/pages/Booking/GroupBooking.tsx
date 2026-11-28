@@ -1,3 +1,4 @@
+import { useBookingDates } from './useBookingDates';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Button from '../../components/common/Button';
@@ -142,7 +143,9 @@ export default function GroupBooking({
   const [step, setStep] = useState<Step>('guests');
   const [guests, setGuests] = useState<GuestChoice[]>(() => resize(initialGuests || [], size, firstService));
   useEffect(() => setGuests((g) => resize(g, size, firstService)), [size, firstService]);
-  const [date, setDate] = useState(() => initialDate || new Date().toLocaleDateString('en-CA'));
+  const { today, last } = useBookingDates(spaId);
+  const [selectedDate, setDate] = useState(initialDate);
+  const date = selectedDate && selectedDate >= today && selectedDate <= last ? selectedDate : today;
   const [start, setStart] = useState<string>();
   const [hold, setHold] = useState<{ holdToken: string; expiresAt: string; therapists: (string | null)[] }>();
   const [mode, setMode] = useState<'ONLINE' | 'OFFLINE'>('ONLINE');
@@ -254,7 +257,7 @@ export default function GroupBooking({
         <>
           <label className="block">
             Date
-            <input className="ml-2 rounded-xl border p-2" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <input className="ml-2 rounded-xl border p-2" type="date" min={today} max={last} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           {times.isLoading && <p role="status">Finding times that fit your whole group…</p>}
           {times.isError && <p role="alert">{errorMessage(times.error)}</p>}

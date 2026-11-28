@@ -41,6 +41,7 @@ public class SpaOnboardingServiceImpl implements com.nirvana.application.service
 
         SpaManager spaManager = resolveSpaManager(ownerUserId);
         Spa spa = new Spa();
+        spa.setMaxAdvanceBookingDays(BookingWindow.MAX_DAYS);
         spa.setName(request.getName());
         // Editable defaults for a draft; the spa remains unpublished until reviewed.
         spa.setOpenTimeLocal(java.time.LocalTime.of(9, 0));
@@ -103,7 +104,7 @@ public class SpaOnboardingServiceImpl implements com.nirvana.application.service
             spa.setMaxConcurrentServices(request.getMaxConcurrentServices());
         }
         if (request.getMaxAdvanceBookingDays() != null) {
-            spa.setMaxAdvanceBookingDays(request.getMaxAdvanceBookingDays());
+            spa.setMaxAdvanceBookingDays(BookingWindow.days(request.getMaxAdvanceBookingDays()));
         }
         if (request.getMinNoticeMinutes() != null) {
             spa.setMinNoticeMinutes(request.getMinNoticeMinutes());

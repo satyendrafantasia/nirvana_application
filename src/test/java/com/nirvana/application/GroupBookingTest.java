@@ -33,7 +33,6 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
-import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -78,7 +77,7 @@ class GroupBookingTest {
 
     static final String BASE = "/api/owner/spas/1/schedule";
     static final ZoneId ZONE = ZoneId.of("Europe/London");
-    LocalDate day = LocalDate.now(ZONE).plusMonths(3).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+    LocalDate day = BookingTestDates.nextOpenDay(ZONE);
 
     @BeforeEach void scope() { rateScope.set("group-booking-test:" + UUID.randomUUID() + ":"); }
     @AfterEach void release() { rateScope.remove(); }
@@ -240,8 +239,8 @@ class GroupBookingTest {
 
     /** Commits: two groups race for the same two rooms. One gets both, the other gets nothing. */
     @Test void racingGroupsNeverLeaveAPartialHold() throws Exception {
-        LocalDate raceDay = day.plusWeeks(5);
-        var start = at(raceDay, 10);
+        LocalDate raceDay = day;
+        var start = at(raceDay, 19);
         long[] rooms = {room(), room()};
         long[] slots = {slot(rooms[0], 1, start), slot(rooms[1], 1, start)};
         long[] staff = {therapist("Race A"), therapist("Race B"), therapist("Race C"), therapist("Race D")};
@@ -282,7 +281,7 @@ class GroupBookingTest {
     @Test @Transactional void oneOnlinePaymentIsSplitPerGuestAndOneGuestCanCancelWithARefund() throws Exception {
         onlyOwnTherapists();
         jdbc.update("update service set currency='INR' where spa_id=1");
-        var start = at(day.plusWeeks(1), 11);
+        var start = at(day, 11);
         slot(room(), 1, start);
         slot(room(), 2, start);
         therapist("Asha"); therapist("Bela");
@@ -346,13 +345,13 @@ class GroupBookingTest {
 
     @Test @Transactional void aPayAtSpaGroupCancelsTogetherAndFreesItsRooms() throws Exception {
         onlyOwnTherapists();
-        var start = at(day.plusWeeks(2), 14);
+        var start = at(day, 14);
         long a = slot(room(), 1, start), b = slot(room(), 1, start);
         therapist("Asha"); therapist("Bela");
         var pair = List.of(guest("Me", 1), guest("Ravi", 1));
         var group = ok(customer(post("/api/booking-groups"), order(start, "OFFLINE", pair)));
         long groupId = group.get("groupId").asLong();
-        assertFalse(offers(day.plusWeeks(2), 14, pair));
+        assertFalse(offers(day, 14, pair));
         var mine = ok(customer(get("/api/me/booking-groups"), null));
         assertTrue(java.util.stream.StreamSupport.stream(mine.spliterator(), false).anyMatch(g -> g.get("groupId").asLong() == groupId));
         ok(customer(post("/api/booking-groups/" + groupId + "/cancel"), Map.of("expectedRefundCents", 0)));
@@ -361,6 +360,6 @@ class GroupBookingTest {
                 Integer.class, groupId));
         assertEquals(0, jdbc.queryForObject("select booked_units from slot where id=?", Integer.class, a) + jdbc.queryForObject("select booked_units from slot where id=?", Integer.class, b));
         em.clear();
-        assertTrue(offers(day.plusWeeks(2), 14, pair), "both rooms are offered again");
+        assertTrue(offers(day, 14, pair), "both rooms are offered again");
     }
 }

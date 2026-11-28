@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
-import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -74,7 +73,7 @@ class OwnerScheduleTest {
     @Autowired ObjectMapper json;
     static final String BASE="/api/owner/spas/1/schedule";
     static final ZoneId ZONE=ZoneId.of("Europe/London");
-    final LocalDate day=LocalDate.now(ZONE).plusMonths(2).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+    final LocalDate day=BookingTestDates.nextOpenDay(ZONE);
     String time(int hour,int minute){return day.atTime(hour,minute).atZone(ZONE).toOffsetDateTime().toString();}
     record Reply(int status,JsonNode body){}
     Reply call(MockHttpServletRequestBuilder req,long user,String role,Object body) throws Exception {
@@ -141,7 +140,7 @@ class OwnerScheduleTest {
         // An advance, sent twice by a flaky connection, is recorded once.
         for(int i=0;i<2;i++)ok(owner(post(desk+"/collect"),Map.of("method","UPI","amountCents",100,"requestKey","advance-"+booking)));
         assertEquals(400,owner(post(desk+"/collect"),Map.of("method","CASH","amountCents",balance,"requestKey","too-much-"+booking)).status());
-        java.util.function.Supplier<MockHttpServletRequestBuilder> records=()->get("/api/owner/spas/1/desk/records").param("period","CUSTOM").param("from",day.toString()).param("to",day.toString());
+        java.util.function.Supplier<MockHttpServletRequestBuilder> records=()->get("/api/owner/spas/1/desk/records").param("search",result.body().required("bookingReference").asText()).param("period","CUSTOM").param("from",day.toString()).param("to",day.toString());
         var row=ok(owner(records.get(),null)).at("/items/0");
         assertEquals("DUE_AT_SPA",row.get("payment").asText());
         assertEquals(balance-100,row.get("payable").asInt());
@@ -326,7 +325,7 @@ class OwnerScheduleTest {
     }
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Test @Transactional void overnightAppointmentUsesBothRosterDates() throws Exception {
-        jdbc.update("update schedule_rule set open_local='19:00',close_local='02:00' where spa_id=1 and weekday=1");
+        jdbc.update("update schedule_rule set open_local='19:00',close_local='02:00' where spa_id=1 and weekday=?", day.getDayOfWeek().getValue());
         var midnight = day.plusDays(1).atStartOfDay(ZONE).toOffsetDateTime();
         String nextDay = BASE+"/therapists/1/days/"+day.plusDays(1);
         var work = Map.of("kind","WORK","start",midnight,"end",midnight.plusHours(2));
@@ -390,7 +389,7 @@ class OwnerScheduleTest {
     @Test @Transactional void partialBusyAndWeeklyOverrides() throws Exception {
         long id=ok(owner(post("/api/owner/spas/1/therapists"),Map.of("name","Weekly therapist","available",true,"active",true,"serviceIds",List.of(1)))).get("id").asLong();
         String path=BASE+"/therapists/"+id;
-        ok(owner(put(path+"/week"),List.of(Map.of("weekday",1,"start","10:00","end","18:00"))));
+        ok(owner(put(path+"/week"),List.of(Map.of("weekday",day.getDayOfWeek().getValue(),"start","10:00","end","18:00"))));
         ok(owner(put(path+"/days/"+day),Map.of("intervals",List.of(interval("WORK",10,18),Map.of("kind","TIME_OFF","start",time(11,15),"end",time(12,15))))));
         for(int[] sample:List.of(new int[]{11,0,0},new int[]{12,0,0},new int[]{12,15,1})){
             assertEquals(sample[2],lookup(slot(sample[0],sample[1],1)).findValues("therapistId").stream().filter(n->n.asLong()==id).count());
@@ -502,7 +501,7 @@ class OwnerScheduleTest {
 
     @Test void racingDeskMovesKeepTheLosingAppointment() throws Exception {
         long therapist=ok(owner(post("/api/owner/spas/1/therapists"),Map.of("publicName","Test desk","name","Desk race fixture","available",true,"active",true,"serviceIds",List.of(1)))).get("id").asLong();
-        long room=room();var start=day.plusWeeks(2).atTime(10,0).atZone(ZONE).toOffsetDateTime();
+        long room=room();var start=day.atTime(10,0).atZone(ZONE).toOffsetDateTime();
         long[] slots=new long[3], ids=new long[2];
         for(int i=0;i<3;i++){
             var at=start.plusHours(i*2L);
@@ -527,7 +526,7 @@ class OwnerScheduleTest {
     }
     @Test void simultaneousRequestsCannotShareRoomOrTherapist() throws Exception {
         for(boolean sameRoom:List.of(true,false)){
-            var at=day.plusWeeks(sameRoom?3:4).atTime(11,0).atZone(ZONE).toOffsetDateTime();
+            var at=day.atTime(sameRoom ? 18 : 19,0).atZone(ZONE).toOffsetDateTime();
             long[] slots=new long[2],staff=new long[2];
             for(int i=0;i<2;i++){
                 staff[i]=ok(owner(post("/api/owner/spas/1/therapists"),Map.of("publicName","Concurrent","name","Concurrent therapist","available",true,"active",true,"serviceIds",List.of(1)))).get("id").asLong();
@@ -545,8 +544,8 @@ class OwnerScheduleTest {
         }
     }
     @Test void concurrentTimeOffAndNamedBookingHaveOneWinner() throws Exception {
-        // Use a separate date because this test commits on two independent connections.
-        LocalDate raceDay=day.plusWeeks(1);
+        // Race on two independent connections using a dedicated therapist and room.
+        LocalDate raceDay=day;
         var start=raceDay.atTime(16,0).atZone(ZONE).toOffsetDateTime();
         // Independent reruns use an unassigned therapist and a new spa-local date.
         var serviceIds=List.of(1);

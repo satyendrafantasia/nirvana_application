@@ -1,4 +1,5 @@
 package com.nirvana.application.controller;
+import com.nirvana.application.service.impl.BookingWindow;
 
 import com.nirvana.application.model.*;
 import com.nirvana.application.model.dto.SlotAvailabilityResponse;
@@ -187,7 +188,8 @@ public class OwnerScheduleController {
         int duration=in.minutes()==null?60:in.minutes();
         if(duration<service.getDurationMin() || !in.end().isAfter(in.start()))throw invalid("Choose a window and duration covering the treatment");
         ZoneId zone=TherapistRoster.zone(spa);
-        if(in.date().isBefore(LocalDate.now(zone)))throw invalid("Choose today or a future date");
+        if(in.date().isBefore(LocalDate.now(zone)) || !in.date().isBefore(BookingWindow.endExclusive(spa)))
+            throw invalid("Choose a date within the spa’s booking window");
         var until=in.date().atTime(in.end()).atZone(zone).toOffsetDateTime();
         int created=0;List<Skip> skipped=new ArrayList<>();
         for(long id:in.roomIds()){
@@ -250,6 +252,8 @@ public class OwnerScheduleController {
         Slot slot=new Slot();
         slot.setSpa(spa);slot.setService(services.findByIdAndSpa_Id(in.serviceId(),spaId).orElseThrow(this::missing));
         slot.setRoom(activeRoom(spaId,in.roomId()));
+        if (!in.start().atZoneSameInstant(TherapistRoster.zone(spa)).toLocalDate().isBefore(BookingWindow.endExclusive(spa)))
+            throw invalid("Choose a date within the spa’s booking window");
         slot.setStartTs(in.start());slot.setEndTs(in.end());slot.setCapacityUnit(in.capacity());
         requireRoomFree(slot);
         checkTimes(slot);
@@ -283,6 +287,8 @@ public class OwnerScheduleController {
             slot.setCapacityUnit(in.capacity());
             if(slot.getStatus()==SlotStatus.BOOKED && in.capacity()>before.booked())slot.setStatus(SlotStatus.OPEN);
         }
+        if (in.start()!=null && !in.start().isEqual(slot.getStartTs()) && !in.start().atZoneSameInstant(zone).toLocalDate().isBefore(BookingWindow.endExclusive(spa)))
+            throw invalid("Choose a date within the spa’s booking window");
         if(in.start()!=null)slot.setStartTs(in.start());
         if(in.end()!=null)slot.setEndTs(in.end());
         if(moving)checkTimes(slot);

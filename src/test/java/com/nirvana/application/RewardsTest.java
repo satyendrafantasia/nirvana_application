@@ -27,7 +27,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.temporal.TemporalAdjusters;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,7 +49,7 @@ class RewardsTest {
     static final ZoneId ZONE = ZoneId.of("Europe/London");
     static final int PLAIN_TOTAL = 13_452;
     static final long CUSTOMER = 3, FRIEND = 4;
-    final LocalDate day = LocalDate.now(ZONE).plusMonths(4).with(TemporalAdjusters.next(DayOfWeek.MONDAY));
+    final LocalDate day = BookingTestDates.nextOpenDay(ZONE);
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
