@@ -29,6 +29,7 @@ test('signed-out guest opens a shared spa link and its WhatsApp enquiry', async 
 
 for (const active of [true, false]) {
   test('book again ' + (active ? 'selects the first day the previous therapist is free' : 'requires a choice when the therapist has left'), async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2030-05-01T04:00:00Z'));
     let holds = 0;
     const user = {userId: 4, username: 'guest@example.test', roles: ['ROLE_CUSTOMER']};
     await page.addInitScript(() => localStorage.setItem('nirvana_session_present', 'browser-fixture'));
@@ -52,7 +53,10 @@ for (const active of [true, false]) {
     if (active) {
       await expect(page).toHaveURL(/\/booking$/);
       await expect(page.getByLabel('Therapist', {exact:true})).toHaveValue('12');
-      await expect(page.getByLabel('Date', {exact:true})).toHaveValue('2030-05-02');
+      const date = page.getByLabel('Date', {exact:true});
+      await expect(date).toHaveValue('2030-05-02');
+      await expect(date).toHaveAttribute('min', '2030-05-01');
+      await expect(date).toHaveAttribute('max', '2030-05-07');
     } else {
       await expect(page.getByText('Your previous therapist choice is no longer offered', {exact:false})).toBeVisible();
       await page.getByRole('button', {name: 'Choose any available therapist'}).click();
