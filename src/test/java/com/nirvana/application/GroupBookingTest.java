@@ -79,7 +79,19 @@ class GroupBookingTest {
     static final ZoneId ZONE = ZoneId.of("Europe/London");
     LocalDate day = BookingTestDates.nextOpenDay(ZONE);
 
-    @BeforeEach void scope() { rateScope.set("group-booking-test:" + UUID.randomUUID() + ":"); }
+    private int startMinute;
+
+    @BeforeEach void scope() {
+        rateScope.set("group-booking-test:" + UUID.randomUUID() + ":");
+        // Only the rooms created by this test should be candidates for its group.
+        var occupiedMinutes = new HashSet<>(jdbc.queryForList("""
+                SELECT DISTINCT MINUTE(start_ts) FROM slot
+                WHERE spa_id=1 AND start_ts>=? AND start_ts<?
+                """, Integer.class, day.atStartOfDay(ZONE).toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime(),
+                day.plusDays(1).atStartOfDay(ZONE).toInstant().atOffset(ZoneOffset.UTC).toLocalDateTime()));
+        startMinute = java.util.stream.IntStream.range(1, 60)
+                .filter(minute -> !occupiedMinutes.contains(minute)).findFirst().orElseThrow();
+    }
     @AfterEach void release() { rateScope.remove(); }
 
     record Reply(int status, JsonNode body) {}
@@ -97,7 +109,7 @@ class GroupBookingTest {
     Reply owner(MockHttpServletRequestBuilder req, Object body) throws Exception { return call(req, 2, "ROLE_SPA_OWNER", body); }
     Reply customer(MockHttpServletRequestBuilder req, Object body) throws Exception { return call(req, 3, "ROLE_USER", body); }
 
-    OffsetDateTime at(LocalDate d, int hour) { return d.atTime(hour, 0).atZone(ZONE).toOffsetDateTime(); }
+    OffsetDateTime at(LocalDate d, int hour) { return d.atTime(hour, startMinute).atZone(ZONE).toOffsetDateTime(); }
 
     long room() throws Exception {
         return ok(owner(post(BASE + "/rooms"), Map.of("name", "Group room", "active", true))).get("id").asLong();
@@ -164,7 +176,7 @@ class GroupBookingTest {
         slot(room(), 1, later);
         slot(room(), 2, later);
         assertTrue(offers(day, 15, List.of(guest("Me", 1), guest("Ravi", 2))));
-        assertFalse(offers(day, 15, List.of(guest("Me", 2), guest("Ravi", 2))), "only one facial room at 15:00");
+        assertFalse(offers(day, 15, List.of(guest("Me", 2), guest("Ravi", 2))), "only one facial room at the requested start");
     }
 
     @Test @Transactional void aCouplesRoomSeatsTwoSideBySideButNoMore() throws Exception {
