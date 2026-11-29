@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import { getSlots } from '../../api/bookingApi';
@@ -304,13 +304,18 @@ function SpaList({ onPick }: { onPick: (spa: SpaRow) => void }) {
 export default function AdminBookings() {
   const { user } = useAuth();
   const allowed = isAdmin(user?.roles);
-  const [view, setView] = useState<'all' | 'spas'>('all');
-  const [typed, setTyped] = useState('');
-  const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  // Links from the dashboard open a filtered list: ?status=AWAITING_SPA, ?view=spas.
+  const [params] = useSearchParams();
+  const [view, setView] = useState<'all' | 'spas'>(params.get('view') === 'spas' ? 'spas' : 'all');
+  const [typed, setTyped] = useState(params.get('q') ?? '');
+  const [q, setQ] = useState(params.get('q') ?? '');
+  const [status, setStatus] = useState(STATUS_FILTERS.some(([v]) => v === params.get('status')) ? params.get('status')! : '');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [spa, setSpa] = useState<SpaRow>();
+  const [spa, setSpa] = useState<SpaRow | undefined>(() => {
+    const id = Number(params.get('spa'));
+    return id ? { id, name: params.get('spaName') || `Spa ${id}`, bookings: 0, upcoming: 0, awaitingSpa: 0, openRefunds: 0 } : undefined;
+  });
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<number>();
 

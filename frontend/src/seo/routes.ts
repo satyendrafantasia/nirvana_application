@@ -9,6 +9,7 @@ const paths = new Set([
   '/admin/payouts',
   '/admin/users',
   '/admin/bookings',
+  '/admin/dashboard',
   '/me/saved',
   '/staff/media',
   '/packages',

@@ -26,6 +26,7 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string }[]
   {
     group: 'Review',
     items: [
+      { to: '/admin/dashboard', label: 'Dashboard' },
       { to: '/admin/bookings', label: 'All bookings' },
       { to: '/admin/spa-leads', label: 'Spa leads' },
       { to: '/admin/listing-claims', label: 'Listing claims' },
