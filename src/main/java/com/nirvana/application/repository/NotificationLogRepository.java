@@ -16,6 +16,14 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
 
     Optional<NotificationLog> findByIdAndUserId(Long id, Long userId);
 
+    long countByUserIdAndReadAtIsNull(Long userId);
+
+    @org.springframework.transaction.annotation.Transactional
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("update NotificationLog n set n.readAt = :now where n.user.id = :userId and n.readAt is null")
+    int markAllRead(@org.springframework.data.repository.query.Param("userId") Long userId,
+                    @org.springframework.data.repository.query.Param("now") OffsetDateTime now);
+
     long countByCreatedAtAfter(OffsetDateTime threshold);
 
     long countByStatusAndCreatedAtAfter(NotificationStatus status, OffsetDateTime threshold);

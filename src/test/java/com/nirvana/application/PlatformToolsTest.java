@@ -196,6 +196,27 @@ class PlatformToolsTest {
         assertEquals(0, call(get("/api/me/favourites/therapists"), GUEST, null).body().size());
     }
 
+    @Test void theBellCountsUnreadUpdatesAndTheSpaDirectoryFindsSpas() throws Exception {
+        jdbc.update("DELETE FROM notification_log WHERE user_id = 3");
+        for (int i = 0; i < 3; i++)
+            jdbc.update("""
+                    INSERT INTO notification_log (created_at, updated_at, user_id, channel, status, template_code, title, message, destination, version)
+                    VALUES (UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 3, 'EMAIL', 'SENT', 'BOOKING_REMINDER', 'Reminder', 'Booking ref X', 'g@example.test', 0)""");
+        assertEquals(3, call(get("/api/notifications/me/unread-count"), GUEST, null).body().get("unread").asInt());
+        assertEquals(3, call(post("/api/notifications/me/read-all"), GUEST, null).body().get("marked").asInt());
+        em.clear();
+        assertEquals(0, call(get("/api/notifications/me/unread-count"), GUEST, null).body().get("unread").asInt());
+        assertTrue(call(get("/api/notifications/me"), GUEST, null).text().contains("Reminder"));
+
+        String name = jdbc.queryForObject("SELECT name FROM spa WHERE id = 1", String.class);
+        var found = call(get("/api/admin/spa-status").param("q", "1"), SUPPORT, null);
+        assertEquals(200, found.status(), found.text());
+        assertTrue(found.text().contains(name));
+        jdbc.update("UPDATE spa SET kyc_status = 'PENDING', kyc_requested_at = UTC_TIMESTAMP(6) WHERE id = 1");
+        assertTrue(call(get("/api/admin/spa-status").param("kyc", "WAITING"), ADMIN, null).text().contains("\"id\":1,"));
+        assertEquals(403, status(get("/api/admin/spa-status"), OWNER, null));
+    }
+
     boolean found(String name, Boolean openNow) {
         return search.searchSpas(null, null, null, null, name, null, null, null, null, null, null, null, null,
                 null, null, null, "featured", 0, 10, null, openNow).content().stream().anyMatch(s -> s.id() == 1L);

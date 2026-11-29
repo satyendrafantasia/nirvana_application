@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import client, { errorMessage } from '../api/client';
@@ -15,6 +15,20 @@ import { payForPackage } from '../api/packageApi';
 import Button from '../components/common/Button';
 type Values = Record<string, unknown>;
 const SpaMap = lazy(() => import('../pages/SpaSearch/SpaMap'));
+/** Areas with a screen of their own; the rest still use the generic page built from the API. */
+const SCREENS: Record<string, LazyExoticComponent<ComponentType>> = {
+  notifications: lazy(() => import('../pages/Profile/Notifications')),
+  payments: lazy(() => import('../pages/Profile/PaymentsRefunds')),
+  reviews: lazy(() => import('../pages/Profile/MyReviews')),
+  privacy: lazy(() => import('../pages/Profile/Privacy')),
+  administration: lazy(() => import('../pages/Staff/Administration')),
+  'spa-management': lazy(() => import('../pages/Staff/SpaProfiles')),
+  calendar: lazy(() => import('../pages/Staff/SpaCalendar')),
+  analytics: lazy(() => import('../pages/Staff/SpaAnalytics')),
+  coupons: lazy(() => import('../pages/Staff/Coupons')),
+  corporates: lazy(() => import('../pages/Staff/Corporates')),
+  content: lazy(() => import('../pages/Staff/ContentAdmin'))
+};
 export default function FeaturePage() {
   const { feature } = useParams();
   const { user } = useAuth();
@@ -26,6 +40,13 @@ export default function FeaturePage() {
         <h1 className="text-2xl font-bold">Access restricted</h1>
         <p>This area is available only to authorized staff.</p>
       </div>
+    );
+  const Screen = SCREENS[item.id];
+  if (Screen)
+    return (
+      <Suspense fallback={<p role="status" className="p-8">Loading…</p>}>
+        <Screen />
+      </Suspense>
     );
   if (item.id === 'spa-settings') return <SpaSettings />;
   if (item.id === 'onboarding-drafts') return <Drafts />;

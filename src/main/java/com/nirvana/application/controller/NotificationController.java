@@ -20,6 +20,7 @@ import java.util.List;
 public class NotificationController {
 
     private final CommunicationService communicationService;
+    private final com.nirvana.application.repository.NotificationLogRepository notificationLogs;
 
     @org.springframework.security.access.prepost.PreAuthorize("@staffAccess.admin()")
     @PostMapping("/send")
@@ -36,6 +37,17 @@ public class NotificationController {
         Long userId = SecurityUtils.getCurrentUserId();
         Pageable pageable = PageRequest.of(page, size);
         return communicationService.listNotifications(userId, pageable);
+    }
+
+    /** For the bell in the top bar. */
+    @GetMapping("/me/unread-count")
+    public java.util.Map<String, Long> unreadCount() {
+        return java.util.Map.of("unread", notificationLogs.countByUserIdAndReadAtIsNull(SecurityUtils.getCurrentUserId()));
+    }
+
+    @PostMapping("/me/read-all")
+    public java.util.Map<String, Integer> markAllRead() {
+        return java.util.Map.of("marked", notificationLogs.markAllRead(SecurityUtils.getCurrentUserId(), java.time.OffsetDateTime.now()));
     }
 
     @PostMapping("/{notificationId}/read")

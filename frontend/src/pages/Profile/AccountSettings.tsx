@@ -309,7 +309,7 @@ function Password() {
   );
 }
 
-function YourData() {
+export function YourData() {
   const download = useMutation({ mutationFn: downloadMyData });
   return (
     <section className="card space-y-3 p-6" aria-labelledby="data-heading">
@@ -333,7 +333,7 @@ function YourData() {
   );
 }
 
-function DeleteAccount({ account }: { account: Account }) {
+export function DeleteAccount({ account }: { account: Account }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const status = useQuery({ queryKey: ['account-deletion'], queryFn: getDeletionStatus });

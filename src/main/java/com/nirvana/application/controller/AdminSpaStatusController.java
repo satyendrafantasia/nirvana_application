@@ -30,6 +30,31 @@ public class AdminSpaStatusController {
     private final NamedParameterJdbcTemplate db;
     private final AuditTrailService audit;
 
+    /**
+     * Spas for the admin screens: by name, city or ID, optionally only those waiting for KYC review
+     * ({@code kyc=WAITING}) or by KYC status.
+     */
+    @GetMapping
+    @PreAuthorize("@staffAccess.ops()")
+    public List<Map<String, Object>> directory(@RequestParam(required = false) String q, @RequestParam(required = false) String kyc) {
+        var args = new MapSqlParameterSource();
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        if (q != null && !q.isBlank()) {
+            String t = q.strip();
+            where.append(" AND (LOWER(s.name) LIKE :q OR LOWER(s.city) LIKE :q").append(t.matches("\\d{1,18}") ? " OR s.id = :id" : "").append(")");
+            args.addValue("q", "%" + t.toLowerCase(java.util.Locale.ROOT).replace("%", "") + "%");
+            if (t.matches("\\d{1,18}")) args.addValue("id", Long.parseLong(t));
+        }
+        if ("WAITING".equalsIgnoreCase(kyc)) where.append(" AND s.kyc_status = 'PENDING' AND s.kyc_requested_at IS NOT NULL");
+        else if (kyc != null && !kyc.isBlank()) { where.append(" AND s.kyc_status = :kyc"); args.addValue("kyc", kyc.strip().toUpperCase(java.util.Locale.ROOT)); }
+        return db.queryForList("""
+                SELECT s.id, s.name, s.city, s.is_active AS active, s.is_verified AS verified, s.kyc_status AS kycStatus,
+                       s.kyc_requested_at AS kycRequestedAt, s.kyc_rejected_reason AS kycRejectedReason,
+                       s.suspended_at IS NOT NULL AS suspended, s.rating_avg AS rating, s.rating_count AS ratingCount,
+                       COALESCE(s.meta LIKE '%"onboardedFromLead"%', FALSE) AS fromLead
+                  FROM spa s""" + where + " ORDER BY s.kyc_requested_at IS NULL, s.kyc_requested_at, s.name LIMIT 100", args);
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("@staffAccess.ops()")
     public Map<String, Object> status(@PathVariable long id) {

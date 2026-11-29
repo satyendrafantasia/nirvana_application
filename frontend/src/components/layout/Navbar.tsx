@@ -1,3 +1,4 @@
+import NotificationBell from './NotificationBell';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -108,6 +109,7 @@ const Navbar = () => {
               </NavLink>
             )}
             <NavLink to="/discover">Discover nearby</NavLink>
+            {user && <NotificationBell />}
             {user && (
               <Suspense fallback={null}>
                 <FeatureMenu />
