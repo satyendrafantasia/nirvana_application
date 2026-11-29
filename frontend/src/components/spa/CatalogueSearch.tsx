@@ -1,51 +1,137 @@
-import Input from '../common/Input';
-import Select from '../common/Select';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import client from '../../api/client';
 import Button from '../common/Button';
 
-export default function CatalogueSearch({ params, onSearch, onNearby }: {
+type Option = { name: string; spas: number };
+type Options = { cities: Option[]; treatments: Option[] };
+
+const TEXT = ['spaName', 'city', 'serviceName'] as const;
+const FILTERS = ['openNow', 'minRating', 'maxPrice', 'sort'] as const;
+type Key = (typeof TEXT)[number] | (typeof FILTERS)[number];
+type Values = Record<Key, string>;
+
+const RATINGS: [string, string][] = [['', 'Any rating'], ['4', '4★ & up'], ['4.5', '4.5★ & up'], ['3', '3★ & up']];
+const PRICES: [string, string][] = [['', 'Any price'], ['1000', 'Up to ₹1,000'], ['2000', 'Up to ₹2,000'], ['3500', 'Up to ₹3,500'], ['5000', 'Up to ₹5,000']];
+const SORTS: [string, string][] = [['', 'Recommended'], ['rating_desc', 'Highest rated'], ['name_asc', 'Name, A–Z']];
+
+/** Suggestions for the city and treatment boxes; the form works without them. */
+function useSearchOptions() {
+  return useQuery({
+    queryKey: ['search-options'],
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async () => (await client.get<Options>('/api/spas/search-options')).data
+  });
+}
+
+export const toParams = (v: Values) => {
+  const out = new URLSearchParams();
+  for (const k of [...TEXT, ...FILTERS]) if (v[k].trim()) out.set(k, v[k].trim());
+  return out;
+};
+
+const pill = (on: boolean) =>
+  `rounded-full border px-4 py-2 text-sm transition ${on ? 'border-primary-700 bg-primary-50 text-primary-800' : 'border-slate-200 bg-white hover:border-primary-600'}`;
+
+/** A filter shown as a pill: its current choice is the label, and it reads as "on" when narrowed. */
+function PillSelect({ name, label, value, options, onChange }: {
+  name: string; label: string; value: string; options: [string, string][]; onChange: (v: string) => void;
+}) {
+  return (
+    <label className={`${pill(!!value)} relative inline-flex cursor-pointer items-center gap-1 pr-8`}>
+      <span className="sr-only">{label}</span>
+      <select name={name} value={value} onChange={(e) => onChange(e.target.value)}
+        className="cursor-pointer appearance-none bg-transparent pr-1 focus:outline-none">
+        {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+      </select>
+      <span aria-hidden="true" className="pointer-events-none absolute right-3 text-xs">▾</span>
+    </label>
+  );
+}
+
+function Field({ id, label, icon, list, value, placeholder, onChange }: {
+  id: string; label: string; icon: string; list?: string; value: string; placeholder: string; onChange: (v: string) => void;
+}) {
+  return (
+    <div className="relative min-w-0">
+      <label htmlFor={id} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</label>
+      <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 text-slate-400">{icon}</span>
+      <input id={id} list={list} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-9 pr-3 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+    </div>
+  );
+}
+
+/**
+ * The spa search: what you're looking for (spa, city, treatment) in one bar, and quick filters under it.
+ * With {@code instant}, changing a filter searches straight away (the results page); otherwise it waits
+ * for Search (the home page, which navigates).
+ */
+export default function CatalogueSearch({ params, onSearch, onNearby, instant = false }: {
   params?: URLSearchParams;
   onSearch: (filters: URLSearchParams) => void;
   onNearby: () => void;
+  instant?: boolean;
 }) {
+  const get = (k: string) => params?.get(k) ?? '';
+  const [v, setV] = useState<Values>({
+    spaName: get('spaName'), city: get('city'), serviceName: get('serviceName') || get('q'),
+    openNow: get('openNow'), minRating: get('minRating'), maxPrice: get('maxPrice'), sort: get('sort')
+  });
+  const options = useSearchOptions();
+  const set = (k: Key, value: string, apply = false) => {
+    const next = { ...v, [k]: value };
+    setV(next);
+    if (apply && instant) onSearch(toParams(next));
+  };
+  const narrowed = FILTERS.some((k) => v[k]) || TEXT.some((k) => v[k].trim());
+  const popular = (options.data?.treatments ?? []).slice(0, 6);
   return (
-    <form className="space-y-4" onSubmit={(event) => {
-      event.preventDefault();
-      const filters = new URLSearchParams();
-      new FormData(event.currentTarget).forEach((value, key) => {
-        const text = String(value).trim();
-        if (text) filters.set(key, text);
-      });
-      onSearch(filters);
-    }}>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Input label="City" name="city" placeholder="Gurgaon" defaultValue={params?.get('city') || ''} />
-        <Input label="Spa name" name="spaName" placeholder="Enter a spa name" defaultValue={params?.get('spaName') || ''} />
-        <Input label="Service" name="serviceName" placeholder="Massage, facial…" defaultValue={params?.get('serviceName') || params?.get('q') || ''} />
+    <form role="search" aria-label="Find a spa" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSearch(toParams(v)); }}>
+      <div className="grid items-end gap-3 md:grid-cols-[1.3fr_1fr_1fr_auto]">
+        <Field id="search-spa" label="Spa" icon="🔍" value={v.spaName} placeholder="Spa name" onChange={(x) => set('spaName', x)} />
+        <Field id="search-city" label="City" icon="📍" list="search-cities" value={v.city} placeholder="Any city" onChange={(x) => set('city', x)} />
+        <Field id="search-treatment" label="Treatment" icon="💆" list="search-treatments" value={v.serviceName} placeholder="Massage, facial…" onChange={(x) => set('serviceName', x)} />
+        <Button type="submit" className="h-[50px] px-8">Search</Button>
       </div>
-      <div className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-6">
-        <Select label="Minimum rating" name="minRating" defaultValue={params?.get('minRating') || ''}>
-          <option value="">Any rating</option>
-          <option value="3">3 stars and up</option>
-          <option value="4">4 stars and up</option>
-          <option value="4.5">4.5 stars and up</option>
-        </Select>
-        <Select label="Starting price" name="maxPrice" defaultValue={params?.get('maxPrice') || ''}>
-          <option value="">Any price</option>
-          <option value="1000">Up to ₹1,000</option>
-          <option value="2000">Up to ₹2,000</option>
-          <option value="3500">Up to ₹3,500</option>
-          <option value="5000">Up to ₹5,000</option>
-        </Select>
-        <Select label="Sort by" name="sort" defaultValue={params?.get('sort') || ''}>
-          <option value="">Recommended</option><option value="rating_desc">Highest rated</option><option value="name_asc">Name</option>
-        </Select>
-        <label className="flex items-center gap-2 pb-2">
-          <input type="checkbox" name="openNow" value="true" defaultChecked={params?.get('openNow') === 'true'} />
-          Open now
-        </label>
-        <Button type="submit">Search spas</Button>
-        <Button type="button" variant="secondary" onClick={onNearby}>Search nearby · Google</Button>
+      <datalist id="search-cities">
+        {options.data?.cities.map((c) => <option key={c.name} value={c.name}>{`${c.spas} spa${c.spas === 1 ? '' : 's'}`}</option>)}
+      </datalist>
+      <datalist id="search-treatments">
+        {options.data?.treatments.map((t) => <option key={t.name} value={t.name} />)}
+      </datalist>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-pressed={v.openNow === 'true'} className={pill(v.openNow === 'true')}
+          onClick={() => set('openNow', v.openNow === 'true' ? '' : 'true', true)}>
+          <span aria-hidden="true">🕒 </span>Open now
+        </button>
+        <PillSelect name="minRating" label="Minimum rating" value={v.minRating} options={RATINGS} onChange={(x) => set('minRating', x, true)} />
+        <PillSelect name="maxPrice" label="Starting price" value={v.maxPrice} options={PRICES} onChange={(x) => set('maxPrice', x, true)} />
+        <PillSelect name="sort" label="Sort by" value={v.sort} options={SORTS} onChange={(x) => set('sort', x, true)} />
+        {narrowed && (
+          <button type="button" className="px-2 text-sm underline"
+            onClick={() => { const clear = { spaName: '', city: '', serviceName: '', openNow: '', minRating: '', maxPrice: '', sort: '' }; setV(clear); if (instant) onSearch(new URLSearchParams()); }}>
+            Clear all
+          </button>
+        )}
+        <button type="button" className="ml-auto text-sm font-medium text-primary-700 underline" onClick={onNearby}>
+          <span aria-hidden="true">📍 </span>Spas near me
+        </button>
       </div>
+
+      {popular.length > 0 && !v.serviceName && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+          Popular:
+          {popular.map((t) => (
+            <button key={t.name} type="button" className="rounded-full bg-slate-100 px-3 py-1 hover:bg-primary-50"
+              onClick={() => { const next = { ...v, serviceName: t.name }; setV(next); onSearch(toParams(next)); }}>
+              {t.name}
+            </button>
+          ))}
+        </p>
+      )}
     </form>
   );
 }

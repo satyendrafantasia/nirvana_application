@@ -63,7 +63,7 @@ const SpaSearch = () => {
             .
           </p>
         ) : source === 'google' ? <Discovery embedded startNearby={nearby} initialCity={params.get('city') || ''} initialSpaName={params.get('spaName') || ''} /> :
-          <CatalogueSearch key={params.toString()} params={params} onSearch={setParams}
+          <CatalogueSearch key={params.toString()} params={params} onSearch={setParams} instant
             onNearby={() => { setNearby(true); switchSource('google'); }} />}
       </div>
 

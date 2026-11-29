@@ -90,6 +90,7 @@ public class SecurityConfig {
                         // still need sign-in.
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/spas/search",
+                                "/api/spas/search-options",
                                 "/api/spas/{id:\\d+}",
                                 "/api/spas/{id:\\d+}/services",
                                 "/api/spas/{id:\\d+}/add-ons",

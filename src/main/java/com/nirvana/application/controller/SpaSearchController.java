@@ -30,6 +30,33 @@ import org.springframework.web.bind.annotation.*;
 public class SpaSearchController {
 
     private final SpaSearchService spaSearchService;
+    private final org.springframework.jdbc.core.JdbcTemplate db;
+
+    public record SearchOption(String name, long spas) {}
+    public record SearchOptions(java.util.List<SearchOption> cities, java.util.List<SearchOption> treatments) {}
+
+    /**
+     * Suggestions for the search box: cities that have live spas, and the treatments most spas offer.
+     * Counts only what a guest could actually book. Cached by the browser for an hour.
+     */
+    @GetMapping("/search-options")
+    public org.springframework.http.ResponseEntity<SearchOptions> searchOptions() {
+        var cities = db.query("""
+                SELECT TRIM(s.city) AS name, COUNT(*) AS n FROM spa s
+                 WHERE s.is_active = 1 AND s.is_verified = 1 AND s.kyc_status = 'APPROVED'
+                   AND s.city IS NOT NULL AND TRIM(s.city) <> ''
+                 GROUP BY TRIM(s.city) ORDER BY n DESC, name LIMIT 60""",
+                (rs, i) -> new SearchOption(rs.getString(1), rs.getLong(2)));
+        var treatments = db.query("""
+                SELECT TRIM(v.name) AS name, COUNT(DISTINCT v.spa_id) AS n FROM service v JOIN spa s ON s.id = v.spa_id
+                 WHERE v.is_active = 1 AND v.is_visible_on_marketplace = 1
+                   AND s.is_active = 1 AND s.is_verified = 1 AND s.kyc_status = 'APPROVED'
+                 GROUP BY TRIM(v.name) HAVING n >= 2 ORDER BY n DESC, name LIMIT 40""",
+                (rs, i) -> new SearchOption(rs.getString(1), rs.getLong(2)));
+        return org.springframework.http.ResponseEntity.ok()
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic())
+                .body(new SearchOptions(cities, treatments));
+    }
 
     /**
      * Main search endpoint.

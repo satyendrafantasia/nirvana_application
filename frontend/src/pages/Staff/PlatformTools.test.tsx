@@ -79,6 +79,6 @@ describe('guest side', () => {
     expect(render(<ReportReview reviewId={3} />, null)).toBe('');
     expect(render(<ReportReview reviewId={3} />, ['ROLE_USER'])).toContain('Report');
     const form = render(<CatalogueSearch params={new URLSearchParams('openNow=true')} onSearch={vi.fn()} onNearby={vi.fn()} />);
-    expect(form).toMatch(/name="openNow"[^>]*checked=""/);
+    expect(form).toMatch(/aria-pressed="true"[^>]*>.*Open now/);
   });
 });

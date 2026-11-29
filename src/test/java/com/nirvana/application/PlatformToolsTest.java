@@ -217,6 +217,15 @@ class PlatformToolsTest {
         assertEquals(403, status(get("/api/admin/spa-status"), OWNER, null));
     }
 
+    @Test void visitorsGetCityAndTreatmentSuggestionsForTheSearchBox() throws Exception {
+        jdbc.update("UPDATE spa SET is_active=1, is_verified=1, kyc_status='APPROVED', city='Suggestville' WHERE id=1");
+        var r = call(get("/api/spas/search-options"), null, null);
+        assertEquals(200, r.status(), r.text());
+        assertTrue(r.text().contains("\"name\":\"Suggestville\""), r.text());
+        assertTrue(r.body().get("treatments").isArray());
+        assertTrue(mvc.perform(get("/api/spas/search-options")).andReturn().getResponse().getHeader("Cache-Control").contains("max-age=3600"));
+    }
+
     boolean found(String name, Boolean openNow) {
         return search.searchSpas(null, null, null, null, name, null, null, null, null, null, null, null, null,
                 null, null, null, "featured", 0, 10, null, openNow).content().stream().anyMatch(s -> s.id() == 1L);
