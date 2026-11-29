@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
 import { savedIdsKey } from '../../components/spa/SaveSpaButton';
+import { savedTherapistIdsKey } from '../../components/spa/SaveTherapistButton';
 
 export type SavedSpa = { spaId: number; name: string; city?: string; rating?: number; ratingCount?: number; photo?: string };
 
@@ -51,6 +52,43 @@ export default function SavedSpas() {
         ))}
       </ul>
       {remove.isError && <p role="alert" className="text-rose-700">{errorMessage(remove.error)}</p>}
+      <SavedTherapists />
     </div>
+  );
+}
+
+export type SavedTherapist = { therapistId: number; name: string; spaId: number; spaName: string; photo?: string };
+
+/** Therapists the guest hearted while booking, so they can ask for them again. */
+export function SavedTherapists() {
+  const qc = useQueryClient();
+  const saved = useQuery({
+    queryKey: ['saved-therapists'],
+    queryFn: async () => (await client.get<SavedTherapist[]>('/api/me/favourites/therapists')).data
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => client.delete(`/api/me/favourites/therapists/${id}`),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['saved-therapists'] });
+      await qc.invalidateQueries({ queryKey: savedTherapistIdsKey });
+    }
+  });
+  if (!saved.data?.length) return null;
+  return (
+    <section className="space-y-3" aria-labelledby="saved-therapists">
+      <h2 id="saved-therapists" className="text-2xl font-semibold">Saved therapists</h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {saved.data.map((t) => (
+          <li key={t.therapistId} className="card flex items-center gap-3 p-3">
+            {t.photo && <img src={t.photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-12 w-12 rounded-full object-cover" />}
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{t.name}</p>
+              <Link className="text-sm underline" to={`/spas/${t.spaId}`}>{t.spaName}</Link>
+            </div>
+            <Button variant="secondary" disabled={remove.isPending} onClick={() => remove.mutate(t.therapistId)}>Remove</Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

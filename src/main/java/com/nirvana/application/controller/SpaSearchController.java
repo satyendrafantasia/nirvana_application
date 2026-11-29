@@ -60,6 +60,8 @@ public class SpaSearchController {
             @RequestParam(required = false) Float minRating,
             // Cheapest treatment at most this many rupees
             @RequestParam(required = false) @Positive Integer maxPrice,
+            // Only spas whose hours include now
+            @RequestParam(required = false) Boolean openNow,
 
             // Service-based filters
             @RequestParam(required = false) Long serviceId,
@@ -101,7 +103,8 @@ public class SpaSearchController {
                 sort,
                 page,
                 size,
-                maxPrice == null ? null : maxPrice * 100);
+                maxPrice == null ? null : maxPrice * 100,
+                openNow);
     }
 }
 

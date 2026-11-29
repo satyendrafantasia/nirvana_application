@@ -103,9 +103,17 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     /** Keeps the spa's shown rating in step with its guests' visible reviews. */
-    private void refreshSpaRating(Long spaId) {
+    @Override
+    @Transactional
+    public void refreshSpaRating(Long spaId) {
         long count = reviewRepository.countVisible(spaId);
-        if (count == 0) return;
+        if (count == 0) {
+            // Every review hidden: show no rating rather than one built from hidden reviews.
+            if (reviewRepository.findBySpaId(spaId, Pageable.ofSize(1)).hasContent()) {
+                spaRepository.findById(spaId).ifPresent(s -> { s.setRatingAvg(0f); s.setRatingCount(0); spaRepository.save(s); });
+            }
+            return;
+        }
         Double avg = reviewRepository.averageVisibleRating(spaId);
         Spa spa = spaRepository.findById(spaId).orElse(null);
         if (spa == null || avg == null) return;

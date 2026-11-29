@@ -12,6 +12,7 @@ import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfil
 import { Spa } from '../../types/spa';
 import { GoogleListingReviews, ListingCarousel } from './GoogleListingMedia';
 import SaveSpaButton from '../../components/spa/SaveSpaButton';
+import ReportReview from '../../components/reviews/ReportReview';
 
 type GuestReview = {
   id: number;
@@ -114,7 +115,8 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
         title: r.title,
         text: r.text,
         when: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : undefined,
-        reply: r.replyText
+        reply: r.replyText,
+        actions: <ReportReview reviewId={r.id} />
       }))}
     >
       <SpaInformation />

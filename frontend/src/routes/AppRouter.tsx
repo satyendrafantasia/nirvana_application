@@ -35,11 +35,15 @@ const GiftCardsAdmin = lazy(() => import('../pages/Staff/GiftCardsAdmin'));
 const UserAccounts = lazy(() => import('../pages/Staff/UserAccounts'));
 const AdminBookings = lazy(() => import('../pages/Staff/AdminBookings'));
 const AdminDashboard = lazy(() => import('../pages/Staff/AdminDashboard'));
+const AdminReviews = lazy(() => import('../pages/Staff/AdminReviews'));
+const AdminAudit = lazy(() => import('../pages/Staff/AdminAudit'));
+const AdminIntegrations = lazy(() => import('../pages/Staff/AdminIntegrations'));
+const AdminBroadcasts = lazy(() => import('../pages/Staff/AdminBroadcasts'));
 const SavedSpas = lazy(() => import('../pages/Profile/SavedSpas'));
 const ResumeCheckout = lazy(() => import('../pages/Booking/ResumeCheckout'));
 const StopReminders = lazy(() => import('../pages/Booking/StopReminders'));
 const CheckoutRecoveryStats = lazy(() => import('../pages/Owner/CheckoutRecoveryStats'));
-import { isAdmin, isStaff } from '../auth/roles';
+import { isOps, isSupport, isAdmin, isStaff } from '../auth/roles';
 import { RequireAuth } from '../components/layout/RequireAuth';
 
 const AppRouter = () => {
@@ -134,10 +138,14 @@ function PageRoutes({ location }: { location: Location }) {
           </RequireAuth>
         }
       />
+      <Route path="/admin/reviews" element={<RequireAuth allowed={isSupport}><AdminReviews /></RequireAuth>} />
+      <Route path="/admin/audit" element={<RequireAuth allowed={isAdmin}><AdminAudit /></RequireAuth>} />
+      <Route path="/admin/integrations" element={<RequireAuth allowed={isAdmin}><AdminIntegrations /></RequireAuth>} />
+      <Route path="/admin/broadcasts" element={<RequireAuth allowed={isAdmin}><AdminBroadcasts /></RequireAuth>} />
       <Route
         path="/admin/dashboard"
         element={
-          <RequireAuth allowed={isAdmin}>
+          <RequireAuth allowed={isOps}>
             <AdminDashboard />
           </RequireAuth>
         }
@@ -145,7 +153,7 @@ function PageRoutes({ location }: { location: Location }) {
       <Route
         path="/admin/bookings"
         element={
-          <RequireAuth allowed={isAdmin}>
+          <RequireAuth allowed={isOps}>
             <AdminBookings />
           </RequireAuth>
         }
@@ -161,7 +169,7 @@ function PageRoutes({ location }: { location: Location }) {
       <Route
         path="/admin/users"
         element={
-          <RequireAuth allowed={isAdmin}>
+          <RequireAuth allowed={isSupport}>
             <UserAccounts />
           </RequireAuth>
         }
@@ -270,7 +278,7 @@ function PageRoutes({ location }: { location: Location }) {
         }
       />
       <Route path="/support" element={<Support />} />
-      <Route path="/admin/support" element={<RequireAuth allowed={isAdmin}><Support staff /></RequireAuth>} />
+      <Route path="/admin/support" element={<RequireAuth allowed={isSupport}><Support staff /></RequireAuth>} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/privacy" element={<TrustPage kind="privacy" />} />

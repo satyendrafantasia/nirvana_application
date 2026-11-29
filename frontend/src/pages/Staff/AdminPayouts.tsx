@@ -3,7 +3,7 @@ import BookingRefunds from './BookingRefunds';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '../../api/client';
-import { isAdmin } from '../../auth/roles';
+import { isFinance } from '../../auth/roles';
 import { useAuth } from '../../hooks/useAuth';
 import {
   type Payout,
@@ -38,13 +38,13 @@ export default function AdminPayouts() {
   const list = useQuery({
     queryKey: ['admin-payouts', status, page],
     queryFn: () => adminPayouts(status, page),
-    enabled: isAdmin(user?.roles)
+    enabled: isFinance(user?.roles)
   });
   const run = useMutation({
     mutationFn: runSettlement,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-payouts'] })
   });
-  if (!isAdmin(user?.roles))
+  if (!isFinance(user?.roles))
     return (
       <div className="mx-auto max-w-xl space-y-3 p-8">
         <h1 className="text-2xl font-bold">Admin access required</h1>

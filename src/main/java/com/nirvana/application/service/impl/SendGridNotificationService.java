@@ -71,6 +71,11 @@ public class SendGridNotificationService implements NotificationService {
     }
 
     @Override
+    public void sendSpaBroadcast(String email, String subject, String html) {
+        sendEmail(email, subject, html, "SPA_BROADCAST");
+    }
+
+    @Override
     public void notifyCustomerReviewRequest(Booking booking, String link) {
         toCustomer(booking, BookingEmailContent.customerReviewRequest(booking, link));
     }

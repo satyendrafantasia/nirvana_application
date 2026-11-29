@@ -1,4 +1,5 @@
 import { therapistLabel } from './therapistLabel';
+import SaveTherapistButton from '../../components/spa/SaveTherapistButton';
 import Button from '../../components/common/Button';
 import { useBookingFlow } from '../../hooks/useBookingFlow';
 export default function SelectTherapist({
@@ -43,13 +44,16 @@ export default function SelectTherapist({
           slot.therapists
             .filter((t) => t.available)
             .map((t) => (
-              <Button
-                key={t.id}
-                variant={state.therapistId === t.id ? 'primary' : 'secondary'}
-                onClick={() => setTherapist(t.id)}
-              >
-                {t.name}{t.type && ' · ' + therapistLabel(t.type)}
-              </Button>
+              <div key={t.id} className="flex items-center gap-1">
+                <Button
+                  className="flex-1"
+                  variant={state.therapistId === t.id ? 'primary' : 'secondary'}
+                  onClick={() => setTherapist(t.id)}
+                >
+                  {t.name}{t.type && ' · ' + therapistLabel(t.type)}
+                </Button>
+                <SaveTherapistButton therapistId={String(t.id)} name={t.name} />
+              </div>
             ))}
           </div>
         </details>

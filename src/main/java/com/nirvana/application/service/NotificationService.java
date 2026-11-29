@@ -22,6 +22,8 @@ public interface NotificationService {
     default void notifyCustomerBookingReminder(Booking booking) {}
     /** Asks the guest to rate a finished visit; {@code link} opens the review form. */
     default void notifyCustomerReviewRequest(Booking booking, String link) {}
+    /** A notice from the platform team to one spa (Admin › Broadcasts). */
+    default void sendSpaBroadcast(String email, String subject, String html) {}
 
     default void notifyWaitlistUserSlotAvailable(WaitlistEntry entry, Slot slot) {}
 }

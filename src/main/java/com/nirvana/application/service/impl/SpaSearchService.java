@@ -121,6 +121,32 @@ public class SpaSearchService {
             Integer page,
             Integer size,
             Integer maxPriceCents) {
+        return searchSpas(city, countryCode, localityLike, freeText, spaName, minLat, maxLat, minLon, maxLon, minRating, serviceId, serviceName, serviceCategory, centerLat, centerLon, radiusKm, sort, page, size, maxPriceCents, null);
+    }
+
+    /** As above; {@code openNow} keeps spas whose listed hours include this moment (India time). */
+    public PagedResponse<SpaSummaryResponse> searchSpas(
+            String city,
+            String countryCode,
+            String localityLike,
+            String freeText,
+            String spaName,
+            Double minLat,
+            Double maxLat,
+            Double minLon,
+            Double maxLon,
+            Float minRating,
+            Long serviceId,
+            String serviceName,
+            String serviceCategory,
+            Double centerLat,
+            Double centerLon,
+            Double radiusKm,
+            String sort,
+            Integer page,
+            Integer size,
+            Integer maxPriceCents,
+            Boolean openNow) {
         int pageNumber = (page == null || page < 0) ? 0 : page;
         int pageSize = (size == null || size <= 0) ? 10 : Math.min(size, MAX_PAGE_SIZE);
 
@@ -167,6 +193,25 @@ public class SpaSearchService {
                         cb.isTrue(svc.get("isVisibleOnMarketplace")),
                         cb.le(cb.coalesce(svc.get("priceCents"), svc.<Integer>get("basePriceCents")), maxPriceCents));
                 return cb.exists(sub);
+            });
+        }
+
+        if (Boolean.TRUE.equals(openNow)) {
+            var local = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"));
+            var time = local.toLocalTime();
+            var today = local.getDayOfWeek();
+            spec = spec.and((root, query, cb) -> {
+                var open = root.<java.time.LocalTime>get("openTimeLocal");
+                var close = root.<java.time.LocalTime>get("closeTimeLocal");
+                var day = query.subquery(Integer.class);
+                var d = day.correlate(root).join("workingDays");
+                day.select(cb.literal(1)).where(cb.equal(d, today));
+                return cb.and(cb.isNotNull(open), cb.isNotNull(close), cb.exists(day),
+                        cb.or(
+                                // Same-day hours, e.g. 10:00-21:00
+                                cb.and(cb.lessThan(open, close), cb.lessThanOrEqualTo(open, time), cb.greaterThan(close, time)),
+                                // Past midnight, e.g. 18:00-02:00
+                                cb.and(cb.greaterThan(open, close), cb.or(cb.lessThanOrEqualTo(open, time), cb.greaterThan(close, time)))));
             });
         }
 

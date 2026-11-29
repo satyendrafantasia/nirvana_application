@@ -15,5 +15,8 @@ public interface ReviewService {
 
     ReviewListResponse listForOwner(Long spaId, Pageable pageable);
 
+    /** Recomputes the spa's shown rating and review count from its visible reviews. */
+    void refreshSpaRating(Long spaId);
+
     com.nirvana.application.model.dto.ReviewResponse reply(Long spaId, Long reviewId, Long replierUserId, String text);
 }

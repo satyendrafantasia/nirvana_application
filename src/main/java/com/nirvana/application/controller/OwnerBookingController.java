@@ -55,7 +55,7 @@ public class OwnerBookingController {
     @PostMapping("/cancel")
     public BookingCancelResponse cancel(@PathVariable Long spaId, @PathVariable Long bookingId,
                                         @Valid @RequestBody CancelRequest request) {
-        return bookingService.cancelBookingBySpa(spaId, bookingId, request.reason().trim(), staffAccess.admin());
+        return bookingService.cancelBookingBySpa(spaId, bookingId, request.reason().trim(), staffAccess.ops());
     }
 
     @org.springframework.transaction.annotation.Transactional

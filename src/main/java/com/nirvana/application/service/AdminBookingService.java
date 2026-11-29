@@ -59,6 +59,11 @@ public class AdminBookingService {
     /** Newest appointments first. {@code q} matches the reference, the guest's name, email or phone, or the spa's name. */
     @Transactional(readOnly = true)
     public BookingPage search(String q, Long spaId, String status, LocalDate from, LocalDate to, int page, int size) {
+        return search(q, spaId, status, from, to, page, size, null);
+    }
+
+    @Transactional(readOnly = true)
+    public BookingPage search(String q, Long spaId, String status, LocalDate from, LocalDate to, int page, int size, Long userId) {
         int p = Math.max(page, 0), n = Math.min(Math.max(size, 1), 100);
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         MapSqlParameterSource args = new MapSqlParameterSource();
@@ -74,6 +79,7 @@ public class AdminBookingService {
             if (text.matches("\\d{1,18}")) args.addValue("id", Long.parseLong(text));
         }
         if (spaId != null) { where.append(" AND b.spa_id = :spa"); args.addValue("spa", spaId); }
+        if (userId != null) { where.append(" AND b.user_id = :user"); args.addValue("user", userId); }
         if (status != null && !status.isBlank()) {
             String s = status.strip().toUpperCase(Locale.ROOT);
             if (s.equals("AWAITING_SPA")) {
@@ -96,6 +102,41 @@ public class AdminBookingService {
                 db.queryForList(ROW + where + " ORDER BY b.start_ts DESC, b.id DESC LIMIT :limit OFFSET :offset", args));
         long t = total == null ? 0 : total;
         return new BookingPage(items, t, p, (int) ((t + n - 1) / n));
+    }
+
+    /** One customer's history on the platform, for support: the person's whole story on one screen. */
+    @Transactional(readOnly = true)
+    public Map<String, Object> customerOverview(Long userId) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        Map<String, Object> id = Map.of("u", userId);
+        out.put("bookings", search(null, null, null, null, null, 0, 20, userId));
+        out.put("counts", db.queryForMap("""
+                SELECT COUNT(*) AS total,
+                       COALESCE(SUM(status = 'COMPLETED'), 0) AS completed,
+                       COALESCE(SUM(status = 'CANCELLED'), 0) AS cancelled,
+                       COALESCE(SUM(status = 'NO_SHOW'), 0) AS noShows,
+                       COALESCE(SUM(status = 'CONFIRMED'), 0) AS upcoming
+                  FROM booking WHERE user_id = :u
+                   AND (cancellation_reason_code IS NULL OR cancellation_reason_code <> 'PAYMENT_TIMEOUT')""", id));
+        out.put("money", db.queryForMap("""
+                SELECT COALESCE(SUM(CASE WHEN p.payment_status IN ('CAPTURED','COMPLETED','PARTIALLY_REFUNDED','REFUNDED') THEN p.amount_cents END), 0) AS paidOnlineCents,
+                       COALESCE(SUM(p.refunded_cents), 0) AS refundedCents
+                  FROM payment p JOIN booking b ON b.id = p.booking_id WHERE b.user_id = :u""", id));
+        out.put("refunds", db.queryForList("""
+                SELECT r.id, r.booking_id AS bookingId, r.status, r.amount_cents AS amountCents, r.currency, r.reason
+                  FROM payment_refund r JOIN booking b ON b.id = r.booking_id
+                 WHERE b.user_id = :u ORDER BY r.id DESC LIMIT 20""", id));
+        out.put("reviews", db.queryForList("""
+                SELECT r.id, r.booking_id AS bookingId, s.name AS spaName, r.rating, r.text, r.is_visible AS visible
+                  FROM review r JOIN spa s ON s.id = r.spa_id WHERE r.user_id = :u ORDER BY r.id DESC LIMIT 20""", id));
+        out.put("support", db.queryForList("""
+                SELECT id, subject, status, updated_at AS updatedAt FROM message_thread
+                 WHERE user_id = :u ORDER BY updated_at DESC, id DESC LIMIT 20""", id));
+        out.put("wallet", db.queryForList("""
+                SELECT currency, balance_cents AS balanceCents FROM booking_wallet_balance WHERE user_id = :u""", id));
+        out.put("loyaltyPoints", db.queryForObject("SELECT COALESCE(loyalty_points, 0) FROM app_user WHERE id = :u", id, Integer.class));
+        out.put("savedSpas", db.queryForObject("SELECT COUNT(*) FROM user_favorite_spa WHERE user_id = :u", id, Integer.class));
+        return out;
     }
 
     /** Spas with their booking counts, for picking one to look into. */

@@ -68,6 +68,50 @@ public class FavouriteSpaController {
         return state(spaId, false);
     }
 
+    public record SavedTherapist(Long therapistId, String name, Long spaId, String spaName, String photo) {}
+
+    /** Therapists the guest liked, so they can ask for them again. Only those still working at a live spa. */
+    @GetMapping("/therapists")
+    public List<SavedTherapist> therapists() {
+        return db.query("""
+                SELECT t.id, COALESCE(NULLIF(TRIM(t.display_name), ''), t.name) AS name, s.id AS spa_id, s.name AS spa_name,
+                       t.profile_image_url
+                  FROM user_favorite_therapist f JOIN therapist t ON t.id = f.therapist_id JOIN spa s ON s.id = t.spa_id
+                 WHERE f.user_id = ? AND t.is_active = 1 AND s.is_active = 1 AND s.is_verified = 1
+                 ORDER BY f.created_at DESC, f.id DESC""",
+                (rs, i) -> new SavedTherapist(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4), rs.getString(5)),
+                SecurityUtils.getCurrentUserId());
+    }
+
+    @GetMapping("/therapists/ids")
+    public List<Long> therapistIds() {
+        return db.queryForList("SELECT therapist_id FROM user_favorite_therapist WHERE user_id = ?", Long.class, SecurityUtils.getCurrentUserId());
+    }
+
+    @PutMapping("/therapists/{therapistId}")
+    @Transactional
+    public Map<String, Object> saveTherapist(@PathVariable long therapistId) {
+        Long user = SecurityUtils.getCurrentUserId();
+        Integer found = db.queryForObject("""
+                SELECT COUNT(*) FROM therapist t JOIN spa s ON s.id = t.spa_id
+                 WHERE t.id = ? AND t.is_active = 1 AND s.is_active = 1 AND s.is_verified = 1""", Integer.class, therapistId);
+        if (found == null || found == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Therapist not found");
+        Integer count = db.queryForObject("SELECT COUNT(*) FROM user_favorite_therapist WHERE user_id = ?", Integer.class, user);
+        if (count != null && count >= MAX_SAVED)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You can save up to " + MAX_SAVED + " therapists.");
+        if (db.queryForObject("SELECT COUNT(*) FROM user_favorite_therapist WHERE user_id = ? AND therapist_id = ?", Integer.class, user, therapistId) == 0)
+            db.update("""
+                    INSERT INTO user_favorite_therapist (created_at, updated_at, version, therapist_id, user_id)
+                    VALUES (UTC_TIMESTAMP(6), UTC_TIMESTAMP(6), 0, ?, ?)""", therapistId, user);
+        return Map.of("therapistId", therapistId, "saved", true);
+    }
+
+    @DeleteMapping("/therapists/{therapistId}")
+    public Map<String, Object> removeTherapist(@PathVariable long therapistId) {
+        db.update("DELETE FROM user_favorite_therapist WHERE user_id = ? AND therapist_id = ?", SecurityUtils.getCurrentUserId(), therapistId);
+        return Map.of("therapistId", therapistId, "saved", false);
+    }
+
     private static Map<String, Object> state(long spaId, boolean saved) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("spaId", spaId);

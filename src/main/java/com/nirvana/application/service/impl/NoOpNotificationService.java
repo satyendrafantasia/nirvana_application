@@ -81,6 +81,11 @@ public class NoOpNotificationService implements NotificationService {
     }
 
     @Override
+    public void sendSpaBroadcast(String email, String subject, String html) {
+        deliver(null, email, new Email("SPA_BROADCAST", subject, html), "Spa broadcast");
+    }
+
+    @Override
     public void notifyCustomerReviewRequest(Booking booking, String link) {
         send(booking, booking.getUser(), customerDestination(booking), BookingEmailContent.customerReviewRequest(booking, link));
     }

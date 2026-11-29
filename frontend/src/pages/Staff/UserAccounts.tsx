@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
-import { isAdmin } from '../../auth/roles';
+import { isAdmin, isSupport } from '../../auth/roles';
+import CustomerOverview from '../../components/admin/CustomerOverview';
 
 export type Account = {
   id: number;
@@ -44,7 +45,7 @@ function Alert({ error }: { error: unknown }) {
 }
 
 /** One account: contact details, roles, on/off, a new password and ending sessions. */
-export function AccountPanel({ account, selfId }: { account: Account; selfId?: string }) {
+export function AccountPanel({ account, selfId, canEdit = true }: { account: Account; selfId?: string; canEdit?: boolean }) {
   const qc = useQueryClient();
   const path = `/api/admin/users/${account.id}`;
   const isSelf = selfId != null && String(account.id) === String(selfId);
@@ -138,7 +139,11 @@ export function AccountPanel({ account, selfId }: { account: Account; selfId?: s
           {account.mfaRequired && ' · signs in with a second factor'}
         </p>
         <p className={account.active ? 'text-emerald-700' : 'text-rose-700'}>{account.active ? 'Active' : 'Turned off'}</p>
+        {!canEdit && <p className="break-words text-sm">{[account.email, account.phone].filter(Boolean).join(' · ') || 'No contact details'} · {account.roles.map(label).join(', ')}</p>}
       </header>
+
+      <CustomerOverview userId={account.id} />
+      {canEdit && <>
 
       <label className="block space-y-1">
         <span className="font-medium">Reason (kept in the admin log)</span>
@@ -211,13 +216,14 @@ export function AccountPanel({ account, selfId }: { account: Account; selfId?: s
       </div>
       <Alert error={status.error ?? signOut.error} />
       {done && <p role="status" className="text-emerald-700">{done}</p>}
+      </>}
     </section>
   );
 }
 
 export default function UserAccounts() {
   const { user } = useAuth();
-  const allowed = isAdmin(user?.roles);
+  const allowed = isSupport(user?.roles);
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
@@ -293,7 +299,7 @@ export default function UserAccounts() {
           {selected == null && <p className="card p-6 text-slate-600">Choose an account to see and change it.</p>}
           {account.isPending && selected != null && <p role="status">Loading account…</p>}
           <Alert error={account.error} />
-          {account.data && <AccountPanel key={account.data.id} account={account.data} selfId={user?.id} />}
+          {account.data && <AccountPanel key={account.data.id} account={account.data} selfId={user?.id} canEdit={isAdmin(user?.roles)} />}
         </div>
       </div>
     </div>

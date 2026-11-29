@@ -1,0 +1,203 @@
+package com.nirvana.application;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nirvana.application.security.UserPrincipal;
+import com.nirvana.application.service.impl.SpaSearchService;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+/** The platform team's tools: limited roles, moderation, suspension, exports, status, broadcasts, audit. */
+@SpringBootTest @AutoConfigureMockMvc @Transactional
+class PlatformToolsTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManager em;
+    @Autowired SpaSearchService search;
+
+    static Authentication as(long id, String role) {
+        var p = new UserPrincipal(id, "u" + id, "u" + id + "@example.test", "", true, List.of(new SimpleGrantedAuthority(role)));
+        return new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities());
+    }
+
+    static final Authentication ADMIN = as(1, "ROLE_PLATFORM_ADMIN"), SUPPORT = as(1, "ROLE_SUPPORT"),
+            FINANCE = as(1, "ROLE_FINANCE"), OWNER = as(2, "ROLE_SPA_OWNER"), GUEST = as(3, "ROLE_USER");
+
+    record Res(int status, JsonNode body, String text) {}
+
+    Res call(MockHttpServletRequestBuilder req, Authentication who, Object body) throws Exception {
+        if (who != null) req = req.with(authentication(who));
+        if (body != null) req = req.contentType("application/json").content(json.writeValueAsBytes(body));
+        var r = mvc.perform(req).andReturn().getResponse();
+        String text = r.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        JsonNode node = null;
+        if (!text.isBlank() && (text.startsWith("{") || text.startsWith("["))) node = json.readTree(text);
+        return new Res(r.getStatus(), node, text);
+    }
+
+    int status(MockHttpServletRequestBuilder req, Authentication who, Object body) throws Exception {
+        return call(req, who, body).status();
+    }
+
+    @Test void supportAndFinanceEachGetTheirOwnPart() throws Exception {
+        // Support: bookings, guests, inbox, reviews; no roles, money or settings.
+        assertEquals(200, status(get("/api/admin/bookings"), SUPPORT, null));
+        assertEquals(200, status(get("/api/admin/dashboard"), SUPPORT, null));
+        assertEquals(200, status(get("/api/admin/users"), SUPPORT, null));
+        assertEquals(200, status(get("/api/admin/reviews"), SUPPORT, null));
+        assertEquals(403, status(put("/api/admin/users/3/roles"), SUPPORT, Map.of("roles", List.of("ROLE_ADMIN"))));
+        assertEquals(403, status(post("/api/admin/bookings/1/refund"), SUPPORT, Map.of("reason", "x")));
+        assertEquals(403, status(get("/api/admin/exports/refunds.csv").param("from", "2026-01-01").param("to", "2026-01-31"), SUPPORT, null));
+        assertEquals(403, status(get("/api/admin/integrations"), SUPPORT, null));
+        assertEquals(403, status(put("/api/admin/spa-status/1"), SUPPORT, Map.of("suspended", true, "reason", "x")));
+        // Finance: money and exports; no reviews or accounts.
+        assertEquals(200, status(get("/api/admin/bookings"), FINANCE, null));
+        assertEquals(200, status(get("/api/admin/exports/refunds.csv").param("from", "2026-01-01").param("to", "2026-01-31"), FINANCE, null));
+        assertNotEquals(403, status(post("/api/admin/bookings/999999/refund"), FINANCE, Map.of("reason", "x")));
+        assertEquals(403, status(get("/api/admin/reviews"), FINANCE, null));
+        assertEquals(403, status(get("/api/admin/users"), FINANCE, null));
+        // Spa owners see none of it.
+        for (String path : List.of("/api/admin/bookings", "/api/admin/reviews", "/api/admin/audit-log", "/api/admin/integrations"))
+            assertEquals(403, status(get(path), OWNER, null), path);
+    }
+
+    @Test void guestsReportAReviewAndSupportHidesAndRestoresIt() throws Exception {
+        Map<String, Object> review = jdbc.queryForMap("SELECT id, user_id, spa_id FROM review WHERE is_visible = 1 ORDER BY id LIMIT 1");
+        long id = ((Number) review.get("id")).longValue(), author = ((Number) review.get("user_id")).longValue(),
+                spa = ((Number) review.get("spa_id")).longValue();
+        long reporter = author == 3 ? 2 : 3;
+        jdbc.update("UPDATE review SET reported_count = 0 WHERE id = ?", id);
+        jdbc.update("DELETE FROM review_report WHERE review_id = ?", id);
+
+        assertEquals(400, status(post("/api/reviews/" + id + "/report"), as(author, "ROLE_USER"), Map.of()), "not your own review");
+        assertEquals(200, status(post("/api/reviews/" + id + "/report"), as(reporter, "ROLE_USER"), Map.of("reason", "Rude language")));
+        assertEquals(200, status(post("/api/reviews/" + id + "/report"), as(reporter, "ROLE_USER"), Map.of()), "twice is fine");
+        assertEquals(1, jdbc.queryForObject("SELECT reported_count FROM review WHERE id = ?", Integer.class, id), "counted once");
+
+        var reported = call(get("/api/admin/reviews"), SUPPORT, null);
+        assertTrue(reported.text().contains("Rude language"), reported.text());
+
+        assertEquals(400, status(put("/api/admin/reviews/" + id + "/visibility"), SUPPORT, Map.of("visible", false)), "a reason is required");
+        assertEquals(200, status(put("/api/admin/reviews/" + id + "/visibility"), SUPPORT, Map.of("visible", false, "reason", "Abusive")));
+        em.flush();
+        assertFalse(jdbc.queryForObject("SELECT is_visible FROM review WHERE id = ?", Boolean.class, id));
+        var publicList = call(get("/api/spas/" + spa + "/reviews").param("size", "100"), null, null);
+        assertFalse(publicList.text().contains("\"id\":" + id + ","), "hidden from the spa page");
+        long visible = jdbc.queryForObject("SELECT COUNT(*) FROM review WHERE spa_id = ? AND is_visible = 1", Long.class, spa);
+        assertEquals(visible, jdbc.queryForObject("SELECT rating_count FROM spa WHERE id = ?", Long.class, spa), "rating follows visible reviews");
+        assertTrue(call(get("/api/admin/reviews").param("filter", "HIDDEN"), SUPPORT, null).text().contains("Abusive"));
+
+        assertEquals(200, status(put("/api/admin/reviews/" + id + "/visibility"), SUPPORT, Map.of("visible", true, "reason", "Checked, fine")));
+        em.flush();
+        assertEquals(0, jdbc.queryForObject("SELECT reported_count FROM review WHERE id = ?", Integer.class, id));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM admin_action_log WHERE entity_type='REVIEW' AND entity_id=? AND reason='Abusive'", Integer.class, id));
+    }
+
+    @Test void anAdminSuspendsASpaAndPutsItBackAndTheAuditLogShowsBoth() throws Exception {
+        jdbc.update("UPDATE spa SET is_active = 1, suspended_at = NULL WHERE id = 1");
+        var off = call(put("/api/admin/spa-status/1"), ADMIN, Map.of("suspended", true, "reason", "Repeated guest complaints"));
+        assertEquals(200, off.status(), off.text());
+        assertFalse(off.body().get("active").asBoolean());
+        assertEquals("Repeated guest complaints", off.body().get("suspensionReason").asText());
+        assertEquals(409, status(put("/api/admin/spa-status/1"), ADMIN, Map.of("suspended", true, "reason", "again")));
+        var back = call(put("/api/admin/spa-status/1"), ADMIN, Map.of("suspended", false, "reason", "Resolved with the owner"));
+        assertTrue(back.body().get("active").asBoolean());
+        assertTrue(back.body().get("suspendedAt").isNull());
+        assertEquals(200, status(get("/api/admin/spa-status/1"), SUPPORT, null));
+
+        var log = call(get("/api/admin/audit-log").param("entity", "spa").param("entityId", "1"), ADMIN, null);
+        assertEquals(200, log.status(), log.text());
+        assertTrue(log.text().contains("Repeated guest complaints") && log.text().contains("Resolved with the owner"));
+        assertTrue(log.body().get("entities").toString().contains("SPA"));
+    }
+
+    @Test void exportsAreSpreadsheetSafeCsv() throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        var bookings = call(get("/api/admin/exports/bookings.csv").param("from", today.minusYears(1).toString()).param("to", today.plusMonths(6).toString()), FINANCE, null);
+        assertEquals(400, bookings.status(), "more than a year");
+        bookings = call(get("/api/admin/exports/bookings.csv").param("from", today.minusMonths(6).toString()).param("to", today.plusMonths(6).toString()), SUPPORT, null);
+        assertEquals(200, bookings.status(), bookings.text());
+        assertTrue(bookings.text().startsWith("﻿Booking,Reference,Appointment,Status"), bookings.text());
+        assertEquals(200, status(get("/api/admin/exports/payouts.csv").param("from", "2026-01-01").param("to", "2026-12-31"), FINANCE, null));
+        assertEquals(400, status(get("/api/admin/exports/refunds.csv").param("from", "2026-02-01").param("to", "2026-01-01"), FINANCE, null));
+        String row = com.nirvana.application.controller.AdminExportController.row(new StringBuilder(), "=HYPERLINK(\"x\")", "a,b", 5).toString();
+        assertEquals("\"'=HYPERLINK(\"\"x\"\")\",\"a,b\",5\r\n", row);
+    }
+
+    @Test void integrationsBroadcastsAndTheCustomerOverview() throws Exception {
+        var status = call(get("/api/admin/integrations"), ADMIN, null);
+        assertEquals(200, status.status(), status.text());
+        for (String key : List.of("razorpay", "email", "sms", "whatsapp", "google", "firebase"))
+            assertTrue(status.text().contains("\"key\":\"" + key + "\""), key);
+        assertFalse(status.text().toLowerCase().contains("secret\":"), "no setting values in the answer");
+
+        assertEquals(200, status(get("/api/admin/broadcasts/recipients"), ADMIN, null));
+        assertEquals(400, status(post("/api/admin/broadcasts"), ADMIN, Map.of("subject", "Hi", "message", "Hello", "city", "Nowhere-at-all")));
+        assertEquals(403, status(post("/api/admin/broadcasts"), SUPPORT, Map.of("subject", "Hi", "message", "Hello")));
+
+        var overview = call(get("/api/admin/users/3/overview"), SUPPORT, null);
+        assertEquals(200, overview.status(), overview.text());
+        for (String part : List.of("bookings", "counts", "money", "refunds", "reviews", "support", "wallet", "loyaltyPoints", "savedSpas"))
+            assertTrue(overview.body().has(part), part);
+        assertEquals(404, status(get("/api/admin/users/99999999/overview"), SUPPORT, null));
+    }
+
+    @Test void openNowUsesTheSpasHoursAndGuestsSaveTherapists() throws Exception {
+        jdbc.update("UPDATE spa SET is_active=1, is_verified=1, kyc_status='APPROVED', suspended_at=NULL WHERE id=1");
+        jdbc.update("DELETE FROM spa_working_day WHERE spa_id=1");
+        for (String d : List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"))
+            jdbc.update("INSERT INTO spa_working_day (spa_id, day_of_week) VALUES (1, ?)", d);
+        String name = jdbc.queryForObject("SELECT name FROM spa WHERE id=1", String.class);
+        LocalTime now = LocalTime.now(ZoneId.of("Asia/Kolkata"));
+
+        jdbc.update("UPDATE spa SET open_time_local=?, close_time_local=? WHERE id=1",
+                java.sql.Time.valueOf(now.minusHours(1).withNano(0)), java.sql.Time.valueOf(now.plusHours(1).withNano(0)));
+        em.clear();
+        assertTrue(found(name, true), "open now");
+        jdbc.update("UPDATE spa SET open_time_local=?, close_time_local=? WHERE id=1",
+                java.sql.Time.valueOf(now.plusHours(2).withNano(0)), java.sql.Time.valueOf(now.plusHours(3).withNano(0)));
+        em.clear();
+        if (now.isBefore(LocalTime.of(20, 30)) && now.isAfter(LocalTime.of(1, 0))) assertFalse(found(name, true), "opens later today");
+        assertTrue(found(name, null), "without the filter it's listed");
+
+        Long therapist = jdbc.queryForObject("SELECT MIN(id) FROM therapist WHERE spa_id=1 AND is_active=1", Long.class);
+        assertNotNull(therapist);
+        jdbc.update("DELETE FROM user_favorite_therapist WHERE user_id=3");
+        assertEquals(200, status(put("/api/me/favourites/therapists/" + therapist), GUEST, null));
+        assertEquals(200, status(put("/api/me/favourites/therapists/" + therapist), GUEST, null));
+        assertEquals(List.of(therapist), json.convertValue(call(get("/api/me/favourites/therapists/ids"), GUEST, null).body(),
+                json.getTypeFactory().constructCollectionType(List.class, Long.class)));
+        var saved = call(get("/api/me/favourites/therapists"), GUEST, null).body();
+        assertEquals(1, saved.size());
+        assertEquals(1, saved.get(0).get("spaId").asLong());
+        assertEquals(404, status(put("/api/me/favourites/therapists/99999999"), GUEST, null));
+        assertEquals(200, status(delete("/api/me/favourites/therapists/" + therapist), GUEST, null));
+        assertEquals(0, call(get("/api/me/favourites/therapists"), GUEST, null).body().size());
+    }
+
+    boolean found(String name, Boolean openNow) {
+        return search.searchSpas(null, null, null, null, name, null, null, null, null, null, null, null, null,
+                null, null, null, "featured", 0, 10, null, openNow).content().stream().anyMatch(s -> s.id() == 1L);
+    }
+}

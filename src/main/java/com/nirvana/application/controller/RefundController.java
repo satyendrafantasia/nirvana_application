@@ -33,7 +33,7 @@ public class RefundController {
     }
 
     @PostMapping("/refunds/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PLATFORM_ADMIN')")
+    @PreAuthorize("@staffAccess.finance()")
     public ResponseEntity<RefundResponseDto> approveRefund(@PathVariable Long bookingId,
                                                            @Valid @RequestBody AdminRefundDecisionRequest request) {
         Long adminId = SecurityUtils.getCurrentUserId();
@@ -41,7 +41,7 @@ public class RefundController {
     }
 
     @PostMapping("/vouchers")
-    @PreAuthorize("hasAnyRole('ADMIN', 'PLATFORM_ADMIN')")
+    @PreAuthorize("@staffAccess.finance()")
     public ResponseEntity<VoucherResponse> issueVoucher(@PathVariable Long bookingId,
                                                         @Valid @RequestBody VoucherIssueRequest request) {
         Long adminId = SecurityUtils.getCurrentUserId();

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { isAdmin } from '../../auth/roles';
+import { isAdmin, isFinance, isOps, isSupport } from '../../auth/roles';
 import { useAuth } from '../../hooks/useAuth';
 
 /**
@@ -22,15 +22,17 @@ export const ACCOUNT_MENU: { to: string; label: string }[] = [
  * One admin menu, grouped by job. It replaces the separate "Manage spa" and "Administration"
  * menus and the loose "Import cities" and "Listing claims" links in the top bar.
  */
-export const ADMIN_MENU: { group: string; items: { to: string; label: string }[] }[] = [
+type Need = 'admin' | 'support' | 'finance' | 'ops';
+export const ADMIN_MENU: { group: string; items: { to: string; label: string; need?: Need }[] }[] = [
   {
     group: 'Review',
     items: [
-      { to: '/admin/dashboard', label: 'Dashboard' },
-      { to: '/admin/bookings', label: 'All bookings' },
+      { to: '/admin/dashboard', label: 'Dashboard', need: 'ops' },
+      { to: '/admin/bookings', label: 'All bookings', need: 'ops' },
+      { to: '/admin/reviews', label: 'Reviews', need: 'support' },
       { to: '/admin/spa-leads', label: 'Spa leads' },
       { to: '/admin/listing-claims', label: 'Listing claims' },
-      { to: '/admin/support', label: 'Support inbox' },
+      { to: '/admin/support', label: 'Support inbox', need: 'support' },
       { to: '/features/administration', label: 'Approvals, refunds & support' }
     ]
   },
@@ -49,7 +51,8 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string }[]
     group: 'Business',
     items: [
       { to: '/features/corporates', label: 'Corporate partners' },
-      { to: '/admin/payouts', label: 'Spa payouts' },
+      { to: '/admin/payouts', label: 'Spa payouts', need: 'finance' },
+      { to: '/admin/broadcasts', label: 'Broadcast to spas' },
       { to: '/features/coupons', label: 'Coupons' },
       { to: '/admin/gift-cards', label: 'Gift cards' },
       { to: '/features/content', label: 'Help content & notifications' }
@@ -58,11 +61,17 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string }[]
   {
     group: 'Tools',
     items: [
-      { to: '/admin/users', label: 'User accounts' },
+      { to: '/admin/users', label: 'User accounts', need: 'support' },
+      { to: '/admin/audit', label: 'Audit log' },
+      { to: '/admin/integrations', label: 'Integrations' },
       { to: '/features/files', label: 'Stored files' }
     ]
   }
 ];
+
+/** Items without a need are for full admins. */
+export const canSee = (need: Need | undefined, roles: string[] = []) =>
+  need === 'ops' ? isOps(roles) : need === 'support' ? isSupport(roles) : need === 'finance' ? isFinance(roles) : isAdmin(roles);
 
 const itemClass =({ isActive }: { isActive: boolean }) =>
   `block rounded-lg px-3 py-2 hover:bg-primary-50 ${isActive ? 'text-primary-700 bg-primary-50' : ''}`;
@@ -93,9 +102,10 @@ export default function FeatureMenu() {
         ))}
       </Menu>
       {/* Spa owners manage everything from the Owner dashboard; this menu is for admins working across spas. */}
-      {isAdmin(user.roles) && (
+      {isOps(user.roles) && (
         <Menu label="Admin">
-          {ADMIN_MENU.map(({ group, items }) => (
+          {ADMIN_MENU.map(({ group, items: all }) => ({ group, items: all.filter((i) => canSee(i.need, user.roles)) }))
+            .filter((g) => g.items.length > 0).map(({ group, items }) => (
             <div key={group} className="border-t pt-1 first:border-t-0 first:pt-0">
               <p className="px-3 pb-0.5 pt-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 {group}

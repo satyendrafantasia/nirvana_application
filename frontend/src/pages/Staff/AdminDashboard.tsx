@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
-import { isAdmin } from '../../auth/roles';
+import { isOps } from '../../auth/roles';
+import Exports from '../../components/admin/Exports';
 
 type Metric = { key: string; label: string; unit: 'COUNT' | 'MONEY' | 'PERCENT'; value: number; previous: number };
 type DayPoint = { day: string; bookings: number; valueCents: number };
@@ -132,7 +133,7 @@ function SpaList({ title, rows, empty, value, money }: { title: string; rows: Sp
 /** Admin › Dashboard: how the business is doing, and what needs someone now. */
 export default function AdminDashboard() {
   const { user } = useAuth();
-  const allowed = isAdmin(user?.roles);
+  const allowed = isOps(user?.roles);
   const [period, setPeriod] = useState('TODAY');
   const data = useQuery({
     queryKey: ['admin-dashboard', period],
@@ -195,6 +196,7 @@ export default function AdminDashboard() {
             <SpaList title="Slow to accept bookings" rows={d.slowToAccept} value="waiting" empty="Every spa has answered its bookings." />
             <SpaList title="Spas cancelling on guests" rows={d.spaCancellations} value="cancelled" empty="No spa cancelled on a guest in this period." />
           </div>
+          <Exports />
         </>
       )}
     </div>

@@ -98,7 +98,7 @@ public class SupportDeskController {
     }
 
     @GetMapping("/admin/support/cases")
-    @PreAuthorize("@staffAccess.admin()")
+    @PreAuthorize("@staffAccess.support()")
     public List<Map<String,Object>> queue(@RequestParam(defaultValue="OPEN") State state,
             @RequestParam(defaultValue="0") int page) {
         if (page<0 || page>100000) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid page");
@@ -111,7 +111,7 @@ public class SupportDeskController {
     }
 
     @GetMapping("/admin/support/cases/{id}")
-    @PreAuthorize("@staffAccess.admin()")
+    @PreAuthorize("@staffAccess.support()")
     public CaseView staffView(@PathVariable long id) { return view(id,true); }
 
     private CaseView view(long id,boolean staff) {
@@ -127,7 +127,7 @@ public class SupportDeskController {
     }
 
     @PostMapping("/admin/support/cases/{id}/assign")
-    @PreAuthorize("@staffAccess.admin()")
+    @PreAuthorize("@staffAccess.support()")
     public void assign(@PathVariable long id,@RequestParam(required=false) Long takeOverFrom) {
         var row=lockCase(id);
         long actor=SecurityUtils.getCurrentUserId();
@@ -138,7 +138,7 @@ public class SupportDeskController {
     }
 
     @PostMapping("/admin/support/cases/{id}/replies")
-    @PreAuthorize("@staffAccess.admin()")
+    @PreAuthorize("@staffAccess.support()")
     public void reply(@PathVariable long id,@Valid @RequestBody Reply input) {
         var row=lockForStaff(id);
         ensureOpen(row);
@@ -151,7 +151,7 @@ public class SupportDeskController {
     }
 
     @PutMapping("/admin/support/cases/{id}/state")
-    @PreAuthorize("@staffAccess.admin()")
+    @PreAuthorize("@staffAccess.support()")
     public void state(@PathVariable long id,@RequestParam State state) {
         String previous=(String)lockForStaff(id).get("status");
         if (previous.equals(state.name())) return;

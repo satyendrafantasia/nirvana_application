@@ -16,10 +16,11 @@ import java.util.List;
 @RequestMapping("/api/admin/users")
 @RequiredArgsConstructor
 @Validated
-@PreAuthorize("@staffAccess.admin()")
+@PreAuthorize("@staffAccess.support()")
 public class AdminUserController {
 
     private final AdminUserService service;
+    private final com.nirvana.application.service.AdminBookingService bookings;
 
     public record ContactRequest(@Size(max = 255) String email, @Size(max = 32) String phone,
                                  Boolean emailVerified, Boolean phoneVerified, boolean takeFromOtherAccount,
@@ -54,27 +55,39 @@ public class AdminUserController {
         return service.get(id);
     }
 
+    /** Everything about one customer: bookings, money, reviews, support and saved spas. */
+    @GetMapping("/{id}/overview")
+    public java.util.Map<String, Object> overview(@PathVariable Long id) {
+        service.get(id);
+        return bookings.customerOverview(id);
+    }
+
     @PatchMapping("/{id}/contact")
+    @PreAuthorize("@staffAccess.admin()")
     public AdminUserView contact(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestBody @jakarta.validation.Valid ContactRequest r) {
         return service.updateContact(id, r.email(), r.phone(), r.emailVerified(), r.phoneVerified(), r.takeFromOtherAccount(), r.reason());
     }
 
     @PutMapping("/{id}/roles")
+    @PreAuthorize("@staffAccess.admin()")
     public AdminUserView roles(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestBody @jakarta.validation.Valid RolesRequest r) {
         return service.setRoles(id, r.roles(), r.reason());
     }
 
     @PutMapping("/{id}/status")
+    @PreAuthorize("@staffAccess.admin()")
     public AdminUserView status(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestBody @jakarta.validation.Valid StatusRequest r) {
         return service.setActive(id, r.active(), r.reason());
     }
 
     @PutMapping("/{id}/password")
+    @PreAuthorize("@staffAccess.admin()")
     public AdminUserView password(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestBody @jakarta.validation.Valid PasswordRequest r) {
         return service.setPassword(id, r.newPassword(), r.reason());
     }
 
     @PostMapping("/{id}/sign-out")
+    @PreAuthorize("@staffAccess.admin()")
     public AdminUserView signOut(@PathVariable Long id, @org.springframework.web.bind.annotation.RequestBody(required = false) @jakarta.validation.Valid ReasonRequest r) {
         return service.signOutEverywhere(id, r == null ? null : r.reason());
     }

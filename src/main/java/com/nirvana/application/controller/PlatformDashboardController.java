@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/admin/dashboard")
 @RequiredArgsConstructor
-@PreAuthorize("@staffAccess.admin()")
+@PreAuthorize("@staffAccess.ops()")
 public class PlatformDashboardController {
 
     private final PlatformDashboardService service;

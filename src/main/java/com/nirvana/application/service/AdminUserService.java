@@ -37,7 +37,8 @@ public class AdminUserService {
     public static final Set<String> ADMIN_ROLES = Set.of("ROLE_ADMIN", "ROLE_PLATFORM_ADMIN");
     /** Roles an admin may hand out. ROLE_SPA_STAFF is normally given by a spa owner from the front desk. */
     public static final List<String> ASSIGNABLE_ROLES = List.of(
-            "ROLE_USER", "ROLE_SPA_OWNER", "ROLE_SPA_MANAGER", "ROLE_SPA_STAFF", "ROLE_ADMIN", "ROLE_PLATFORM_ADMIN");
+            "ROLE_USER", "ROLE_SPA_OWNER", "ROLE_SPA_MANAGER", "ROLE_SPA_STAFF",
+            "ROLE_SUPPORT", "ROLE_FINANCE", "ROLE_ADMIN", "ROLE_PLATFORM_ADMIN");
     static final int MIN_PASSWORD = 12;
 
     private final UserRepository users;

@@ -24,7 +24,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/admin/bookings")
 @RequiredArgsConstructor
-@PreAuthorize("@staffAccess.admin()")
+@PreAuthorize("@staffAccess.ops()")
 public class AdminBookingController {
 
     private final AdminBookingService service;
@@ -54,6 +54,7 @@ public class AdminBookingController {
 
     /** Refunds the booking's online payment (all of what's left, or {@code amountCents}), or issues a voucher. */
     @PostMapping("/{id}/refund")
+    @PreAuthorize("@staffAccess.finance()")
     public Map<String, Object> refund(@PathVariable Long id, @Valid @RequestBody RefundRequest request) {
         return service.refund(id, SecurityUtils.getCurrentUserId(), request.amountCents(), request.reason(), request.voucher());
     }

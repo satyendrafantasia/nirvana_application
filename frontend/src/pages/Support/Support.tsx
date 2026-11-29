@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import client, { errorMessage } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
-import { isAdmin } from '../../auth/roles';
+import { isSupport } from '../../auth/roles';
 
 type State = 'OPEN' | 'RESOLVED' | 'CLOSED';
 type CaseRow = { id: number; subject: string; status: State; assignee?: string; bookingReference?: string };
@@ -16,7 +16,7 @@ const states: State[] = ['OPEN', 'RESOLVED', 'CLOSED'];
 
 export default function Support({ staff = false }: { staff?: boolean }) {
   const { user } = useAuth();
-  const authorized = !staff || isAdmin(user?.roles);
+  const authorized = !staff || isSupport(user?.roles);
   const guest = !staff && !user;
   const qc = useQueryClient();
   const [subject, setSubject] = useState('');

@@ -22,7 +22,7 @@ export default function CatalogueSearch({ params, onSearch, onNearby }: {
         <Input label="Spa name" name="spaName" placeholder="Enter a spa name" defaultValue={params?.get('spaName') || ''} />
         <Input label="Service" name="serviceName" placeholder="Massage, facial…" defaultValue={params?.get('serviceName') || params?.get('q') || ''} />
       </div>
-      <div className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-6">
         <Select label="Minimum rating" name="minRating" defaultValue={params?.get('minRating') || ''}>
           <option value="">Any rating</option>
           <option value="3">3 stars and up</option>
@@ -39,6 +39,10 @@ export default function CatalogueSearch({ params, onSearch, onNearby }: {
         <Select label="Sort by" name="sort" defaultValue={params?.get('sort') || ''}>
           <option value="">Recommended</option><option value="rating_desc">Highest rated</option><option value="name_asc">Name</option>
         </Select>
+        <label className="flex items-center gap-2 pb-2">
+          <input type="checkbox" name="openNow" value="true" defaultChecked={params?.get('openNow') === 'true'} />
+          Open now
+        </label>
         <Button type="submit">Search spas</Button>
         <Button type="button" variant="secondary" onClick={onNearby}>Search nearby · Google</Button>
       </div>

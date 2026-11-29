@@ -31,6 +31,8 @@ export type ProfileReview = {
   link?: string;
   /** The spa's public reply. */
   reply?: string;
+  /** e.g. a Report link */
+  actions?: ReactNode;
 };
 
 export type SpaProfileProps = {
@@ -398,6 +400,7 @@ export function ReviewCards({ reviews }: { reviews?: ProfileReview[] }) {
           )}
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
             {review.when}
+            {review.actions}
             {review.link && (
               <a className="underline" href={review.link} target="_blank" rel="noreferrer">
                 Original review

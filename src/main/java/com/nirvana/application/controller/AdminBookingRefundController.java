@@ -18,7 +18,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/admin/booking-refunds")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN','PLATFORM_ADMIN')")
+@PreAuthorize("@staffAccess.finance()")
 public class AdminBookingRefundController {
     private final PaymentRefundRepository cases;
     private final RefundManagementServiceImpl decisions;

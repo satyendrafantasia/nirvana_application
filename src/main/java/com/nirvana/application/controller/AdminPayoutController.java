@@ -15,7 +15,7 @@ import java.util.*;
 /** Platform admins: run settlement, and see, retry or close payouts for every spa. */
 @RestController
 @RequestMapping("/api/admin/payouts")
-@PreAuthorize("@staffAccess.admin()")
+@PreAuthorize("@staffAccess.finance()")
 @RequiredArgsConstructor
 public class AdminPayoutController {
     private final PayoutService payouts;

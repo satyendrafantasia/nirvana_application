@@ -5,7 +5,8 @@ import client, { errorMessage } from '../../api/client';
 import { getSlots } from '../../api/bookingApi';
 import Button from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
-import { isAdmin } from '../../auth/roles';
+import { isFinance, isOps } from '../../auth/roles';
+import SpaStatus from '../../components/admin/SpaStatus';
 
 export type AdminBooking = {
   id: number;
@@ -112,6 +113,7 @@ function MoveBooking({ booking, onDone }: { booking: BookingDetail; onDone: () =
 
 /** Everything about one booking, and what an admin can do with it now. */
 export function BookingPanel({ booking }: { booking: BookingDetail }) {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [mode, setMode] = useState('');
   const [reason, setReason] = useState('');
@@ -201,7 +203,7 @@ export function BookingPanel({ booking }: { booking: BookingDetail }) {
               onClick={() => window.confirm(`${text}?`) && act.mutate(a)}>{text}</Button>
           ))}
           {can('cancel') && <Button variant="secondary" onClick={() => setMode('cancel')}>Cancel booking</Button>}
-          {can('refund') && <Button variant="secondary" onClick={() => setMode('refund')}>Refund</Button>}
+          {can('refund') && isFinance(user?.roles) && <Button variant="secondary" onClick={() => setMode('refund')}>Refund</Button>}
         </div>
         {mode === 'move' && <MoveBooking booking={booking} onDone={() => void refresh('Moved to the new time. The guest has been told.')} />}
         {needsReason && (
@@ -303,7 +305,7 @@ function SpaList({ onPick }: { onPick: (spa: SpaRow) => void }) {
 /** Admin › Bookings: every booking on the platform, or one spa's, and what can be done with each. */
 export default function AdminBookings() {
   const { user } = useAuth();
-  const allowed = isAdmin(user?.roles);
+  const allowed = isOps(user?.roles);
   // Links from the dashboard open a filtered list: ?status=AWAITING_SPA, ?view=spas.
   const [params] = useSearchParams();
   const [view, setView] = useState<'all' | 'spas'>(params.get('view') === 'spas' ? 'spas' : 'all');
@@ -373,6 +375,7 @@ export default function AdminBookings() {
               <button type="button" className="underline" onClick={() => { setSpa(undefined); setPage(0); }}>Show every spa</button>
             </p>
           )}
+          {spa && <SpaStatus key={spa.id} spaId={spa.id} />}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="space-y-2">
               {list.isPending && <p role="status">Loading bookings…</p>}
