@@ -60,4 +60,10 @@ public record InvoiceResponseDto(
         String rateLabel,
         /** The add-ons on the booking; amountCents is the treatment plus these. */
         java.util.List<com.nirvana.application.service.addons.BookingAddOns.Line> addOns
-) {}
+) {
+    public static final String PRO_FORMA = "Pro forma invoice";
+
+    public boolean isProForma() {
+        return PRO_FORMA.equals(documentTitle);
+    }
+}

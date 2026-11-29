@@ -126,7 +126,7 @@ public final class InvoicePdf {
             List<String> spa = new ArrayList<>();
             spa.add(blank(inv.supplierName()) ? inv.spaName() : inv.supplierName());
             if (!blank(inv.supplierName()) && !inv.supplierName().equals(inv.spaName())) spa.add("Trading as " + inv.spaName());
-            if (!blank(inv.documentTitle())) spa.add(blank(inv.supplierGstin()) ? "Not registered for GST" : "GSTIN " + inv.supplierGstin());
+            if (!inv.isProForma() && !blank(inv.documentTitle())) spa.add(blank(inv.supplierGstin()) ? "Not registered for GST" : "GSTIN " + inv.supplierGstin());
             if (!blank(inv.spaAddress())) spa.addAll(wrap(inv.spaAddress(), REGULAR, 9.5f, w - 28, 3));
             if (!blank(inv.spaPhone())) spa.add(inv.spaPhone());
             float h = 30 + 15 * Math.max(guest.size(), spa.size()) + 8;
@@ -195,11 +195,19 @@ public final class InvoicePdf {
             } else {
                 y = totalRow(taxLabel(), money(inv.taxCents()), labelX, right, y, false);
             }
+            if (inv.isProForma()) {
+                int credited = cents(inv.amountCents()) + cents(inv.taxCents()) - cents(inv.discountCents()) - cents(inv.totalCents());
+                if (credited > 0) y = totalRow("Checkout credit", "- " + money(credited), labelX, right, y, false);
+            }
             y -= 4;
             roundedRect(labelX - 12, y - 12, right - labelX + 24, 30, 8, FOREST);
-            text("Total", BOLD, 12, WHITE, labelX, y);
+            text(inv.isProForma() ? "Pay at spa total" : "Total", BOLD, 12, WHITE, labelX, y);
             textRight(money(inv.totalCents()), BOLD, 12, LIME, right, y);
             y -= 34;
+            if (inv.isProForma()) {
+                text("Original amount at checkout", REGULAR, 10, MUTED, labelX, y);
+                return;
+            }
             if (cents(inv.refundedCents()) > 0) y = totalRow("Refunded", "- " + money(inv.refundedCents()), labelX, right, y, false);
             String paidLabel = "OFFLINE".equals(inv.paymentMode()) && !"COMPLETED".equals(inv.bookingStatus()) ? "Due at the spa" : "Amount paid";
             int paid = "OFFLINE".equals(inv.paymentMode()) && !"COMPLETED".equals(inv.bookingStatus())
@@ -228,6 +236,7 @@ public final class InvoicePdf {
 
         /** The status pill's text and tone: ok, warn or bad. */
         private String[] status() {
+            if (inv.isProForma()) return new String[]{"PAY AT SPA", "warn"};
             int total = cents(inv.totalCents()), refunded = cents(inv.refundedCents());
             if (refunded > 0 && refunded >= total) return new String[]{"REFUNDED", "bad"};
             if (refunded > 0) return new String[]{"PARTLY REFUNDED", "warn"};

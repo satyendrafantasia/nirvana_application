@@ -506,6 +506,31 @@ class BookingLifecycleTest {
         assertEquals("COMPLETED", status(old));
         assertEquals("CONFIRMED", status(upcoming));
     }
+    @Test void confirmedPayAtSpaDownloadUsesCheckoutSnapshotWithoutIssuingAPaidInvoice() throws Exception {
+        long booking = book(slot(12));
+        jdbc.update("UPDATE booking SET currency='INR',price_cents=200000,tax_cents=0,discount_cents=0,remainder_cents=150000 WHERE id=?", booking);
+        sync();
+        var guest = new UserPrincipal(3L, "guest", "guest@example.test", "", true, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+        var url = "/api/bookings/" + booking + "/invoice/pdf";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var response = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url)
+                    .with(authentication(new UsernamePasswordAuthenticationToken(guest, null, guest.getAuthorities()))))
+                    .andReturn().getResponse();
+            assertEquals(200, response.getStatus());
+            assertEquals("application/pdf", response.getContentType());
+            try (var document = org.apache.pdfbox.Loader.loadPDF(response.getContentAsByteArray())) {
+                String text = new org.apache.pdfbox.text.PDFTextStripper().getText(document);
+                assertTrue(text.contains("PRO FORMA INVOICE"), text);
+                assertTrue(text.contains("INR 1,500.00"), text);
+                assertTrue(text.contains("INR 500.00"), text);
+                assertFalse(text.contains("Amount paid"), text);
+            }
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM invoice WHERE booking_id=?", Integer.class, booking));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM gst_document WHERE source_key=?", Integer.class, "BOOKING:" + booking));
+        assertEquals(403, call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url), 2, "ROLE_CUSTOMER", null).status());
+    }
+
     @Test void completedVisitHasDownloadablePrivateInvoiceAfterCapture() throws Exception {
         long booking = book(slot(12));
         moveToPast(booking, 3);

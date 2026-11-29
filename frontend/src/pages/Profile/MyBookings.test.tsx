@@ -22,6 +22,15 @@ function renderAppointment(changes: Partial<BookingSummary> = {}) {
 }
 
 describe('My Bookings checkout amount', () => {
+  it('offers the pro forma PDF on confirmed pay-at-spa cards before payment', () => {
+    expect(renderAppointment({ invoiceAvailable: false })).toContain('Download pro forma invoice PDF');
+    expect(renderAppointment({ payAtSpaCheckoutCents: 0 })).toContain('Download pro forma invoice PDF');
+    expect(renderAppointment()).not.toContain('View GST invoice');
+    expect(renderAppointment({ invoiceAvailable: true })).toContain('Download invoice PDF');
+    expect(renderAppointment({ paymentMode: 'ONLINE' })).not.toContain('Download pro forma');
+    expect(renderAppointment({ status: 'CANCELLED' })).not.toContain('Download pro forma');
+    expect(renderAppointment({ payAtSpaCheckoutCents: undefined })).not.toContain('Download pro forma');
+  });
   it('shows the original at-spa total even when the current service price differs', () => {
     expect(renderAppointment()).toContain('Original Pay at spa total · ₹1,500.00');
   });

@@ -133,8 +133,10 @@ export default function MyBookings() {
           {b.refundStatus && b.refundStatus !== 'NONE' && <p>Refund: {b.refundStatus.toLowerCase()}</p>}
           <div className="flex gap-2 flex-wrap">
             {(b.invoiceAvailable || (b.paymentMode === 'OFFLINE' && b.status === 'COMPLETED')) && <InvoiceLinks bookingId={b.id} />}
-            {b.invoiceAvailable &&
-              <Button variant="secondary" disabled={action.isPending} onClick={() => action.mutate({kind: 'invoice', b})}>Download PDF</Button>}
+            {(b.invoiceAvailable || (b.status === 'CONFIRMED' && b.paymentMode === 'OFFLINE' && b.payAtSpaCheckoutCents != null)) &&
+              <Button variant="secondary" disabled={action.isPending} onClick={() => action.mutate({kind: 'invoice', b})}>
+                {b.invoiceAvailable ? 'Download invoice PDF' : 'Download pro forma invoice PDF'}
+              </Button>}
             {b.status === 'PENDING_PAYMENT' && b.paymentMode === 'ONLINE' && (
               <>
               <Button disabled={action.isPending} onClick={() => action.mutate({ kind: 'pay', b })}>

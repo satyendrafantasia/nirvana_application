@@ -51,7 +51,7 @@ public class RefundController {
     @GetMapping(value="/invoice/pdf", produces="application/pdf")
     public ResponseEntity<byte[]> download(@PathVariable Long bookingId) throws java.io.IOException {
         paymentService.requireBookingAccess(bookingId);
-        var invoice = invoiceService.generateInvoiceForBooking(bookingId);
+        var invoice = invoiceService.forDownload(bookingId);
         return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
                 .header("Content-Disposition", "attachment; filename=invoice-" + bookingId + ".pdf")
                 .body(com.nirvana.application.service.InvoicePdf.render(invoice));
@@ -60,6 +60,6 @@ public class RefundController {
     @PostMapping("/invoice/pdf")
     public ResponseEntity<InvoiceResponseDto> ensureInvoicePdf(@PathVariable Long bookingId) {
         paymentService.requireBookingAccess(bookingId);
-        return ResponseEntity.ok(invoiceService.generateInvoiceForBooking(bookingId));
+        return ResponseEntity.ok(invoiceService.forDownload(bookingId));
     }
 }

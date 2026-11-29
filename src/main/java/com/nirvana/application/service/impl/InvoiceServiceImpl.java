@@ -5,6 +5,8 @@ import com.nirvana.application.model.*;
 import com.nirvana.application.model.dto.InvoiceEmailDto;
 import com.nirvana.application.model.dto.InvoiceResponseDto;
 import com.nirvana.application.model.enums.BookingStatus;
+import com.nirvana.application.model.enums.BookingPaymentType;
+import com.nirvana.application.model.enums.PaymentMode;
 import com.nirvana.application.model.enums.PaymentStatus;
 import com.nirvana.application.repository.BookingRepository;
 import com.nirvana.application.repository.InvoiceRepository;
@@ -39,23 +41,38 @@ public class InvoiceServiceImpl implements InvoiceService {
     @Override
     @Transactional
     public InvoiceResponseDto generateInvoiceForBooking(Long bookingId) {
+        return prepareInvoice(bookingId, false);
+    }
+
+    @Override
+    @Transactional
+    public InvoiceResponseDto forDownload(Long bookingId) {
+        return prepareInvoice(bookingId, true);
+    }
+
+    private InvoiceResponseDto prepareInvoice(Long bookingId, boolean allowProForma) {
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new EntityNotFoundException("Booking not found: " + bookingId));
 
-        // The spa's GST invoice (or bill of supply), issued once and emailed to the guest on commit.
-        var gst = gstInvoices.issueForBooking(bookingId);
-
-        // Idempotent: if already exists, return existing
         var existing = invoiceRepository.findByBookingId(bookingId);
+        var successfulPayment = paymentRepository.findFirstByBookingIdAndPaymentStatusIn(bookingId,
+                List.of(PaymentStatus.COMPLETED, PaymentStatus.CAPTURED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED));
+        if (allowProForma && existing.isEmpty() && successfulPayment.isEmpty()
+                && booking.getStatus() == BookingStatus.CONFIRMED && booking.getPaymentMode() == PaymentMode.OFFLINE
+                && booking.getPaymentType() != BookingPaymentType.PAID_BY_PACKAGE && booking.getRemainderCents() != null) {
+            var quote = Invoice.builder().booking(booking).invoiceNumber("PF-" + booking.getBookingReference())
+                    .issuedAt(booking.getCreatedAt()).currency(booking.getCurrency())
+                    .amountCents(booking.getPriceCents()).taxCents(booking.getTaxCents())
+                    .discountCents(booking.getDiscountCents()).totalCents(booking.getRemainderCents()).build();
+            return toDto(quote, null, InvoiceResponseDto.PRO_FORMA);
+        }
+
+        var gst = gstInvoices.issueForBooking(bookingId);
         if (existing.isPresent()) {
             return toDto(existing.get());
         }
 
-        Payment payment = paymentRepository
-                .findFirstByBookingIdAndPaymentStatusIn(
-                        bookingId,
-                        List.of(PaymentStatus.COMPLETED, PaymentStatus.CAPTURED, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED))
-                .orElseThrow(() -> new IllegalStateException(
+        Payment payment = successfulPayment.orElseThrow(() -> new IllegalStateException(
                         "No successful payment found for booking " + bookingId));
 
         // Build invoice monetary fields
@@ -147,6 +164,11 @@ public class InvoiceServiceImpl implements InvoiceService {
     }
 
     private InvoiceResponseDto toDto(Invoice invoice) {
+        var gst = gstInvoices.bySource("BOOKING:" + invoice.getBooking().getId()).orElse(null);
+        return toDto(invoice, gst, gst == null ? null : gst.title());
+    }
+
+    private InvoiceResponseDto toDto(Invoice invoice, com.nirvana.application.service.gst.GstDocument gst, String title) {
         Booking b = invoice.getBooking();
         Spa spa = b.getSpa();
         User user = b.getUser();
@@ -158,9 +180,8 @@ public class InvoiceServiceImpl implements InvoiceService {
                 : java.util.stream.Stream.of(address.getAddressLine(), address.getCity(), address.getState(), address.getPostalCode())
                         .filter(v -> v != null && !v.isBlank()).collect(java.util.stream.Collectors.joining(", "));
 
-        var gst = gstInvoices.bySource("BOOKING:" + b.getId()).orElse(null);
         return InvoiceResponseDto.builder()
-                .documentTitle(gst == null ? null : gst.title())
+                .documentTitle(title)
                 .supplierName(gst == null ? null : gst.supplierName())
                 .supplierGstin(gst == null ? null : gst.supplierGstin())
                 .sacCode(gst == null ? null : gst.sacCode())

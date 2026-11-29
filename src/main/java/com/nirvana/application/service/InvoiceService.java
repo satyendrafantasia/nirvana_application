@@ -13,6 +13,9 @@ public interface InvoiceService {
      */
     InvoiceResponseDto generateInvoiceForBooking(Long bookingId);
 
+    /** A paid invoice, or a pro forma based on the confirmed at-spa checkout. */
+    InvoiceResponseDto forDownload(Long bookingId);
+
     /**
      * Get invoice for booking (if exists), without generating.
      */
