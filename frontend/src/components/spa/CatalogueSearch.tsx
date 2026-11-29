@@ -86,7 +86,9 @@ export default function CatalogueSearch({ params, onSearch, onNearby, instant = 
     if (apply && instant) onSearch(toParams(next));
   };
   const narrowed = FILTERS.some((k) => v[k]) || TEXT.some((k) => v[k].trim());
-  const popular = (options.data?.treatments ?? []).slice(0, 6);
+  const cities = Array.isArray(options.data?.cities) ? options.data.cities : [];
+  const treatments = Array.isArray(options.data?.treatments) ? options.data.treatments : [];
+  const popular = treatments.slice(0, 6);
   return (
     <form role="search" aria-label="Find a spa" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSearch(toParams(v)); }}>
       <div className="grid items-end gap-3 md:grid-cols-[1.3fr_1fr_1fr_auto]">
@@ -96,10 +98,10 @@ export default function CatalogueSearch({ params, onSearch, onNearby, instant = 
         <Button type="submit" className="h-[50px] px-8">Search</Button>
       </div>
       <datalist id="search-cities">
-        {options.data?.cities.map((c) => <option key={c.name} value={c.name}>{`${c.spas} spa${c.spas === 1 ? '' : 's'}`}</option>)}
+        {cities.map((c) => <option key={c.name} value={c.name}>{`${c.spas} spa${c.spas === 1 ? '' : 's'}`}</option>)}
       </datalist>
       <datalist id="search-treatments">
-        {options.data?.treatments.map((t) => <option key={t.name} value={t.name} />)}
+        {treatments.map((t) => <option key={t.name} value={t.name} />)}
       </datalist>
 
       <div className="flex flex-wrap items-center gap-2">

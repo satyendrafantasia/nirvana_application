@@ -30,6 +30,11 @@ describe('spa search', () => {
     expect(html).toContain('value="Jaipur"');
     expect(html).toContain('Clear all');
   });
+  it('keeps search usable when the suggestions payload has no lists', () => {
+    const html = render(<CatalogueSearch onSearch={vi.fn()} onNearby={vi.fn()} />, []);
+    expect(html).toContain('id="search-city"');
+    expect(html).not.toContain('Popular:');
+  });
   it('sends only what was filled in, under the old parameter names', () => {
     expect(toParams({ spaName: ' Ojas ', city: '', serviceName: 'Facial', openNow: 'true', minRating: '', maxPrice: '', sort: '' }).toString())
       .toBe('spaName=Ojas&serviceName=Facial&openNow=true');
