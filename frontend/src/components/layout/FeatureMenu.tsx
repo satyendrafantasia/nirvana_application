@@ -9,6 +9,7 @@ import { useAuth } from '../../hooks/useAuth';
  */
 export const ACCOUNT_MENU: { to: string; label: string }[] = [
   { to: '/me/settings', label: 'Profile, points & referrals' },
+  { to: '/me/saved', label: 'Saved spas' },
   { to: '/gift-cards', label: 'Gift cards' },
   { to: '/features/notifications', label: 'Notifications' },
   { to: '/support', label: 'Help & messages' },
@@ -25,6 +26,7 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string }[]
   {
     group: 'Review',
     items: [
+      { to: '/admin/bookings', label: 'All bookings' },
       { to: '/admin/spa-leads', label: 'Spa leads' },
       { to: '/admin/listing-claims', label: 'Listing claims' },
       { to: '/admin/support', label: 'Support inbox' },

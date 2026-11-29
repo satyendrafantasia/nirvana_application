@@ -22,12 +22,19 @@ export default function CatalogueSearch({ params, onSearch, onNearby }: {
         <Input label="Spa name" name="spaName" placeholder="Enter a spa name" defaultValue={params?.get('spaName') || ''} />
         <Input label="Service" name="serviceName" placeholder="Massage, facial…" defaultValue={params?.get('serviceName') || params?.get('q') || ''} />
       </div>
-      <div className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 items-end sm:grid-cols-2 lg:grid-cols-5">
         <Select label="Minimum rating" name="minRating" defaultValue={params?.get('minRating') || ''}>
           <option value="">Any rating</option>
           <option value="3">3 stars and up</option>
           <option value="4">4 stars and up</option>
           <option value="4.5">4.5 stars and up</option>
+        </Select>
+        <Select label="Starting price" name="maxPrice" defaultValue={params?.get('maxPrice') || ''}>
+          <option value="">Any price</option>
+          <option value="1000">Up to ₹1,000</option>
+          <option value="2000">Up to ₹2,000</option>
+          <option value="3500">Up to ₹3,500</option>
+          <option value="5000">Up to ₹5,000</option>
         </Select>
         <Select label="Sort by" name="sort" defaultValue={params?.get('sort') || ''}>
           <option value="">Recommended</option><option value="rating_desc">Highest rated</option><option value="name_asc">Name</option>

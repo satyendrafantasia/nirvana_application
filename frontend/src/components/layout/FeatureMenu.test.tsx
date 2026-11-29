@@ -30,7 +30,7 @@ function render(roles: string[]) {
 describe('account menu', () => {
   it('keeps to what a guest manages about themselves', () => {
     const html = render(['ROLE_USER']);
-    expect(ACCOUNT_MENU).toHaveLength(7);
+    expect(ACCOUNT_MENU).toHaveLength(8);
     expect(html).toContain('href="/gift-cards"');
     for (const item of ACCOUNT_MENU) expect(html).toContain(`href="${item.to}"`);
     for (const gone of ['map', 'nearby', 'google-booking', 'availability', 'package-history', 'spa-packages', 'benefits'])
@@ -56,7 +56,7 @@ describe('account menu', () => {
     const linked = ADMIN_MENU.flatMap((g) => g.items.map((i) => i.to));
     for (const f of features.filter((f) => f.access !== 'customer' && f.id !== 'onboarding-drafts'))
       expect(linked).toContain(`/features/${f.id}`);
-    for (const page of ['/admin/listing-claims', '/admin/city-discovery', '/staff/media', '/admin/users'])
+    for (const page of ['/admin/listing-claims', '/admin/city-discovery', '/staff/media', '/admin/users', '/admin/bookings'])
       expect(linked).toContain(page);
   });
 });

@@ -111,7 +111,14 @@ export const errorMessage = (error: unknown): string => {
   const response = error.response;
   if (!response) return 'Connection interrupted. Check your connection and retry.';
   if (response.status >= 500) return 'The service is temporarily unavailable. Please try again.';
-  if (response.status === 403) return 'Your account does not have access to this action.';
+  if (response.status === 403) {
+    // Sign-in refusals explain what to do instead ("Sign in with your password and second factor").
+    const reason = response.data?.message;
+    const signIn = /\/auth\//.test(error.config?.url || '');
+    if (signIn && typeof reason === 'string' && reason.trim() && !/^(access denied|forbidden)\.?$/i.test(reason.trim()))
+      return reason;
+    return 'Your account does not have access to this action.';
+  }
   const fields = response.data?.fieldErrors;
   if (Array.isArray(fields)) {
     const messages = fields.filter(field => typeof field?.field === 'string' && typeof field?.message === 'string')

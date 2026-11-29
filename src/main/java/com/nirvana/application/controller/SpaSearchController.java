@@ -58,6 +58,8 @@ public class SpaSearchController {
 
             // Rating filter
             @RequestParam(required = false) Float minRating,
+            // Cheapest treatment at most this many rupees
+            @RequestParam(required = false) @Positive Integer maxPrice,
 
             // Service-based filters
             @RequestParam(required = false) Long serviceId,
@@ -98,8 +100,8 @@ public class SpaSearchController {
                 radiusKm,
                 sort,
                 page,
-                size
-        );
+                size,
+                maxPrice == null ? null : maxPrice * 100);
     }
 }
 

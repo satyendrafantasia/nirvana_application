@@ -8,6 +8,8 @@ const paths = new Set([
   '/admin/spa-leads',
   '/admin/payouts',
   '/admin/users',
+  '/admin/bookings',
+  '/me/saved',
   '/staff/media',
   '/packages',
   '/me/packages',

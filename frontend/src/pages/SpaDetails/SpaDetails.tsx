@@ -11,8 +11,17 @@ import SpaPhoto from '../../components/spa/SpaPhoto';
 import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfile';
 import { Spa } from '../../types/spa';
 import { GoogleListingReviews, ListingCarousel } from './GoogleListingMedia';
+import SaveSpaButton from '../../components/spa/SaveSpaButton';
 
-type GuestReview = { id: number; rating: number; title: string; text: string; createdAt?: string };
+type GuestReview = {
+  id: number;
+  rating: number;
+  title: string;
+  text: string;
+  createdAt?: string;
+  reviewerName?: string;
+  replyText?: string;
+};
 const safeUrl = (url?: string) => (url && /^https?:\/\//i.test(url) ? url : undefined);
 
 /** A Nirvana spa's own record, shaped for the spa page. */
@@ -85,9 +94,12 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
     <SpaProfile
       {...spaProfile(spa.data)}
       back={{ to: '/spas', label: 'All spas' }}
-      storefrontActions={storefront && <>
+      storefrontActions={<>
+        <SaveSpaButton spaId={spaId} />
+        {storefront && <>
         {enquiryLink(storefront.whatsappNumber, storefront.name) && <Button as="a" variant="secondary" href={enquiryLink(storefront.whatsappNumber, storefront.name)} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</Button>}
         <ShareStorefront path={storefrontPath(spaId, storefront.name)}/>
+        </>}
       </>}
       additionalReviews={spa.data.googleListingLinked && <GoogleListingReviews key={spaId} spaId={spaId} />}
       media={spa.data.googleListingLinked
@@ -97,11 +109,12 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
       reviewsState={reviews.isLoading ? 'loading' : reviews.isError ? 'error' : undefined}
       reviews={reviews.data?.map((r) => ({
         id: String(r.id),
-        author: <span>Verified guest</span>,
+        author: <span>{r.reviewerName ? `${r.reviewerName} · ` : ''}Verified guest</span>,
         rating: r.rating,
         title: r.title,
         text: r.text,
-        when: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : undefined
+        when: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : undefined,
+        reply: r.replyText
       }))}
     >
       <SpaInformation />

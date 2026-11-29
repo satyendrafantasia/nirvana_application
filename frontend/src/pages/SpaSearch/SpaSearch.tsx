@@ -30,7 +30,7 @@ const SpaSearch = () => {
   const filters = new URLSearchParams(params);
   filters.delete('source');
   const city = params.get('city')?.trim();
-  const narrowed = ['spaName', 'serviceName', 'q', 'minRating'].some(key => params.get(key)?.trim());
+  const narrowed = ['spaName', 'serviceName', 'q', 'minRating', 'maxPrice'].some(key => params.get(key)?.trim());
   const queryParams = Object.fromEntries(filters);
 
   const results = useInfiniteQuery({

@@ -93,6 +93,53 @@ public class RefundManagementServiceImpl implements RefundManagementService {
         return decide(bookingId, adminUserId, request, null, null, null);
     }
 
+    private static final List<PaymentStatus> PAID = List.of(PaymentStatus.CAPTURED, PaymentStatus.COMPLETED, PaymentStatus.PARTIALLY_REFUNDED);
+    private static final List<RefundRequestStatus> OPEN = List.of(RefundRequestStatus.REQUESTED,
+            RefundRequestStatus.PROCESSING, RefundRequestStatus.FAILED, RefundRequestStatus.REVIEW_REQUIRED);
+
+    @Override
+    @Transactional(readOnly = true)
+    public int refundableCents(Long bookingId) {
+        return paymentRepository.findFirstByBookingIdAndPaymentStatusIn(bookingId, PAID)
+                .map(p -> Math.max(0, BookingRefundRecovery.remaining(p) - paymentRefundRepository.voucherTotal(p.getId())))
+                .orElse(0);
+    }
+
+    @Override
+    @Transactional
+    public RefundResponseDto initiateByAdmin(Long bookingId, Long adminUserId, Integer amountCents, String reason, boolean voucher) {
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new EntityNotFoundException("Booking not found"));
+        if (reason == null || reason.isBlank())
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Give a reason for the refund.");
+        if (paymentRefundRepository.existsByBookingIdAndStatusIn(bookingId, OPEN))
+            throw new IllegalStateException("This booking already has a refund in progress. Finish it in the refund worklist first.");
+        Payment payment = paymentRepository.findFirstByBookingIdAndPaymentStatusIn(bookingId, PAID)
+                .orElseThrow(() -> new IllegalStateException("Nothing was paid online for this booking, so there's nothing to refund."));
+        int available = BookingRefundRecovery.remaining(payment) - paymentRefundRepository.voucherTotal(payment.getId());
+        int amount = amountCents == null ? available : amountCents;
+        if (available <= 0) throw new IllegalStateException("This booking has already been refunded in full.");
+        if (amount <= 0 || amount > available)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "You can refund up to " + String.format(java.util.Locale.ROOT, "%.2f", available / 100.0) + " " + payment.getCurrency() + " on this booking.");
+        PaymentRefund refund = paymentRefundRepository.save(PaymentRefund.builder()
+                .booking(booking)
+                .payment(payment)
+                .requestedBy(resolveUser(adminUserId))
+                .amountCents(amount)
+                .currency(payment.getCurrency())
+                .reason(reason.strip())
+                .status(RefundRequestStatus.REQUESTED)
+                .preferVoucher(voucher)
+                .build());
+        booking.setRefundStatus(RefundStatus.REQUESTED);
+        bookingRepository.save(booking);
+        auditTrailService.record(AdminActionType.CREATE, "REFUND", refund.getId(), adminUserId, null,
+                Map.of("bookingId", bookingId, "amountCents", amount, "voucher", voucher), reason.strip());
+        return decide(bookingId, adminUserId, new AdminRefundDecisionRequest(amount, true, voucher, reason.strip()),
+                refund.getId(), RefundRequestStatus.REQUESTED, refund.getGatewayAttempt());
+    }
+
     @Transactional
     public RefundResponseDto decide(long bookingId, long adminUserId, AdminRefundDecisionRequest request,
                                     Long expectedCase, RefundRequestStatus expectedStatus, Integer expectedAttempt) {

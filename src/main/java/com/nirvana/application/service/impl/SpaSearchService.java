@@ -96,6 +96,31 @@ public class SpaSearchService {
             Integer page,
             Integer size
     ) {
+        return searchSpas(city, countryCode, localityLike, freeText, spaName, minLat, maxLat, minLon, maxLon, minRating, serviceId, serviceName, serviceCategory, centerLat, centerLon, radiusKm, sort, page, size, null);
+    }
+
+    /** As above; {@code maxPriceCents} keeps spas whose cheapest treatment (as shown on the card) costs at most that. */
+    public PagedResponse<SpaSummaryResponse> searchSpas(
+            String city,
+            String countryCode,
+            String localityLike,
+            String freeText,
+            String spaName,
+            Double minLat,
+            Double maxLat,
+            Double minLon,
+            Double maxLon,
+            Float minRating,
+            Long serviceId,
+            String serviceName,
+            String serviceCategory,
+            Double centerLat,
+            Double centerLon,
+            Double radiusKm,
+            String sort,
+            Integer page,
+            Integer size,
+            Integer maxPriceCents) {
         int pageNumber = (page == null || page < 0) ? 0 : page;
         int pageSize = (size == null || size <= 0) ? 10 : Math.min(size, MAX_PAGE_SIZE);
 
@@ -132,6 +157,18 @@ public class SpaSearchService {
         spec = spec.and(hasServiceId(serviceId));
         spec = spec.and(hasServiceNameLike(serviceName));
         spec = spec.and(hasServiceCategory(serviceCategory));
+        if (maxPriceCents != null && maxPriceCents > 0) {
+            spec = spec.and((root, query, cb) -> {
+                var sub = query.subquery(Long.class);
+                var svc = sub.from(com.nirvana.application.model.Service.class);
+                sub.select(svc.get("id")).where(
+                        cb.equal(svc.get("spa"), root),
+                        cb.isTrue(svc.get("isActive")),
+                        cb.isTrue(svc.get("isVisibleOnMarketplace")),
+                        cb.le(cb.coalesce(svc.get("priceCents"), svc.<Integer>get("basePriceCents")), maxPriceCents));
+                return cb.exists(sub);
+            });
+        }
 
         boolean distanceSort =
                 "distance".equalsIgnoreCase(sort)
