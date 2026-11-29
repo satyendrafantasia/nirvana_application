@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { rememberSearch } from './lastSearch';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
 import Discovery from '../Discovery/Discovery';
 import SearchSource, { type SpaSource } from '../../components/spa/SearchSource';
@@ -32,6 +33,9 @@ const SpaSearch = () => {
   const city = params.get('city')?.trim();
   const narrowed = ['spaName', 'serviceName', 'q', 'minRating', 'maxPrice', 'openNow'].some(key => params.get(key)?.trim());
   const queryParams = Object.fromEntries(filters);
+  // "All spas" on a spa page comes back to this search.
+  const remembered = filters.toString();
+  useEffect(() => { if (source === 'nirvana') rememberSearch(remembered); }, [remembered, source]);
 
   const results = useInfiniteQuery({
     enabled: source === 'nirvana',
@@ -93,7 +97,7 @@ const SpaSearch = () => {
               </section>
             )}
             {spas.map((spa: Spa) => (
-              <SpaCard spa={spa} key={spa.id} />
+              <SpaCard spa={spa} key={spa.id} fromResults />
             ))}
           </div>
           {results.hasNextPage && (

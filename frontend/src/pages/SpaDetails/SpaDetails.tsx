@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { lastSearchPath, type FromResults } from '../SpaSearch/lastSearch';
 import { enquiryLink, ShareStorefront, storefrontPath } from '../../components/spa/StorefrontLinks';
 import Button from '../../components/common/Button';
 import { isAxiosError } from 'axios';
@@ -59,6 +60,8 @@ type Storefront = {spaId: number; name: string; whatsappNumber: string | null};
 
 const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
   const { spaId = '' } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const spa = useQuery({
     queryKey: ['spa', spaId],
     queryFn: () => getSpaDetails(spaId),
@@ -94,7 +97,9 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
   return (
     <SpaProfile
       {...spaProfile(spa.data)}
-      back={{ to: '/spas', label: 'All spas' }}
+      back={(location.state as FromResults | null)?.fromResults
+        ? { onClick: () => navigate(-1), label: 'Back to results' }
+        : { to: lastSearchPath(), label: 'All spas' }}
       storefrontActions={<>
         <SaveSpaButton spaId={spaId} />
         {storefront && <>

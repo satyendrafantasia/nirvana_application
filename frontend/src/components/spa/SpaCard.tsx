@@ -9,6 +9,8 @@ interface SpaCardProps {
   spa: Spa;
   /** Off where the card only identifies the spa, e.g. while choosing one to book. */
   showAction?: boolean;
+  /** On the results list: the spa page then offers "Back to results". */
+  fromResults?: boolean;
 }
 
 /** "Sector Alpha II · Greater Noida": the area guests recognise, then the city. */
@@ -33,11 +35,13 @@ function Pin() {
   );
 }
 
-export function SpaCardLayout({ cover, name, href, location, fullAddress, address, rating, count, children }: {
+export function SpaCardLayout({ cover, name, href, linkState, location, fullAddress, address, rating, count, children }: {
   cover: React.ReactNode;
   name: string;
   /** Where the name and photo lead. */
   href?: string;
+  /** History state for those links. */
+  linkState?: unknown;
   /** A short location line; without it the address is shown on one line. */
   location?: string;
   /** The whole address, offered on hover and to screen readers. */
@@ -52,13 +56,13 @@ export function SpaCardLayout({ cover, name, href, location, fullAddress, addres
   return (
     <article className="card spa-card flex min-w-0 flex-col overflow-hidden">
       <div className="relative h-52 w-full overflow-hidden">
-        {href ? <Link to={href} tabIndex={-1} aria-hidden="true" className="block h-full">{cover}</Link> : cover}
+        {href ? <Link to={href} state={linkState} tabIndex={-1} aria-hidden="true" className="block h-full">{cover}</Link> : cover}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-lg font-semibold leading-snug text-slate-800">
-              {href ? <Link to={href} className="hover:underline">{name}</Link> : name}
+              {href ? <Link to={href} state={linkState} className="hover:underline">{name}</Link> : name}
             </h3>
             {line && (
               <p className="mt-1 flex items-start gap-1 text-sm text-slate-500" title={whole && whole !== line ? whole : undefined}>
@@ -76,11 +80,12 @@ export function SpaCardLayout({ cover, name, href, location, fullAddress, addres
   );
 }
 
-const SpaCard = ({ spa, showAction = true }: SpaCardProps) => {
+const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) => {
   const page = `/spas/${spa.id}`;
+  const state = fromResults ? { fromResults: true } : undefined;
   return (
     // No reviews yet: show no stars rather than "0.0".
-    <SpaCardLayout name={spa.name} href={page} location={locationLine(spa.area, spa.city)} fullAddress={spa.address}
+    <SpaCardLayout name={spa.name} href={page} linkState={state} location={locationLine(spa.area, spa.city)} fullAddress={spa.address}
       rating={spa.reviewCount ? spa.rating : undefined} count={spa.reviewCount}
       cover={<SpaPhoto src={spa.coverImage}
           sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 400px"
@@ -102,7 +107,7 @@ const SpaCard = ({ spa, showAction = true }: SpaCardProps) => {
             <p className="text-sm text-slate-600">
               {spa.startingPriceCents ? <>From <span className="font-semibold text-slate-800">{inr(spa.startingPriceCents)}</span></> : null}
             </p>
-            <Button as={Link} to={`${page}#services`} size="sm" aria-label={`${bookLabel(spa.bookingMode)} at ${spa.name}`}>
+            <Button as={Link} to={`${page}#services`} state={state} size="sm" aria-label={`${bookLabel(spa.bookingMode)} at ${spa.name}`}>
               {bookLabel(spa.bookingMode)}
             </Button>
           </div>
