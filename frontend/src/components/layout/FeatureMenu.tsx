@@ -52,7 +52,13 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string }[]
       { to: '/features/content', label: 'Help content & notifications' }
     ]
   },
-  { group: 'Tools', items: [{ to: '/features/files', label: 'Stored files' }] }
+  {
+    group: 'Tools',
+    items: [
+      { to: '/admin/users', label: 'User accounts' },
+      { to: '/features/files', label: 'Stored files' }
+    ]
+  }
 ];
 
 const itemClass =({ isActive }: { isActive: boolean }) =>

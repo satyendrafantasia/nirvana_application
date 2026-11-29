@@ -43,7 +43,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     }
 
     /** "78399 41998", "07839941998", "917839941998" or "+91 78399-41998" → "+917839941998", as sign-up stores it. */
-    static String mobile(String entered) {
+    public static String mobile(String entered) {
         if (!entered.matches("\\+?[\\d\\s().-]{10,20}")) return null;
         String digits = entered.replaceAll("\\D", "");
         if (entered.startsWith("+")) return digits.length() >= 8 && digits.length() <= 15 ? "+" + digits : null;

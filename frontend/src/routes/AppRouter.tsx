@@ -32,6 +32,7 @@ const NotFound = lazy(() => import('../pages/Static/NotFound'));
 const SpaBookingReply = lazy(() => import('../pages/SpaBookingReply/SpaBookingReply'));
 const GiftCards = lazy(() => import('../pages/GiftCards/GiftCards'));
 const GiftCardsAdmin = lazy(() => import('../pages/Staff/GiftCardsAdmin'));
+const UserAccounts = lazy(() => import('../pages/Staff/UserAccounts'));
 const ResumeCheckout = lazy(() => import('../pages/Booking/ResumeCheckout'));
 const StopReminders = lazy(() => import('../pages/Booking/StopReminders'));
 const CheckoutRecoveryStats = lazy(() => import('../pages/Owner/CheckoutRecoveryStats'));
@@ -127,6 +128,14 @@ function PageRoutes({ location }: { location: Location }) {
         element={
           <RequireAuth allowed={isAdmin}>
             <GiftCardsAdmin />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/users"
+        element={
+          <RequireAuth allowed={isAdmin}>
+            <UserAccounts />
           </RequireAuth>
         }
       />
