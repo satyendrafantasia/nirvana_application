@@ -47,6 +47,54 @@ final class LeadHours {
         return week;
     }
 
+    /** The single opening time a spa page shows, and the days it opens. */
+    record Listed(LocalTime open, LocalTime close, java.util.Set<DayOfWeek> days) {}
+
+    /**
+     * Google's per-day hours folded into one listing: the days Google shows the spa open, and the
+     * opening and closing times most of those days share (the earlier opening and later closing on a
+     * tie). A spa open around the clock lists 00:00-23:59. Null when Google gave nothing readable, so
+     * the caller keeps what the spa already shows.
+     */
+    static Listed listed(Map<String, String> google) {
+        if (google == null || google.isEmpty()) return null;
+        java.util.Set<DayOfWeek> days = java.util.EnumSet.noneOf(DayOfWeek.class);
+        Map<LocalTime, Integer> opens = new java.util.HashMap<>(), closes = new java.util.HashMap<>();
+        int read = 0;
+        for (DayOfWeek d : DayOfWeek.values()) {
+            String text = google.get(d.name().toLowerCase(Locale.ROOT));
+            if (text == null) continue;
+            Optional<Day> day = parse(text);
+            if (day == null) continue;
+            read++;
+            if (day.isEmpty()) continue;
+            days.add(d);
+            if (day.get().allDay()) continue;
+            opens.merge(day.get().open(), 1, Integer::sum);
+            closes.merge(day.get().close(), 1, Integer::sum);
+        }
+        if (read == 0 || days.isEmpty()) return null;
+        if (opens.isEmpty()) return new Listed(LocalTime.MIDNIGHT, LocalTime.of(23, 59), days);
+        return new Listed(mostCommon(opens, false), mostCommon(closes, true), days);
+    }
+
+    private static LocalTime mostCommon(Map<LocalTime, Integer> counts, boolean latestOnTie) {
+        LocalTime best = null;
+        for (var e : counts.entrySet()) {
+            if (best == null) { best = e.getKey(); continue; }
+            int c = Integer.compare(e.getValue(), counts.get(best));
+            if (c > 0 || (c == 0 && (latestOnTie ? laterClose(e.getKey(), best) : e.getKey().isBefore(best)))) best = e.getKey();
+        }
+        return best;
+    }
+
+    /** A close just after midnight (02:00) is later than one in the evening (22:00). */
+    private static boolean laterClose(LocalTime a, LocalTime b) {
+        int ma = a.toSecondOfDay() < 6 * 3600 ? a.toSecondOfDay() + 86400 : a.toSecondOfDay();
+        int mb = b.toSecondOfDay() < 6 * 3600 ? b.toSecondOfDay() + 86400 : b.toSecondOfDay();
+        return ma > mb;
+    }
+
     /** Empty when closed; null when the text can't be read. */
     static Optional<Day> parse(String text) {
         String t = text.strip().toLowerCase(Locale.ROOT);

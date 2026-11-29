@@ -50,6 +50,7 @@ public class LeadOnboardingService {
     private final SpaRepository spas;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
+    private final ImportedSpaHours importedHours;
 
     /**
      * Onboards the given leads, or every lead not yet onboarded when {@code leadIds} is empty.
@@ -142,6 +143,8 @@ public class LeadOnboardingService {
         spa = spas.saveAndFlush(spa);
         long spaId = spa.getId();
         jdbc.update("UPDATE spa SET meta=? WHERE id=?", spa.getMetaJson(), spaId);
+        // Google's hours on the spa page; bookable times stay the standard ones below until the owner changes them.
+        importedHours.apply(spaId, (String) lead.get("opening_hours_json"));
 
         Timestamp stamp = utc(OffsetDateTime.now());
         List<Long> therapists = new ArrayList<>();
