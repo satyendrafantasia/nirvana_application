@@ -17,4 +17,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     @Query("select avg(r.rating) from Review r where r.spa.id = :spaId and r.isVisible = true")
     Double averageVisibleRating(@Param("spaId") Long spaId);
+
+    @Query("select count(r) from Review r where r.spa.id = :spaId and r.isVisible = true")
+    long countVisible(@Param("spaId") Long spaId);
+
+    Page<Review> findBySpaId(Long spaId, Pageable pageable);
+
+    java.util.Optional<Review> findByIdAndSpaId(Long id, Long spaId);
 }

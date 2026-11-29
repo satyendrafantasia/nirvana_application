@@ -21,6 +21,7 @@ import ClaimListing from './ClaimListing';
 import Media from '../Staff/Media';
 import FrontDeskTeam from './FrontDeskTeam';
 import Payouts from './Payouts';
+import OwnerReviews from './OwnerReviews';
 type Spa = {
   id: number;
   name: string;
@@ -37,6 +38,7 @@ export const ownerTabs: { label: string; to: string; sections: string[]; pages?:
   { label: 'Payments', to: '/owner/payments', sections: ['payments'] },
   { label: 'Payouts', to: '/owner/payouts', sections: ['payouts'] },
   { label: 'Customers', to: '/owner/customers', sections: ['customers'] },
+  { label: 'Reviews', to: '/owner/reviews', sections: ['reviews'] },
   { label: 'Analytics', to: '/owner/analytics', sections: ['analytics'] },
   { label: 'Schedule', to: '/owner/availability', sections: ['availability'] },
   {
@@ -251,6 +253,7 @@ function Portal() {
               {section === 'settings' && <FrontDeskTeam key={'team' + id} spaId={id} />}
               {section === 'photos' && <Media key={id} spaId={id} />}
               {section === 'payouts' && <Payouts key={id} spaId={id} />}
+              {section === 'reviews' && full && <OwnerReviews key={'reviews' + id} spaId={id} />}
             </>
           ) : !full ? (
             !spas.isPending &&

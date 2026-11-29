@@ -29,6 +29,8 @@ export type ProfileReview = {
   text?: string;
   when?: string;
   link?: string;
+  /** The spa's public reply. */
+  reply?: string;
 };
 
 export type SpaProfileProps = {
@@ -388,6 +390,12 @@ export function ReviewCards({ reviews }: { reviews?: ProfileReview[] }) {
           </div>
           {review.title && <p className="font-semibold text-slate-900">{review.title}</p>}
           <p className="whitespace-pre-line break-words leading-relaxed">{review.text}</p>
+          {review.reply && (
+            <div className="border-l-4 border-primary-200 pl-3 text-sm">
+              <p className="font-medium text-slate-900">Reply from the spa</p>
+              <p className="whitespace-pre-line break-words">{review.reply}</p>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
             {review.when}
             {review.link && (

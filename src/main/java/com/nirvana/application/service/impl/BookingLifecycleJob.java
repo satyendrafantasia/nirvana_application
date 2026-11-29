@@ -39,6 +39,12 @@ public class BookingLifecycleJob {
     @Value("${reliability.bookings.reminder-lead-hours:24}")
     private int reminderLeadHours;
 
+    @Value("${reliability.bookings.review-request-after-hours:2}")
+    private int reviewRequestAfterHours;
+
+    /** Visits that finished longer ago than this are not asked for a review any more. */
+    static final int REVIEW_REQUEST_MAX_DAYS = 7;
+
     @Scheduled(initialDelayString = "${reliability.bookings.expiry-interval-ms:60000}",
             fixedDelayString = "${reliability.bookings.expiry-interval-ms:60000}")
     public void expireUnpaidBookings() {
@@ -86,6 +92,23 @@ public class BookingLifecycleJob {
                 lifecycle.sendReminder(bookingId, reminderLeadHours);
             } catch (RuntimeException ex) {
                 log.warn("Could not send reminder for booking {}: {}", bookingId, ex.getClass().getSimpleName());
+            }
+        }
+    }
+
+    @Scheduled(initialDelayString = "${reliability.bookings.review-request-interval-ms:900000}",
+            fixedDelayString = "${reliability.bookings.review-request-interval-ms:900000}")
+    public void askForReviews() {
+        if (reviewRequestAfterHours <= 0) {
+            return; // review requests are switched off
+        }
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        for (Long bookingId : bookingRepository.findReviewRequestDueIds(
+                now.minusDays(REVIEW_REQUEST_MAX_DAYS), now.minusHours(reviewRequestAfterHours))) {
+            try {
+                lifecycle.sendReviewRequest(bookingId);
+            } catch (RuntimeException ex) {
+                log.warn("Could not ask for a review of booking {}: {}", bookingId, ex.getClass().getSimpleName());
             }
         }
     }

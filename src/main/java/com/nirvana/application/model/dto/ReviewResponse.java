@@ -19,4 +19,9 @@ public class ReviewResponse {
     private String text;
     private Boolean isVisible;
     private OffsetDateTime createdAt;
+    private String spaName;
+    /** First name and last initial, as shown publicly. */
+    private String reviewerName;
+    private String replyText;
+    private OffsetDateTime replyAt;
 }

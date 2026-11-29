@@ -16,8 +16,17 @@ import AddToCalendar from '../../components/booking/AddToCalendar';
 import BookedAddOnLines from '../../components/booking/BookedAddOnLines';
 import MyGroups, { GroupBadge } from './MyGroups';
 import BookAgain from '../../components/booking/BookAgain';
+import RateVisit, { type MyReview } from '../../components/reviews/RateVisit';
 export default function MyBookings() {
   const [page, setPage] = useState(0);
+  // The review email links to /me/bookings?review=<booking>, which opens that visit's form.
+  const reviewFor = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('review');
+  const myReviews = useQuery({
+    queryKey: ['my-reviews'],
+    queryFn: async () =>
+      (await client.get<{ page: { content: MyReview[] } }>('/api/me/reviews', { params: { size: 100 } })).data.page.content
+  });
+  const reviewOf = (bookingId: string) => myReviews.data?.find((r) => String(r.bookingId) === bookingId);
   const [editing, setEditing] = useState<BookingSummary>();
   const [preference, setPreference] = useState('keep');
   const directory = useQuery({
@@ -105,6 +114,9 @@ export default function MyBookings() {
           <h2 className="text-xl font-semibold">{b.service.name}</h2>
           <GroupBadge bookingId={b.id} />
           {b.status === 'COMPLETED' && b.spaId && <BookAgain booking={b} />}
+          {b.status === 'COMPLETED' && myReviews.isSuccess && (
+            <RateVisit bookingId={b.id} spaName={b.spaName} review={reviewOf(b.id)} open={reviewFor === String(b.id)} />
+          )}
           <p>
             {new Date(b.slot).toLocaleString()} · {b.service.durationMinutes + (b.addOns ?? []).reduce((sum, a) => sum + a.extraMinutes, 0)} minutes
           </p>

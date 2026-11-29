@@ -43,12 +43,16 @@ public class BookingLifecycleService {
     private final com.nirvana.application.service.GuestWhatsApp guestWhatsApp;
     private final com.nirvana.application.service.NotificationSchedulingService notifications;
     private final LoyaltyService loyalty;
+    private final com.nirvana.application.repository.ReviewRepository reviews;
 
     @Value("${reliability.bookings.pending-payment-expiry-minutes:30}")
     private int pendingPaymentExpiryMinutes;
 
     @Value("${reliability.bookings.arrival-window-minutes:120}")
     private int arrivalWindowMinutes;
+
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     static OffsetDateTime paymentDeadline(Booking booking, boolean hasLink, int expiryMinutes) {
         return hasLink ? booking.getStartTs().minusMinutes(PAYMENT_LINK_CUTOFF_MINUTES)
@@ -156,6 +160,31 @@ public class BookingLifecycleService {
             guestWhatsApp.send(booking, com.nirvana.application.service.GuestWhatsApp.Kind.REMINDER);
         } catch (RuntimeException ex) {
             log.warn("WhatsApp reminder for booking {} could not be sent: {}", bookingId, ex.getClass().getSimpleName());
+        }
+        return true;
+    }
+
+    // ------------------ REVIEW REQUESTS ------------------
+
+    /**
+     * Asks the guest once to rate a finished visit. The marker is written in the same transaction,
+     * so the email can't go twice. Returns true only when an email was attempted.
+     */
+    @Transactional
+    public boolean sendReviewRequest(Long bookingId) {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        Booking booking = bookingRepository.findByIdForUpdate(bookingId).orElse(null);
+        if (booking == null || booking.getStatus() != BookingStatus.COMPLETED || booking.getReviewRequestedAt() != null) {
+            return false;
+        }
+        booking.setReviewRequestedAt(now);
+        bookingRepository.save(booking);
+        if (reviews.existsByBookingId(bookingId)) return false;
+        String link = frontendUrl.replaceAll("/+$", "") + "/me/bookings?review=" + bookingId;
+        try {
+            notificationService.notifyCustomerReviewRequest(booking, link);
+        } catch (RuntimeException ex) {
+            log.warn("Review request for booking {} could not be sent: {}", bookingId, ex.getClass().getSimpleName());
         }
         return true;
     }

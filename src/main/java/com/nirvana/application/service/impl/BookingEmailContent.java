@@ -79,6 +79,16 @@ public final class BookingEmailContent {
                 "<p>Hello,</p><p>The appointment time changed. Review the new time in your Nirvana owner dashboard.</p>" + summary(b, true));
     }
 
+    public static Email customerReviewRequest(Booking b, String link) {
+        String spa = b.getSpa() != null && b.getSpa().getName() != null
+                ? b.getSpa().getName().replaceAll("[\r\n]+", " ").strip() : "the spa";
+        return new Email("REVIEW_REQUEST", "How was your visit to " + spa + "?",
+                greeting(b) + "<p>Thank you for visiting " + HtmlUtils.htmlEscape(spa) + ". How was it?</p>"
+                        + "<p><a href=\"" + HtmlUtils.htmlEscape(link) + "\">Rate your visit</a> - it takes a few seconds "
+                        + "and helps other guests choose, and the spa improve.</p>"
+                        + "<p>We'll only ask once for this visit.</p>");
+    }
+
     public static Email customerReminder(Booking b) {
         return new Email("BOOKING_REMINDER", "Reminder: your appointment - " + b.getBookingReference(),
                 greeting(b) + "<p>This is a reminder of your upcoming appointment.</p>" + summary(b, false)

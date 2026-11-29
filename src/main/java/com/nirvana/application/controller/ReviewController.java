@@ -42,6 +42,24 @@ public class ReviewController {
         return reviewService.listSpaReviews(spaId, pageable);
     }
 
+    public record ReplyRequest(@jakarta.validation.constraints.Size(max = 2000) String text) {}
+
+    /** The spa's reviews, for its owner or manager to read and answer. */
+    @GetMapping("/owner/spas/{spaId}/reviews")
+    @org.springframework.security.access.prepost.PreAuthorize("@staffAccess.spa(#spaId)")
+    public ReviewListResponse listForOwner(@PathVariable Long spaId,
+                                           @RequestParam(value = "page", defaultValue = "0") int page,
+                                           @RequestParam(value = "size", defaultValue = "20") int size) {
+        return reviewService.listForOwner(spaId, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)));
+    }
+
+    /** Posts, changes or (with blank text) removes the spa's public reply under a review. */
+    @org.springframework.web.bind.annotation.PutMapping("/owner/spas/{spaId}/reviews/{reviewId}/reply")
+    @org.springframework.security.access.prepost.PreAuthorize("@staffAccess.spa(#spaId)")
+    public ReviewResponse reply(@PathVariable Long spaId, @PathVariable Long reviewId, @Valid @RequestBody ReplyRequest request) {
+        return reviewService.reply(spaId, reviewId, SecurityUtils.getCurrentUserId(), request.text());
+    }
+
     @GetMapping("/me/reviews")
     public ReviewListResponse listMyReviews(
             @RequestParam(value = "page", defaultValue = "0") int page,

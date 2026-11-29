@@ -12,4 +12,8 @@ public interface ReviewService {
     ReviewListResponse listUserReviews(Long userId, Pageable pageable);
 
     com.nirvana.application.model.dto.ReviewResponse createReview(Long userId, ReviewCreateRequest request);
+
+    ReviewListResponse listForOwner(Long spaId, Pageable pageable);
+
+    com.nirvana.application.model.dto.ReviewResponse reply(Long spaId, Long reviewId, Long replierUserId, String text);
 }

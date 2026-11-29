@@ -71,6 +71,11 @@ public class SendGridNotificationService implements NotificationService {
     }
 
     @Override
+    public void notifyCustomerReviewRequest(Booking booking, String link) {
+        toCustomer(booking, BookingEmailContent.customerReviewRequest(booking, link));
+    }
+
+    @Override
     public void notifyCustomerBookingReminder(Booking booking) {
         toCustomer(booking, BookingEmailContent.customerReminder(booking));
     }
@@ -96,7 +101,7 @@ public class SendGridNotificationService implements NotificationService {
     private void toCustomer(Booking booking, Email email) {
         User user = booking.getUser();
         if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
-            if (!email.templateCode().equals("BOOKING_REMINDER"))
+            if (email.templateCode().startsWith("BOOKING_") && !email.templateCode().equals("BOOKING_REMINDER"))
                 throw new com.nirvana.application.service.BookingContactUnavailable("No email address");
             return;
         }

@@ -253,6 +253,9 @@ reliability:
     # Customers get one reminder this long before a confirmed appointment. 0 disables.
     reminder-lead-hours: ${BOOKING_REMINDER_LEAD_HOURS:24}
     reminder-interval-ms: 300000
+    # One "How was your visit?" email this long after a visit is completed. 0 disables.
+    review-request-after-hours: ${BOOKING_REVIEW_REQUEST_HOURS:2}
+    review-request-interval-ms: 900000
   payments:
     reconcile-threshold-minutes: 15
     reconcile-interval-ms: 300000

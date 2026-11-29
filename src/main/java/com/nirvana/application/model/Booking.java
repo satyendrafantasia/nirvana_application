@@ -134,6 +134,10 @@ public class Booking extends BaseEntity {
     @Column(name = "reminder_processed_at")
     private OffsetDateTime reminderProcessedAt;
 
+    /** When the "How was your visit?" email was sent or deliberately skipped; null while one may still go. */
+    @Column(name = "review_requested_at")
+    private OffsetDateTime reviewRequestedAt;
+
     @Column(name = "last_status_changed_at")
     private OffsetDateTime lastStatusChangedAt;
 

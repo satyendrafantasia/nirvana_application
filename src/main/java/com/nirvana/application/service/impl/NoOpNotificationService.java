@@ -81,6 +81,11 @@ public class NoOpNotificationService implements NotificationService {
     }
 
     @Override
+    public void notifyCustomerReviewRequest(Booking booking, String link) {
+        send(booking, booking.getUser(), customerDestination(booking), BookingEmailContent.customerReviewRequest(booking, link));
+    }
+
+    @Override
     public void notifyCustomerBookingReminder(Booking booking) {
         send(booking, booking.getUser(), customerDestination(booking), BookingEmailContent.customerReminder(booking));
     }

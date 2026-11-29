@@ -88,6 +88,7 @@ describe('Owner entry and access boundaries', () => {
       'Payments',
       'Payouts',
       'Customers',
+      'Reviews',
       'Analytics',
       'Schedule',
       'Services & team',

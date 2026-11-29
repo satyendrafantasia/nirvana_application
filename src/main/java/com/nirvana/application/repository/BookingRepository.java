@@ -70,6 +70,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
             """)
     List<Long> findReminderDueIds(@Param("now") OffsetDateTime now, @Param("until") OffsetDateTime until);
 
+    /** Visits that finished inside the window, have no review yet, and haven't been asked for one. */
+    @Query("""
+            select b.id from Booking b
+            where b.status = com.nirvana.application.model.enums.BookingStatus.COMPLETED
+              and b.reviewRequestedAt is null
+              and b.completedAt > :since and b.completedAt <= :until
+              and not exists (select r.id from Review r where r.booking.id = b.id)
+            order by b.completedAt
+            """)
+    List<Long> findReviewRequestDueIds(@Param("since") OffsetDateTime since, @Param("until") OffsetDateTime until);
+
     /** Bookings holding a use of the coupon. Cancelled bookings give their use back. */
     @Query("""
             select count(b) from Booking b

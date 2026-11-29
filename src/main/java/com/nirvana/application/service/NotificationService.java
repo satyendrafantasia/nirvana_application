@@ -20,6 +20,8 @@ public interface NotificationService {
     default void notifySpaOwnerBookingRescheduled(Booking booking) {}
 
     default void notifyCustomerBookingReminder(Booking booking) {}
+    /** Asks the guest to rate a finished visit; {@code link} opens the review form. */
+    default void notifyCustomerReviewRequest(Booking booking, String link) {}
 
     default void notifyWaitlistUserSlotAvailable(WaitlistEntry entry, Slot slot) {}
 }
