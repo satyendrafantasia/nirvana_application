@@ -32,7 +32,11 @@ class SignInNameTest {
     @Autowired ObjectMapper json;
 
     private int signIn(String name, String password) throws Exception {
-        return mvc.perform(post("/api/auth/login").contentType("application/json")
+        return mvc.perform(post("/api/auth/login").with(request -> {
+            // Exercise the sign-in aliases within one client's quota, independently of other suites.
+            request.setRemoteAddr("192.0.2.141");
+            return request;
+        }).contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("username", name, "password", password)))).andReturn().getResponse().getStatus();
     }
 
