@@ -6,6 +6,10 @@ interface SpaWire {
   city?: string;
   formattedAddress?: string;
   addressLine1?: string;
+  /** Search results: the full address and the neighbourhood within the city. */
+  address?: string;
+  area?: string;
+  startingPriceCents?: number;
   ratingAvg?: number;
   ratingCount?: number;
   thumbnailImageUrl?: string;
@@ -30,7 +34,7 @@ interface SpaWire {
 const spaView = (s: SpaWire): Spa => ({
   ...s,
   id: String(s.id),
-  address: s.formattedAddress || s.addressLine1 || s.city || '',
+  address: s.formattedAddress || s.addressLine1 || s.address || s.city || '',
   rating: s.ratingAvg,
   reviewCount: s.ratingCount,
   coverImage: s.heroImageUrl || s.thumbnailImageUrl

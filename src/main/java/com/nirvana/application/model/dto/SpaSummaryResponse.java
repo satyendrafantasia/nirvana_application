@@ -9,4 +9,8 @@ public record SpaSummaryResponse(
         Integer ratingCount,
         String thumbnailImageUrl,
         Integer startingPriceCents, // you can wire this later
-        Double distanceKm, String bookingMode) {}
+        Double distanceKm, String bookingMode,
+        /** The neighbourhood, e.g. "Sector Alpha II", for a short location line; null when unclear. */
+        String area,
+        /** The full address, for a tooltip or screen readers. */
+        String address) {}

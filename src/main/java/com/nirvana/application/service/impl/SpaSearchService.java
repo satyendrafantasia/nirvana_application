@@ -425,7 +425,11 @@ public class SpaSearchService {
                 spa.getRatingCount(),
                 thumbnail,
                 startingPriceCents,
-                distanceKm, spa.getBookingMode()
+                distanceKm, spa.getBookingMode(),
+                spa.getAddress() == null ? null
+                        : AddressArea.area(spa.getAddress().getLocality(), spa.getAddress().getAddressLine(), city),
+                spa.getAddress() == null ? null
+                        : spa.getAddress().getFormattedAddress() != null ? spa.getAddress().getFormattedAddress() : spa.getAddress().getAddressLine()
         );
     }
 }

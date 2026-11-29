@@ -10,6 +10,10 @@ export interface Spa {
   timezone?: string;
   maxAdvanceBookingDays?: number;
   city?: string;
+  /** The neighbourhood within the city, from search results. */
+  area?: string;
+  /** The cheapest treatment's price, from search results. */
+  startingPriceCents?: number;
   rating?: number;
   reviewCount?: number;
   coverImage?: string;

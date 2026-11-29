@@ -52,7 +52,7 @@ const SelectService = ({ onNext }: SelectServiceProps) => {
         {spas?.length === 0 && <p>No spas are available to book.</p>}
         {spas?.map((spa: Spa) => (
           <div key={spa.id} className="min-w-0 space-y-2">
-            <SpaCard spa={spa} />
+            <SpaCard spa={spa} showAction={false} />
             <Button variant="secondary" onClick={() => setSpa(spa.id, spa.name)} aria-pressed={state.spaId === spa.id}>Select {spa.name}</Button>
           </div>
         ))}
