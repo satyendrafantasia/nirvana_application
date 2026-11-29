@@ -45,7 +45,7 @@ export type SpaProfileProps = {
   source?: ReactNode;
   storefrontActions?: ReactNode;
   media: ReactNode;
-  googleMedia?: ReactNode;
+  additionalReviews?: ReactNode;
   hours?: string[];
   phone?: string;
   website?: string;
@@ -469,7 +469,6 @@ export default function SpaProfile(p: SpaProfileProps) {
         </div>
         <div className="spa-hero-media">{p.media}</div>
       </header>
-      {p.googleMedia}
 
       <nav aria-label="On this page" className="spa-tabs">
         {SECTIONS.map(([id, label]) => (
@@ -611,6 +610,7 @@ export default function SpaProfile(p: SpaProfileProps) {
         {p.reviewsState === 'error' && <p role="alert">Reviews could not be loaded.</p>}
         {!p.reviewsState && !p.reviews?.length && <p>No reviews yet.</p>}
         <ReviewCards reviews={p.reviews} />
+        {p.additionalReviews}
       </Section>
 
       <Section id="location" eyebrow="GETTING THERE" title="Location">

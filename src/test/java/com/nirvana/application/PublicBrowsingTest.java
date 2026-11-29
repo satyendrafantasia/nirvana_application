@@ -67,6 +67,7 @@ class PublicBrowsingTest {
         mvc.perform(get("/api/spas/" + id)).andExpect(status().isNotFound());
         mvc.perform(get("/api/spas/" + id + "/services")).andExpect(status().isNotFound());
         mvc.perform(get("/api/spas/" + id + "/google-photos")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/spas/" + id + "/google-reviews")).andExpect(status().isNotFound());
     }
 
     @Test void bookingBuyingAndAccountsStillNeedSignIn() throws Exception {

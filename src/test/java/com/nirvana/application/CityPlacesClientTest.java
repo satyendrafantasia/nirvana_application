@@ -130,6 +130,7 @@ class CityPlacesClientTest {
   });
   assertEquals("id,attributions,photos", fieldsSentBy("/places/ChIJabc", c -> c.photos("ChIJabc", false)));
   assertEquals("id,attributions,photos,reviews", fieldsSentBy("/places/ChIJabc", c -> c.photos("ChIJabc", true)));
+  assertEquals("id,attributions,reviews", fieldsSentBy("/places/ChIJabc", c -> c.reviews("ChIJabc")));
  }
 
  @Test void photoDownloadAcceptsOnlyTheProviderImageHostAndAnImageResponse() {

@@ -15,20 +15,25 @@ import org.springframework.web.server.ResponseStatusException;
  * The Place ID comes from the spa record for both signed-in visitors and guests.
  */
 @RestController
-@RequestMapping("/api/spas/{spaId}/google-photos")
+@RequestMapping("/api/spas/{spaId}")
 @RequiredArgsConstructor
 public class SpaGooglePhotosController {
     private final CityPlacesClient places;
     private final JdbcTemplate jdbc;
 
-    @GetMapping
+    @GetMapping("/google-photos")
     public ResponseEntity<JsonNode> photos(@PathVariable long spaId,
                                            @RequestParam(defaultValue = "false") boolean includeReviews) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.photos(placeId(spaId), includeReviews));
     }
 
+    @GetMapping("/google-reviews")
+    public ResponseEntity<JsonNode> reviews(@PathVariable long spaId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.reviews(placeId(spaId)));
+    }
+
     /** One photo from the list above, as an image. */
-    @GetMapping("/{photoId}/image")
+    @GetMapping("/google-photos/{photoId}/image")
     public ResponseEntity<byte[]> image(@PathVariable long spaId, @PathVariable String photoId) {
         return places.photoImage(placeId(spaId), photoId);
     }
@@ -36,7 +41,7 @@ public class SpaGooglePhotosController {
     private String placeId(long spaId) {
         var ids = jdbc.queryForList("SELECT google_place_id FROM spa WHERE id=? AND is_active=1 AND is_verified=1 AND google_place_id IS NOT NULL",
                 String.class, spaId);
-        if (ids.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No Google photos for this spa.");
+        if (ids.isEmpty() || ids.get(0).isBlank()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No linked Google listing for this spa.");
         return ids.get(0);
     }
 }

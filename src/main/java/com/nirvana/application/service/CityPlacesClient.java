@@ -73,9 +73,17 @@ public class CityPlacesClient {
     }
     /** The more expensive reviews field is requested only when the visitor asks for it. */
     public JsonNode photos(String placeId, boolean includeReviews) {
+        return publicListingFields(placeId, includeReviews ? PHOTO_FIELDS + ",reviews" : PHOTO_FIELDS);
+    }
+
+    public JsonNode reviews(String placeId) {
+        return publicListingFields(placeId, "id,attributions,reviews");
+    }
+
+    private JsonNode publicListingFields(String placeId, String fields) {
         if (!placeId.matches("[A-Za-z0-9_-]{1,255}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Place ID.");
-        if (includeReviews && configured()) reservePublicRequest();
-        return call("/places/" + placeId, HttpMethod.GET, null, includeReviews ? PHOTO_FIELDS + ",reviews" : PHOTO_FIELDS);
+        if (configured()) reservePublicRequest();
+        return call("/places/" + placeId, HttpMethod.GET, null, fields);
     }
     public JsonNode photo(String placeId, String photoId) {
         if (!placeId.matches("[A-Za-z0-9_-]{1,255}") || !photoId.matches("[A-Za-z0-9_-]{1,4096}"))

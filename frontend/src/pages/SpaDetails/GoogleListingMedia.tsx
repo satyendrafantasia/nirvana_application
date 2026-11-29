@@ -1,60 +1,84 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import Button from '../../components/common/Button';
 import { ReviewCards } from '../../components/spa/SpaProfile';
 import type { GooglePlace } from '../Discovery/Discovery';
-import { Attribution } from '../Discovery/PlaceMedia';
-import { PlaceGallery, placeProfile } from '../Discovery/PlacePage';
+import { Attribution, SpaPhoto } from '../Discovery/PlaceMedia';
+import { placeProfile } from '../Discovery/PlacePage';
 
-export default function GoogleListingMedia({ spaId, name }: { spaId: string; name: string }) {
-  const [open, setOpen] = useState(false);
-  const path = '/api/spas/' + encodeURIComponent(spaId) + '/google-photos';
-  const media = useQuery({
-    queryKey: ['spa-google-photos-and-reviews', spaId],
+function useGoogleListing(spaId: string, resource: 'google-photos' | 'google-reviews') {
+  return useQuery({
+    queryKey: [resource, spaId],
     queryFn: async ({ signal }) =>
-      (await client.get<GooglePlace>(path, { params: { includeReviews: true }, signal })).data,
+      (await client.get<GooglePlace>('/api/spas/' + encodeURIComponent(spaId) + '/' + resource, { signal })).data,
     enabled: false,
     gcTime: 0,
     retry: false
   });
+}
 
-  function toggle() {
-    if (!open && !media.data && !media.isFetching) void media.refetch();
-    setOpen(!open);
+export function ListingCarousel({ spaId, name, cover }: { spaId: string; name: string; cover: ReactNode }) {
+  const photos = useGoogleListing(spaId, 'google-photos');
+  const [slide, setSlide] = useState(0);
+  const [lastVisited, setLastVisited] = useState(0);
+  const items = photos.data?.photos || [];
+
+  async function next() {
+    const listing = photos.data || (await photos.refetch({ cancelRefetch: false })).data;
+    if (listing?.photos && slide < listing.photos.length) {
+      setSlide(slide + 1);
+      setLastVisited(last => Math.max(last, slide + 1));
+    }
   }
 
   return (
-    <section className="space-y-4" aria-label="Google photos and reviews">
-      <Button variant="secondary" aria-controls="google-listing-media" aria-expanded={open} onClick={toggle}>
-        {open ? 'Hide Google photos and reviews' : 'View more photos and reviews from Google'}
-      </Button>
-      <div id="google-listing-media" hidden={!open}>
-        {media.isFetching && <p role="status">Loading Google photos and reviews…</p>}
-        {media.isError && !media.isFetching && (
-          <p role="alert">
-            Google photos and reviews could not be loaded.{' '}
-            <Button size="sm" variant="secondary" onClick={() => void media.refetch()}>Try again</Button>
-          </p>
-        )}
-        {media.data && (
-          <div className="spa-section space-y-4">
-            <Attribution place={media.data} />
-            <h2>Photos from Google Maps</h2>
-            {media.data.photos?.length ? (
-              <PlaceGallery place={{ ...media.data, displayName: { text: name } }}
-                imagePath={photoId => path + '/' + encodeURIComponent(photoId) + '/image'} />
-            ) : <p>Google Maps returned no photos for this spa.</p>}
-            <h2>Google reviews</h2>
-            {media.data.reviews?.length ? (
-              <>
-                <p className="text-sm text-slate-600">Sorted by relevance</p>
-                <ReviewCards reviews={placeProfile(media.data).reviews} />
-              </>
-            ) : <p>Google Maps returned no reviews for this spa.</p>}
-          </div>
-        )}
+    <div role="region" aria-label="Spa photos" aria-roledescription="carousel">
+      <div hidden={slide !== 0}>{cover}</div>
+      {photos.data && items.slice(0, lastVisited).map((photo, index) => (
+        <div key={photo.name} hidden={slide !== index + 1}
+          className="overflow-hidden rounded-2xl [&_figure_img]:h-72 [&_figure_img]:max-h-none [&_figure_img]:object-cover sm:[&_figure_img]:h-96">
+          <SpaPhoto photo={photo} place={{ ...photos.data!, displayName: { text: name } }}
+            imagePath={photoId => '/api/spas/' + encodeURIComponent(spaId) + '/google-photos/' + encodeURIComponent(photoId) + '/image'} />
+        </div>
+      ))}
+      {slide > 0 && photos.data && <Attribution place={photos.data} />}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <Button size="sm" variant="secondary" disabled={!slide} onClick={() => setSlide(slide - 1)}>Previous photo</Button>
+        <span className="text-sm" aria-live="polite">{photos.isFetching ? 'Loading photos…' : slide === 0 ? 'Cover photo' : (slide + 1) + ' / ' + (items.length + 1)}</span>
+        <Button size="sm" variant="secondary" disabled={photos.isFetching || (!!photos.data && slide >= items.length)} onClick={() => void next()}>
+          Next photo
+        </Button>
       </div>
-    </section>
+      {photos.isError && <p role="alert">Google photos could not be loaded. Select Next photo to try again.</p>}
+      {photos.data && !items.length && <p role="status">No additional photos are available from Google.</p>}
+    </div>
+  );
+}
+
+export function GoogleListingReviews({ spaId }: { spaId: string }) {
+  const reviews = useGoogleListing(spaId, 'google-reviews');
+  return (
+    <div className="mt-5 space-y-3 border-t border-primary-100 pt-5">
+      <h3>Google reviews</h3>
+      {reviews.data ? (
+        <>
+          <Attribution place={reviews.data} />
+          {reviews.data.reviews?.length ? (
+            <>
+              <p className="text-sm text-slate-600">Sorted by relevance</p>
+              <ReviewCards reviews={placeProfile(reviews.data).reviews} />
+            </>
+          ) : <p>No reviews are available from Google for this spa.</p>}
+        </>
+      ) : (
+        <>
+          <Button variant="secondary" disabled={reviews.isFetching} onClick={() => void reviews.refetch()}>
+            {reviews.isFetching ? 'Loading Google reviews…' : 'Load Google reviews'}
+          </Button>
+          {reviews.isError && <p role="alert">Google reviews could not be loaded. Please try again.</p>}
+        </>
+      )}
+    </div>
   );
 }

@@ -10,7 +10,7 @@ import SpaInformation from '../../components/spa/SpaInformation';
 import SpaPhoto from '../../components/spa/SpaPhoto';
 import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfile';
 import { Spa } from '../../types/spa';
-import GoogleListingMedia from './GoogleListingMedia';
+import { GoogleListingReviews, ListingCarousel } from './GoogleListingMedia';
 
 type GuestReview = { id: number; rating: number; title: string; text: string; createdAt?: string };
 const safeUrl = (url?: string) => (url && /^https?:\/\//i.test(url) ? url : undefined);
@@ -78,6 +78,9 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
     );
   }
 
+  const cover = <SpaPhoto src={spa.data.coverImage} sizes="(min-width:768px) 560px, 100vw"
+    width={1200} height={720} alt={spa.data.coverImage ? spa.data.name : ''}
+    className="h-72 w-full rounded-2xl object-cover sm:h-96" />;
   return (
     <SpaProfile
       {...spaProfile(spa.data)}
@@ -86,15 +89,10 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
         {enquiryLink(storefront.whatsappNumber, storefront.name) && <Button as="a" variant="secondary" href={enquiryLink(storefront.whatsappNumber, storefront.name)} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</Button>}
         <ShareStorefront path={storefrontPath(spaId, storefront.name)}/>
       </>}
-      googleMedia={spa.data.googleListingLinked && (
-        <GoogleListingMedia key={spaId} spaId={spaId} name={spa.data.name} />
-      )}
-      media={
-        <SpaPhoto src={spa.data.coverImage} sizes="(min-width:768px) 560px, 100vw"
-          width={1200} height={720} alt={spa.data.coverImage ? spa.data.name : ''}
-          className="h-72 w-full rounded-2xl object-cover sm:h-96"
-        />
-      }
+      additionalReviews={spa.data.googleListingLinked && <GoogleListingReviews key={spaId} spaId={spaId} />}
+      media={spa.data.googleListingLinked
+        ? <ListingCarousel key={spaId} spaId={spaId} name={spa.data.name} cover={cover} />
+        : cover}
       reviewsTitle="Guest reviews"
       reviewsState={reviews.isLoading ? 'loading' : reviews.isError ? 'error' : undefined}
       reviews={reviews.data?.map((r) => ({
