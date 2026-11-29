@@ -10,9 +10,7 @@ import SpaInformation from '../../components/spa/SpaInformation';
 import SpaPhoto from '../../components/spa/SpaPhoto';
 import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfile';
 import { Spa } from '../../types/spa';
-import type { GooglePlace } from '../Discovery/Discovery';
-import { PlaceGallery } from '../Discovery/PlacePage';
-import { Attribution } from '../Discovery/PlaceMedia';
+import GoogleListingMedia from './GoogleListingMedia';
 
 type GuestReview = { id: number; rating: number; title: string; text: string; createdAt?: string };
 const safeUrl = (url?: string) => (url && /^https?:\/\//i.test(url) ? url : undefined);
@@ -65,16 +63,6 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
     enabled: Boolean(spaId)
   });
 
-  // A spa with no photos of its own shows its Google Maps photos, loaded live with Google's credits.
-  const googlePhotos = useQuery({
-    queryKey: ['spa-google-photos', spaId],
-    queryFn: async ({ signal }) =>
-      (await client.get<GooglePlace>(`/api/spas/${spaId}/google-photos`, { signal })).data,
-    enabled: Boolean(!storefront && spa.data && !spa.data.coverImage && spa.data.googlePlaceId),
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 5 * 60 * 1000
-  });
 
   if (spa.isError)
     return (
@@ -98,24 +86,14 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
         {enquiryLink(storefront.whatsappNumber, storefront.name) && <Button as="a" variant="secondary" href={enquiryLink(storefront.whatsappNumber, storefront.name)} target="_blank" rel="noopener noreferrer">Ask on WhatsApp</Button>}
         <ShareStorefront path={storefrontPath(spaId, storefront.name)}/>
       </>}
-      source={!storefront && googlePhotos.data?.photos?.length ? <Attribution place={googlePhotos.data} /> : undefined}
+      googleMedia={spa.data.googleListingLinked && (
+        <GoogleListingMedia key={spaId} spaId={spaId} name={spa.data.name} />
+      )}
       media={
-        !storefront && googlePhotos.data?.photos?.length ? (
-          <PlaceGallery
-            // Google sends only the photos (its cheapest tier); the name is the spa's own.
-            place={{ ...googlePhotos.data, displayName: { text: spa.data.name } }}
-            imagePath={(photoId) =>
-              `/api/spas/${encodeURIComponent(spaId)}/google-photos/${encodeURIComponent(photoId)}/image`
-            }
-          />
-        ) : (
         <SpaPhoto src={spa.data.coverImage} sizes="(min-width:768px) 560px, 100vw"
-          width={1200}
-          height={720}
-          alt={spa.data.coverImage ? spa.data.name : ''}
+          width={1200} height={720} alt={spa.data.coverImage ? spa.data.name : ''}
           className="h-72 w-full rounded-2xl object-cover sm:h-96"
         />
-        )
       }
       reviewsTitle="Guest reviews"
       reviewsState={reviews.isLoading ? 'loading' : reviews.isError ? 'error' : undefined}

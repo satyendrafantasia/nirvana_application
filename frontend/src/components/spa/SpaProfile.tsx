@@ -45,6 +45,7 @@ export type SpaProfileProps = {
   source?: ReactNode;
   storefrontActions?: ReactNode;
   media: ReactNode;
+  googleMedia?: ReactNode;
   hours?: string[];
   phone?: string;
   website?: string;
@@ -366,6 +367,41 @@ export function SpaPackages({ spaId }: { spaId: string }) {
   );
 }
 
+export function ReviewCards({ reviews }: { reviews?: ProfileReview[] }) {
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {reviews?.map((review) => (
+        <article key={review.id} className="spa-review">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {review.avatar && (
+              <img
+                src={review.avatar}
+                alt=""
+                loading="lazy"
+                width={32}
+                height={32}
+                className="rounded-full"
+              />
+            )}
+            {review.author}
+            {review.rating != null && <RatingBadge rating={review.rating} />}
+          </div>
+          {review.title && <p className="font-semibold text-slate-900">{review.title}</p>}
+          <p className="whitespace-pre-line break-words leading-relaxed">{review.text}</p>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            {review.when}
+            {review.link && (
+              <a className="underline" href={review.link} target="_blank" rel="noreferrer">
+                Original review
+              </a>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 /** The full page for one spa: the same layout whether the facts come from Google or from Nirvana. */
 export default function SpaProfile(p: SpaProfileProps) {
   const { user, isLoading } = useAuth();
@@ -433,6 +469,7 @@ export default function SpaProfile(p: SpaProfileProps) {
         </div>
         <div className="spa-hero-media">{p.media}</div>
       </header>
+      {p.googleMedia}
 
       <nav aria-label="On this page" className="spa-tabs">
         {SECTIONS.map(([id, label]) => (
@@ -573,36 +610,7 @@ export default function SpaProfile(p: SpaProfileProps) {
         {p.reviewsState === 'loading' && <p role="status">Loading reviews…</p>}
         {p.reviewsState === 'error' && <p role="alert">Reviews could not be loaded.</p>}
         {!p.reviewsState && !p.reviews?.length && <p>No reviews yet.</p>}
-        <div className="grid gap-4 md:grid-cols-2">
-          {p.reviews?.map((review) => (
-            <article key={review.id} className="spa-review">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                {review.avatar && (
-                  <img
-                    src={review.avatar}
-                    alt=""
-                    loading="lazy"
-                    width={32}
-                    height={32}
-                    className="rounded-full"
-                  />
-                )}
-                {review.author}
-                {review.rating != null && <RatingBadge rating={review.rating} />}
-              </div>
-              {review.title && <p className="font-semibold text-slate-900">{review.title}</p>}
-              <p className="whitespace-pre-line break-words leading-relaxed">{review.text}</p>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                {review.when}
-                {review.link && (
-                  <a className="underline" href={review.link} target="_blank" rel="noreferrer">
-                    Original review
-                  </a>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+        <ReviewCards reviews={p.reviews} />
       </Section>
 
       <Section id="location" eyebrow="GETTING THERE" title="Location">

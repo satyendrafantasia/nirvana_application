@@ -71,14 +71,11 @@ public class CityPlacesClient {
                 "id,displayName,formattedAddress,internationalPhoneNumber,websiteUri,googleMapsUri,rating,userRatingCount,businessStatus,attributions,photos,reviews,"
                         + "location,editorialSummary,regularOpeningHours.weekdayDescriptions,currentOpeningHours.openNow");
     }
-    /**
-     * Just the listing's photos and the credits Google requires with them, for a Nirvana spa page.
-     * Photos and attributions are Essentials fields, Google's cheapest Place Details tier; the
-     * name and Maps link come from the spa's own record. This runs on every spa page view.
-     */
-    public JsonNode photos(String placeId) {
+    /** The more expensive reviews field is requested only when the visitor asks for it. */
+    public JsonNode photos(String placeId, boolean includeReviews) {
         if (!placeId.matches("[A-Za-z0-9_-]{1,255}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Place ID.");
-        return call("/places/" + placeId, HttpMethod.GET, null, PHOTO_FIELDS);
+        if (includeReviews && configured()) reservePublicRequest();
+        return call("/places/" + placeId, HttpMethod.GET, null, includeReviews ? PHOTO_FIELDS + ",reviews" : PHOTO_FIELDS);
     }
     public JsonNode photo(String placeId, String photoId) {
         if (!placeId.matches("[A-Za-z0-9_-]{1,255}") || !photoId.matches("[A-Za-z0-9_-]{1,4096}"))
@@ -164,7 +161,7 @@ public class CityPlacesClient {
         long window = System.currentTimeMillis() / 60000;
         if (window != publicWindow) { publicWindow = window; publicRequests = 0; }
         if (publicRequests >= publicRequestsPerMinute) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                "Nearby search is busy. Please try again in a minute, or sign in to search.");
+                "Google Places is busy. Please try again in a minute.");
         publicRequests++;
     }
 

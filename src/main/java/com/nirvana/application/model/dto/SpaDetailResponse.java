@@ -28,6 +28,7 @@ public record SpaDetailResponse(
         String formattedAddress,
         String timezone,
         String googlePlaceId,
+        boolean googleListingLinked,
         Double latitude,
         Double longitude,
 

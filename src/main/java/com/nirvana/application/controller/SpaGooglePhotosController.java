@@ -11,9 +11,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The Google Maps photos of a published spa that has none of its own, fetched live each time and
- * never stored, as Google's terms require. Open to guests, so the Place ID always comes from the
- * spa record, never the caller: this can't be used to fetch photos of any other place.
+ * Live Google Maps photos and optional reviews for a published spa.
+ * The Place ID comes from the spa record for both signed-in visitors and guests.
  */
 @RestController
 @RequestMapping("/api/spas/{spaId}/google-photos")
@@ -23,8 +22,9 @@ public class SpaGooglePhotosController {
     private final JdbcTemplate jdbc;
 
     @GetMapping
-    public ResponseEntity<JsonNode> photos(@PathVariable long spaId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.photos(placeId(spaId)));
+    public ResponseEntity<JsonNode> photos(@PathVariable long spaId,
+                                           @RequestParam(defaultValue = "false") boolean includeReviews) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.photos(placeId(spaId), includeReviews));
     }
 
     /** One photo from the list above, as an image. */

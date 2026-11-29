@@ -128,8 +128,8 @@ class CityPlacesClientTest {
    assertTrue(mask.contains("places.displayName") && mask.contains("places.photos.name") || what.startsWith("signed-out"), what + ": " + mask);
    for (String field : PRICEY) assertFalse(java.util.Arrays.asList(mask.replace("places.", "").split(",")).contains(field), what + " asks for " + field);
   });
-  // Every spa page view: photos and credits only, Google's cheapest Place Details tier.
-  assertEquals("id,attributions,photos", fieldsSentBy("/places/ChIJabc", c -> c.photos("ChIJabc")));
+  assertEquals("id,attributions,photos", fieldsSentBy("/places/ChIJabc", c -> c.photos("ChIJabc", false)));
+  assertEquals("id,attributions,photos,reviews", fieldsSentBy("/places/ChIJabc", c -> c.photos("ChIJabc", true)));
  }
 
  @Test void photoDownloadAcceptsOnlyTheProviderImageHostAndAnImageResponse() {

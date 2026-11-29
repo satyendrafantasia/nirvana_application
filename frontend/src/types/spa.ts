@@ -21,6 +21,7 @@ export interface Spa {
   latitude?: number;
   longitude?: number;
   googlePlaceId?: string;
+  googleListingLinked?: boolean;
   defaultCurrency?: string;
   amenities?: string[];
 }

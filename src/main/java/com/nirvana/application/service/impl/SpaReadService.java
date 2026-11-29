@@ -130,6 +130,8 @@ public class SpaReadService {
                 a != null ? a.getFormattedAddress() : null,
                 a != null ? a.getTimezone() : spa.getTimezone(),
                 spa.getGooglePlaceId() != null ? spa.getGooglePlaceId() : (a != null ? a.getGooglePlaceId() : null),
+                Boolean.TRUE.equals(spa.getIsActive()) && Boolean.TRUE.equals(spa.getIsVerified())
+                        && spa.getGooglePlaceId() != null && !spa.getGooglePlaceId().isBlank(),
                 toDouble(a != null ? a.getLatitude() : null),
                 toDouble(a != null ? a.getLongitude() : null),
 
