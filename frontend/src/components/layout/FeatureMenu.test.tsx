@@ -56,7 +56,7 @@ describe('account menu', () => {
     const linked = ADMIN_MENU.flatMap((g) => g.items.map((i) => i.to));
     for (const f of features.filter((f) => f.access !== 'customer' && f.id !== 'onboarding-drafts'))
       expect(linked).toContain(`/features/${f.id}`);
-    for (const page of ['/admin/listing-claims', '/admin/city-discovery', '/staff/media', '/admin/users', '/admin/bookings'])
+    for (const page of ['/admin/listing-claims', '/admin/city-discovery', '/staff/media', '/admin/users', '/admin/bookings', '/owner'])
       expect(linked).toContain(page);
   });
 });
