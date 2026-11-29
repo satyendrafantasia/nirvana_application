@@ -25,6 +25,8 @@ export type Lead = {
   googleRating?: number;
   googleReviewCount?: number;
   mapsUrl?: string;
+  photoUrl?: string;
+  postalCode?: string;
   status: LeadStatus;
   notes?: string;
   lastContactedAt?: string;
@@ -178,12 +180,20 @@ export function LeadCard({ lead }: { lead: Lead }) {
   });
   const website = safeUrl(lead.website);
   const maps = safeUrl(lead.mapsUrl);
+  const photo = safeUrl(lead.photoUrl);
   return (
     <article className="card space-y-3 p-4" aria-labelledby={`lead-${lead.id}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h2 id={`lead-${lead.id}`} className="font-semibold">{lead.name}</h2>
-          <p className="text-sm text-slate-600">{lead.address}</p>
+        <div className="flex min-w-0 items-start gap-3">
+          {photo && (
+            <img className="h-16 w-20 shrink-0 rounded-lg bg-slate-100 object-cover" src={photo} alt=""
+              loading="lazy" decoding="async" width={80} height={64} referrerPolicy="no-referrer" />
+          )}
+          <div className="min-w-0">
+            <h2 id={`lead-${lead.id}`} className="font-semibold">{lead.name}</h2>
+            <p className="text-sm text-slate-600">{lead.address}</p>
+            {lead.postalCode && <p className="text-sm text-slate-600">PIN {lead.postalCode}</p>}
+          </div>
         </div>
         {lead.googleRating != null && (
           <span className="shrink-0 text-sm">

@@ -321,6 +321,14 @@ public class SpaSearchService {
         if (thumbnailAsset.isPresent()) {
             thumbnail = s3Service.getSpaMediaUrl(spa.getId(), MediaType.IMAGE, thumbnailAsset.get().getObjectKey());
         }
+        // Otherwise a linked photo, such as the Google Maps photo a lead spa was onboarded with.
+        if (thumbnail == null) {
+            try {
+                thumbnail = com.nirvana.application.utils.JsonUtils.toStringList(spa.getImagesJson()).stream().findFirst().orElse(null);
+            } catch (RuntimeException unreadable) {
+                thumbnail = null;
+            }
+        }
 
         // Assuming Spa has embedded Address: spa.getAddress().getCity(), etc.
         String city = spa.getAddress() != null ? spa.getAddress().getCity() : null;

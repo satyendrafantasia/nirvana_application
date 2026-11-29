@@ -98,6 +98,8 @@ public class SpaReadService {
                         .orElse(null);
 
         List<String> images = JsonUtils.toStringList(spa.getImagesJson());
+        // Photos the spa hasn't uploaded itself, such as the Google Maps photo linked at onboarding.
+        if (heroImageUrl == null && !images.isEmpty()) heroImageUrl = images.get(0);
         List<String> amenities = arrayToList(spa.getAmenities());
         List<String> tags = arrayToList(spa.getTags());
 

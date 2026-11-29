@@ -136,6 +136,9 @@ public class LeadOnboardingService {
         spa.setCloseTimeLocal(usual.allDay() ? LocalTime.of(23, 59) : usual.close());
         spa.setWorkingDays(EnumSet.copyOf(week.keySet()));
         spa.setMetaJson(write(Map.of("onboardedFromLead", leadId, "permission", "confirmed by admin", "starterMenu", true, "standardInventory", true)));
+        // The spa's Google Maps photo (linked, not copied) shows on its listing until the owner uploads their own.
+        String photo = (String) lead.get("photo_url");
+        if (photo != null) spa.setImagesJson(write(List.of(photo)));
         spa = spas.saveAndFlush(spa);
         long spaId = spa.getId();
         jdbc.update("UPDATE spa SET meta=? WHERE id=?", spa.getMetaJson(), spaId);
@@ -277,6 +280,7 @@ public class LeadOnboardingService {
             a.setState(m.group(1).strip());
             a.setPostalCode(m.group(2));
         }
+        if (a.getPostalCode() == null) a.setPostalCode((String) lead.get("postal_code"));
         a.setCountry("India");
         a.setCountryCode("IN");
         a.setLatitude((BigDecimal) lead.get("latitude"));

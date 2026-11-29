@@ -33,6 +33,7 @@ class LeadOnboardingTest {
     @Autowired LeadOnboardingService onboarding;
     @Autowired SlotAvailabilityService availability;
     @Autowired com.nirvana.application.service.impl.SpaSearchService search;
+    @Autowired com.nirvana.application.service.impl.SpaReadService reads;
 
     private static final String SEARCH = """
             {"local_results":[
@@ -179,5 +180,39 @@ class LeadOnboardingTest {
         assertEquals("INSTANT", jdbc.queryForObject(mode, String.class, imported));
         assertEquals("ENQUIRY", jdbc.queryForObject(mode, String.class, ownerChose), "the owner's own choice stays");
         assertEquals("ENQUIRY", jdbc.queryForObject(mode, String.class, ordinary), "only lead spas change");
+    }
+
+    @Test void leadKeepsItsGooglePhotoAndPinAndTheOnboardedSpaShowsThePhoto() throws Exception {
+        String photo = "https://lh3.googleusercontent.com/grass-cs/AABkTestPhoto0001";
+        leads.importLeads(json.readTree("""
+                {"local_results":[
+                 {"title":"Photo Test Spa","data_cid":"990000000000000011","reviews":176,"rating":4.6,
+                  "address":"12, Anna Salai, Chennai, Tamil Nadu 600002, India","gps_coordinates":{"latitude":13.06,"longitude":80.26},"thumbnail":"%s=w80-h106-k-no"},
+                 {"title":"Street View Spa","data_cid":"990000000000000012","address":"Sector 5, Jaipur 302001",
+                  "thumbnail":"https://streetviewpixels-pa.googleapis.com/v1/thumbnail?panoid=abc&w=80"}
+                ]}""".formatted(photo)), "test", null);
+        long withPhoto = lead("990000000000000011"), streetView = lead("990000000000000012");
+        var row = jdbc.queryForMap("SELECT photo_url, postal_code, google_review_count FROM spa_lead WHERE id=?", withPhoto);
+        assertEquals(photo + "=w800-h600-k-no", row.get("photo_url"), "kept at listing size");
+        assertEquals("600002", row.get("postal_code"));
+        assertEquals(176, ((Number) row.get("google_review_count")).intValue());
+        var plain = jdbc.queryForMap("SELECT photo_url, postal_code FROM spa_lead WHERE id=?", streetView);
+        assertNull(plain.get("photo_url"), "a picture of the street isn't the spa's photo");
+        assertEquals("302001", plain.get("postal_code"), "a PIN without a state still counts");
+
+        // A later file without a photo keeps the one already known.
+        leads.importLeads(json.readTree("""
+                [{"title":"Photo Test Spa","data_cid":"990000000000000011","address":"12, Anna Salai, Chennai, Tamil Nadu 600002, India",
+                  "gps_coordinates":{"latitude":13.06,"longitude":80.26}}]"""), "test", null);
+        assertEquals(photo + "=w800-h600-k-no", jdbc.queryForObject("SELECT photo_url FROM spa_lead WHERE id=?", String.class, withPhoto));
+
+        onboarding.onboard(List.of(withPhoto, streetView), 7, admin());
+        long spaId = jdbc.queryForObject("SELECT spa_id FROM spa_lead WHERE id=?", Long.class, withPhoto);
+        assertEquals(photo + "=w800-h600-k-no", reads.getPublicSpaDetails(spaId).heroImageUrl());
+        var card = search.searchSpas("Chennai", null, null, null, "Photo Test Spa", null, null, null, null, null, null, null, null,
+                null, null, null, "name_asc", 0, 10).content().stream().filter(s -> s.id().equals(spaId)).findFirst().orElseThrow();
+        assertEquals(photo + "=w800-h600-k-no", card.thumbnailImageUrl(), "search card shows it");
+        long noPhoto = jdbc.queryForObject("SELECT spa_id FROM spa_lead WHERE id=?", Long.class, streetView);
+        assertNull(reads.getPublicSpaDetails(noPhoto).heroImageUrl());
     }
 }

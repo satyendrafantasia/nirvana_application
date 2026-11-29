@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * Spas to approach about joining Nirvana. Imported from Google Maps style exports
- * (title, address, phone, email, website, socials, totalScore, reviewsCount, url, coordinates).
+ * (title, address, phone, email, website, socials, totalScore, reviewsCount, url, coordinates, thumbnail).
  */
 @Service
 @RequiredArgsConstructor
@@ -27,6 +27,9 @@ public class SpaLeadService {
     static final int MAX_IMPORT = 5000;
     private static final Pattern CID = Pattern.compile("[?&]cid=(\\d{1,25})");
     private static final Pattern STATE_AND_PIN = Pattern.compile("^[A-Za-z .]+ \\d{6}$");
+    private static final Pattern PIN = Pattern.compile("(\\d{6})(?:\\s*,\\s*[A-Za-z ]*)?$");
+    /** Google's photo links end in a size such as "=w80-h106-k-no"; the listing shows an 800×600 copy. */
+    private static final Pattern PHOTO_SIZE = Pattern.compile("=[wh]\\d+[^/=]*$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]{1,64}@[^@\\s]+\\.[A-Za-z]{2,}$");
     private static final Set<String> PLACEHOLDER_EMAIL_DOMAINS = Set.of("example.com", "mail.com", "example.org", "test.com");
 
@@ -77,6 +80,8 @@ public class SpaLeadService {
             String mapsUrl = clip(Optional.ofNullable(httpUrl(text(row, "url")))
                     .orElse(cid != null ? "https://maps.google.com/?cid=" + cid : null), 500);
             String hours = openingHours(row.path("operating_hours"));
+            String photo = photo(text(row, "thumbnail"));
+            String pin = pin(address);
 
             // The same spa may arrive by cid in one export and by Place ID in another.
             Long existing = cid == null ? null : jdbc.query("SELECT id FROM spa_lead WHERE google_cid=?",
@@ -86,9 +91,11 @@ public class SpaLeadService {
             if (existing == null) {
                 jdbc.update("""
                         INSERT INTO spa_lead (google_cid,google_place_id,name,address,city,phone,email,website,socials_json,google_rating,
-                                              google_review_count,latitude,longitude,maps_url,opening_hours_json,source,status,imported_at,updated_at)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'NEW',?,?)""",
-                        cid, placeId, name, address, city, phone, email, website, socials, rating, reviews, lat, lng, mapsUrl, hours, src, now(), now());
+                                              google_review_count,latitude,longitude,maps_url,opening_hours_json,photo_url,postal_code,source,status,
+                                              imported_at,updated_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'NEW',?,?)""",
+                        cid, placeId, name, address, city, phone, email, website, socials, rating, reviews, lat, lng, mapsUrl, hours, photo, pin,
+                        src, now(), now());
                 created++;
             } else {
                 // Keep what an earlier export knew if this one leaves it out (Place ID, cid, email, socials).
@@ -97,8 +104,9 @@ public class SpaLeadService {
                                             city=?,phone=COALESCE(?,phone),email=COALESCE(?,email),website=COALESCE(?,website),
                                             socials_json=COALESCE(?,socials_json),google_rating=?,google_review_count=?,latitude=?,
                                             longitude=?,maps_url=COALESCE(?,maps_url),opening_hours_json=COALESCE(?,opening_hours_json),
-                                            updated_at=? WHERE id=?""",
-                        cid, placeId, name, address, city, phone, email, website, socials, rating, reviews, lat, lng, mapsUrl, hours, now(), existing);
+                                            photo_url=COALESCE(?,photo_url),postal_code=COALESCE(?,postal_code),updated_at=? WHERE id=?""",
+                        cid, placeId, name, address, city, phone, email, website, socials, rating, reviews, lat, lng, mapsUrl, hours, photo, pin,
+                        now(), existing);
                 updated++;
             }
         }
@@ -123,7 +131,7 @@ public class SpaLeadService {
         var rows = jdbc.queryForList("""
                 SELECT id, google_cid AS googleCid, google_place_id AS googlePlaceId, name, address, city, phone, email, website, socials_json AS socialsJson,
                        google_rating AS googleRating, google_review_count AS googleReviewCount, latitude, longitude,
-                       maps_url AS mapsUrl, source, status, notes, spa_id AS spaId, (SELECT is_active+0 FROM spa WHERE id=spa_lead.spa_id) AS published, (SELECT (spa_manager_id IS NULL)+0 FROM spa WHERE id=spa_lead.spa_id AND JSON_EXTRACT(meta,'$.standardInventory') IS NOT NULL) AS needsOwner, imported_at AS importedAt,
+                       maps_url AS mapsUrl, photo_url AS photoUrl, postal_code AS postalCode, source, status, notes, spa_id AS spaId, (SELECT is_active+0 FROM spa WHERE id=spa_lead.spa_id) AS published, (SELECT (spa_manager_id IS NULL)+0 FROM spa WHERE id=spa_lead.spa_id AND JSON_EXTRACT(meta,'$.standardInventory') IS NOT NULL) AS needsOwner, imported_at AS importedAt,
                        last_contacted_at AS lastContactedAt
                 FROM spa_lead""" + where + " ORDER BY FIELD(status,'INTERESTED','NEW','CONTACTED','ONBOARDED','NOT_INTERESTED'), google_review_count DESC, id LIMIT ? OFFSET ?",
                 pageArgs.toArray());
@@ -150,6 +158,24 @@ public class SpaLeadService {
     static String cid(String url) {
         if (url == null) return null;
         Matcher m = CID.matcher(url);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /**
+     * The spa's own Google Maps photo, at listing size. Street View shots (only the road outside) are left out:
+     * no photo reads better on a listing than a picture of the street.
+     */
+    static String photo(String url) {
+        String v = httpUrl(url);
+        if (v == null || !v.toLowerCase(Locale.ROOT).startsWith("https://lh3.googleusercontent.com/")) return null;
+        v = PHOTO_SIZE.matcher(v).replaceFirst("") + "=w800-h600-k-no";
+        return v.length() > 1000 ? null : v;
+    }
+
+    /** "…, Chennai, Tamil Nadu 600040, India" → "600040". */
+    static String pin(String address) {
+        if (address == null) return null;
+        Matcher m = PIN.matcher(address.strip());
         return m.find() ? m.group(1) : null;
     }
 
