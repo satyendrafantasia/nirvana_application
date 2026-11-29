@@ -25,13 +25,32 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         this.userRepository = userRepository;
     }
 
+    /**
+     * Password sign-in takes what the form asks for: "Email or mobile number". An exact username
+     * still wins, so accounts whose username is neither keep signing in as before.
+     */
     @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userRepository.findByUsername(username);
+    public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
+        String entered = login == null ? "" : login.strip();
+        User user = entered.isEmpty() ? null : userRepository.findByUsername(entered);
+        if (user == null && entered.contains("@")) user = userRepository.findByEmail(entered).orElse(null);
         if (user == null) {
-            throw new UsernameNotFoundException("User not found: " + username);
+            String phone = mobile(entered);
+            if (phone != null) user = userRepository.findByPhone(phone).orElse(null);
         }
+        if (user == null) throw new UsernameNotFoundException("No account for the sign-in name given");
         return UserPrincipal.fromUser(user);
+    }
+
+    /** "78399 41998", "07839941998", "917839941998" or "+91 78399-41998" → "+917839941998", as sign-up stores it. */
+    static String mobile(String entered) {
+        if (!entered.matches("\\+?[\\d\\s().-]{10,20}")) return null;
+        String digits = entered.replaceAll("\\D", "");
+        if (entered.startsWith("+")) return digits.length() >= 8 && digits.length() <= 15 ? "+" + digits : null;
+        if (digits.length() == 11 && digits.startsWith("0")) digits = digits.substring(1);
+        if (digits.length() == 10) return "+91" + digits;
+        if (digits.length() == 12 && digits.startsWith("91")) return "+" + digits;
+        return null;
     }
 
     public UserDetails loadSessionUser(Long id, java.util.Date tokenIssuedAt, boolean mfaVerified, String family) {
