@@ -140,6 +140,7 @@ export default function AdminGoogleData() {
         <p className="text-slate-600">
           Finds spas on Google Maps and lists the ones that aren't on Nirvana yet. Import a city or area of your choice: it is divided
           into small areas and each area is searched for spas and massage places. Or search all {list.length || 150} cities at once.
+          Then each listed spa's Google details and 5 newest reviews are collected (20 credits a spa).
           Up to 10 requests run at once; each costs 10 scrape.do credits.
         </p>
       </div>
@@ -208,7 +209,7 @@ export default function AdminGoogleData() {
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
-                Then collect Google details and reviews for the spas there (30 credits a spa)
+                Then collect Google details and 5 newest reviews for the spas there (20 credits a spa)
               </label>
             </div>
             {request && preview.isFetching && <p role="status">Checking the search queue…</p>}
@@ -240,7 +241,7 @@ export default function AdminGoogleData() {
             detail={`${n(s.spasDone)} of ${n(s.spasWithListing)} spas done · ${n(s.reviewsStored)} reviews stored`
               + (s.spasNotFound ? ` · ${n(s.spasNotFound)} not on Google any more` : '')
               + (s.spasFailed ? ` · ${n(s.spasFailed)} failed` : '')
-              + (spasLeft > 0 ? ` · about ${n(spasLeft * 30)} credits to finish` : '')
+              + (spasLeft > 0 ? ` · about ${n(spasLeft * 20)} credits to finish` : '')
               + ' · starts once the searches are done'} />
           {(s.spasFailed > 0 || s.pagesFailed > 0) && (
             <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate('retry-failed')}>Try failed ones again</Button>

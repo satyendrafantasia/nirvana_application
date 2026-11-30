@@ -98,7 +98,11 @@ class GoogleDataCollectorTest {
                "user": {"name": "Asha", "link": "https://www.google.com/maps/contrib/1", "thumbnail": "https://lh3.googleusercontent.com/a/u1", "reviews": 3},
                "response": {"date": "a week ago", "snippet": "Thank you!", "iso_date": "2026-11-21T10:00:00Z"}},
               {"review_id": "r-old", "rating": "3", "date": "2 years ago", "iso_date": "2024-11-01T10:00:00Z",
-               "snippet": "Okay", "user": {"name": "Ravi"}}],
+               "snippet": "Okay", "user": {"name": "Ravi"}},
+              {"review_id": "r-3", "rating": "4", "iso_date": "2024-10-01T10:00:00Z", "snippet": "Fine", "user": {"name": "A"}},
+              {"review_id": "r-4", "rating": "4", "iso_date": "2024-09-01T10:00:00Z", "snippet": "Fine", "user": {"name": "B"}},
+              {"review_id": "r-5", "rating": "4", "iso_date": "2024-08-01T10:00:00Z", "snippet": "Fine", "user": {"name": "C"}},
+              {"review_id": "r-6", "rating": "4", "iso_date": "2024-07-01T10:00:00Z", "snippet": "Fine", "user": {"name": "D"}}],
              "pagination": {"next_page_token": "PAGE2"}}""";
     static final String REVIEWS_2 = """
             {"reviews": [{"review_id": "r-mid", "rating": "4", "date": "5 months ago", "iso_date": "2026-06-01T10:00:00Z",
@@ -133,7 +137,7 @@ class GoogleDataCollectorTest {
 
         int before = calls.get();
         enricher.enrich(1);
-        assertEquals(3, calls.get() - before, "the listing and two pages of reviews");
+        assertEquals(2, calls.get() - before, "the listing and one page of reviews");
 
         Map<String, Object> p = jdbc.queryForMap("SELECT * FROM spa_google_profile WHERE spa_id=1");
         assertEquals("DONE", p.get("status"));
@@ -145,18 +149,20 @@ class GoogleDataCollectorTest {
         assertEquals(1, images.size(), "only Google-hosted images are kept");
         assertFalse(enricher.pending(100000).contains(1L));
 
-        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class));
+        assertEquals(5, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class), "only the 5 newest");
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1 AND review_id='r-6'", Integer.class));
         assertEquals("Thank you!", jdbc.queryForObject("SELECT owner_reply FROM spa_google_review WHERE spa_id=1 AND review_id='r-new'", String.class));
 
         // Collecting again updates rather than duplicates.
         enricher.enrich(1);
-        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class));
+        assertEquals(5, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class));
 
         var res = mvc.perform(get("/api/spas/1/google-reviews")).andReturn().getResponse();
         assertEquals(200, res.getStatus());
         JsonNode page = json.readTree(res.getContentAsString(StandardCharsets.UTF_8));
         assertEquals("stored", page.get("source").asText());
-        assertEquals(List.of("stored/r-new", "stored/r-mid", "stored/r-old"),
+        assertEquals(5, page.get("reviews").size());
+        assertEquals(List.of("stored/r-new", "stored/r-old", "stored/r-3"),
                 List.of(page.at("/reviews/0/name").asText(), page.at("/reviews/1/name").asText(), page.at("/reviews/2/name").asText()));
         assertEquals("Lovely massage", page.at("/reviews/0/text/text").asText());
         assertEquals("Asha", page.at("/reviews/0/authorAttribution/displayName").asText());

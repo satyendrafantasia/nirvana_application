@@ -11,7 +11,7 @@ stop calling Google Places for every visitor.
    starter menu and 7 days of times, the same way leads have been onboarded before.
 2. **Then details and reviews.** Once every city page is done, every active spa with a Google
    Place ID gets one call for its listing details (rating, review count, hours, amenities, rating
-   breakdown, phone, website) and two calls for its 40 newest reviews, including owner replies.
+   breakdown, phone, website) and one call for its reviews, of which the 5 newest are kept, with owner replies.
    This covers the spas just listed too. It also keeps the photos guests attached to those reviews.
 
 Up to 10 requests run at once (scrape.do's limit). Each worker takes the next page or spa as soon
@@ -41,7 +41,7 @@ Pondicherry) or any place, like "Sector 29, Gurugram" or "Kasol". Then choose:
   the map zoomed in, and find spas that a 4 km search would push off its 20 results.
 - **Search out to:** how far from the centre. Cities on the list have their own distance; any other
   place defaults to 5 km (up to 30).
-- **Then collect Google details and reviews** for the spas there (30 credits a spa).
+- **Then collect Google details and reviews** for the spas there (20 credits a spa).
 
 **Preview searches** shows the server's canonical city, actual radius, areas, queued searches and their
 credit cost. Previewing makes no provider calls and writes no data. **Confirm import** applies the
@@ -69,8 +69,8 @@ Each successful call costs 10 credits; failed calls cost nothing.
 
 | Work | Calls | Credits |
 |---|---|---|
-| One listed spa | 3 | 30 |
-| ~4,800 listed spas | ~14,400 | ~144,000 |
+| One listed spa | 2 | 20 |
+| ~26,000 listed spas | ~52,000 | ~520,000 |
 | First search page at every city point (3,836 pages) | 3,836 | ~38,000 |
 | Further pages where the first was full | varies | budget ~30,000–60,000 more |
 

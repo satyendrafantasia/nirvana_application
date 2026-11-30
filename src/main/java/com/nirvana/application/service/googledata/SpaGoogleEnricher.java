@@ -17,16 +17,16 @@ import java.util.Set;
 
 /**
  * Collects one listed spa's Google Maps details and its newest reviews through scrape.do and keeps
- * them in spa_google_profile and spa_google_review. Three calls per spa: the listing, then two
- * pages of 20 reviews.
+ * them in spa_google_profile and spa_google_review. Two calls per spa: the listing, then one page
+ * of reviews, of which the 5 newest are kept.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SpaGoogleEnricher {
 
-    /** Reviews kept per spa: two pages of 20. */
-    static final int REVIEW_PAGES = 2;
+    /** Newest reviews kept per spa; the first page of reviews has them all. */
+    public static final int REVIEWS_KEPT = 5;
     /** Tries before a spa is left as FAILED. */
     static final int MAX_ATTEMPTS = 3;
 
@@ -78,17 +78,13 @@ public class SpaGoogleEnricher {
             addImages(images, place.path("images"));
             saveDetails(spaId, place);
 
-            String next = null;
-            JsonNode topics = null;
-            for (int page = 0; page < REVIEW_PAGES; page++) {
-                JsonNode body = scrapeDo.reviews(dataId, placeId, next);
-                if (page == 0 && body.path("topics").isArray()) topics = body.get("topics");
-                for (JsonNode r : body.path("reviews")) {
-                    saveReview(spaId, r);
-                    for (JsonNode img : r.path("images")) if (img.isTextual()) images.add(img.asText());
-                }
-                next = text(body.path("pagination"), "next_page_token");
-                if (next == null || body.path("reviews").size() == 0) break;
+            JsonNode body = scrapeDo.reviews(dataId, placeId, null);
+            JsonNode topics = body.path("topics").isArray() ? body.get("topics") : null;
+            int kept = 0;
+            for (JsonNode r : body.path("reviews")) {
+                if (kept++ >= REVIEWS_KEPT) break;
+                saveReview(spaId, r);
+                for (JsonNode img : r.path("images")) if (img.isTextual()) images.add(img.asText());
             }
             ArrayNode imageList = json.createArrayNode();
             images.stream().filter(SpaGoogleEnricher::googleImage).limit(60).forEach(imageList::add);

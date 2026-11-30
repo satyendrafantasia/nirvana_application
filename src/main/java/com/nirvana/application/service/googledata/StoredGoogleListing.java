@@ -49,7 +49,7 @@ public class StoredGoogleListing {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT review_id, rating, text_body, published_at, relative_date, author_name, author_url, author_photo_url,
                        owner_reply, review_url
-                  FROM spa_google_review WHERE spa_id=? ORDER BY published_at IS NULL, published_at DESC, id LIMIT 40""", spaId);
+                  FROM spa_google_review WHERE spa_id=? ORDER BY published_at IS NULL, published_at DESC, id LIMIT ?""", spaId, SpaGoogleEnricher.REVIEWS_KEPT);
         if (rows.isEmpty()) return null;
         ObjectNode out = base(spaId, placeId);
         ArrayNode reviews = out.putArray("reviews");
