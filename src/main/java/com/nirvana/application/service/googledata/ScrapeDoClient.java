@@ -110,7 +110,7 @@ public class ScrapeDoClient {
         if (dataId != null && !dataId.isBlank()) p.put("data_id", dataId);
         else p.put("place_id", placeId);
         p.put("num", "20");
-        p.put("sort_by", "newestFirst");
+        p.put("sort_by", "newest");
         if (nextPageToken != null && !nextPageToken.isBlank()) p.put("next_page_token", nextPageToken);
         p.put("gl", "in");
         p.put("hl", "en");

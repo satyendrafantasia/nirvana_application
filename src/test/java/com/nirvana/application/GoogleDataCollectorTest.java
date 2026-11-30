@@ -48,7 +48,15 @@ class GoogleDataCollectorTest {
             throw new IllegalStateException(e);
         }
         fake.createContext("/maps/place", x -> reply(x, GoogleDataCollectorTest.PLACE));
-        fake.createContext("/maps/reviews", x -> reply(x, x.getRequestURI().getQuery().contains("next_page_token=PAGE2") ? GoogleDataCollectorTest.REVIEWS_2 : GoogleDataCollectorTest.REVIEWS_1));
+        fake.createContext("/maps/reviews", x -> {
+            var params = List.of(x.getRequestURI().getRawQuery().split("&"));
+            if (!params.contains("sort_by=newest")) {
+                x.sendResponseHeaders(400, -1);
+                x.close();
+                return;
+            }
+            reply(x, params.contains("next_page_token=PAGE2") ? GoogleDataCollectorTest.REVIEWS_2 : GoogleDataCollectorTest.REVIEWS_1);
+        });
         fake.createContext("/maps/search", x -> reply(x, GoogleDataCollectorTest.SEARCH));
         fake.createContext("/info", x -> reply(x, "{\"RemainingMonthlyRequest\": 123456}"));
         fake.start();
