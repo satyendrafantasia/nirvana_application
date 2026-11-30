@@ -30,6 +30,12 @@ describe('spa search', () => {
     expect(html).toContain('value="Jaipur"');
     expect(html).toContain('Clear all');
   });
+  it('offers a clear button only in boxes that have text', () => {
+    const html = render(<CatalogueSearch params={new URLSearchParams('city=Gurgaon')} onSearch={vi.fn()} onNearby={vi.fn()} />);
+    expect(html).toContain('aria-label="Clear area or city"');
+    expect(html).not.toContain('aria-label="Clear spa"');
+    expect(html).not.toContain('aria-label="Clear treatment"');
+  });
   it('keeps search usable when the suggestions payload has no lists', () => {
     const html = render(<CatalogueSearch onSearch={vi.fn()} onNearby={vi.fn()} />, []);
     expect(html).toContain('id="search-city"');

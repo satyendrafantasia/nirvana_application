@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import Button from '../common/Button';
@@ -50,15 +50,35 @@ function PillSelect({ name, label, value, options, onChange }: {
   );
 }
 
-function Field({ id, label, icon, list, value, placeholder, onChange }: {
-  id: string; label: string; icon: string; list?: string; value: string; placeholder: string; onChange: (v: string) => void;
+/** The box to put the cursor back in once the results page has redrawn the form. */
+let refocus: string | null = null;
+
+/** A search box with a × that empties it, shown once there is something to clear. */
+function Field({ id, label, icon, list, value, placeholder, onChange, onClear }: {
+  id: string; label: string; icon: string; list?: string; value: string; placeholder: string;
+  onChange: (v: string) => void; onClear: () => void;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (refocus === id) { refocus = null; input.current?.focus(); }
+  }, [id]);
   return (
     <div className="relative min-w-0">
       <label htmlFor={id} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</label>
       <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 text-slate-400">{icon}</span>
-      <input id={id} list={list} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-9 pr-3 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+      <input ref={input} id={id} list={list} value={value} placeholder={placeholder} autoComplete="off"
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); refocus = id; onClear(); } }}
+        className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-9 pr-10 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-100" />
+      {value && (
+        <button type="button" aria-label={`Clear ${label.toLowerCase()}`} title="Clear"
+          onClick={() => { refocus = id; onClear(); input.current?.focus(); }}
+          className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }
@@ -85,6 +105,8 @@ export default function CatalogueSearch({ params, onSearch, onNearby, instant = 
     setV(next);
     if (apply && instant) onSearch(toParams(next));
   };
+  // On the results page, clearing a box that was part of the search updates the results.
+  const clear = (k: Key) => set(k, '', instant && !!get(k).trim());
   const narrowed = FILTERS.some((k) => v[k]) || TEXT.some((k) => v[k].trim());
   const cities = Array.isArray(options.data?.cities) ? options.data.cities : [];
   const treatments = Array.isArray(options.data?.treatments) ? options.data.treatments : [];
@@ -92,9 +114,12 @@ export default function CatalogueSearch({ params, onSearch, onNearby, instant = 
   return (
     <form role="search" aria-label="Find a spa" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSearch(toParams(v)); }}>
       <div className="grid items-end gap-3 md:grid-cols-[1.3fr_1fr_1fr_auto]">
-        <Field id="search-spa" label="Spa" icon="🔍" value={v.spaName} placeholder="Spa name" onChange={(x) => set('spaName', x)} />
-        <Field id="search-city" label="Area or city" icon="📍" list="search-cities" value={v.city} placeholder="Sector 46, Gurgaon" onChange={(x) => set('city', x)} />
-        <Field id="search-treatment" label="Treatment" icon="💆" list="search-treatments" value={v.serviceName} placeholder="Massage, facial…" onChange={(x) => set('serviceName', x)} />
+        <Field id="search-spa" label="Spa" icon="🔍" value={v.spaName} placeholder="Spa name"
+          onChange={(x) => set('spaName', x)} onClear={() => clear('spaName')} />
+        <Field id="search-city" label="Area or city" icon="📍" list="search-cities" value={v.city} placeholder="Sector 46, Gurgaon"
+          onChange={(x) => set('city', x)} onClear={() => clear('city')} />
+        <Field id="search-treatment" label="Treatment" icon="💆" list="search-treatments" value={v.serviceName} placeholder="Massage, facial…"
+          onChange={(x) => set('serviceName', x)} onClear={() => clear('serviceName')} />
         <Button type="submit" className="h-[50px] px-8">Search</Button>
       </div>
       <datalist id="search-cities">
