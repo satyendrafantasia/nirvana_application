@@ -45,11 +45,14 @@ export const searchSpas = async (params: Record<string, string | number | undefi
 };
 /** One page of search results, with the total so the page can offer more. */
 export const searchSpasPage = async (params: Record<string, string | number | undefined>) => {
-  const { data } = await client.get<{ content: SpaWire[]; page: number; totalElements: number; totalPages: number }>(
-    '/api/spas/search',
-    { params }
-  );
-  return { spas: data.content.map(spaView), page: data.page, total: data.totalElements, totalPages: data.totalPages };
+  const { data } = await client.get<{
+    content: SpaWire[]; page: number; totalElements: number; totalPages: number; location?: string | null; note?: string | null;
+  }>('/api/spas/search', { params });
+  return {
+    spas: data.content.map(spaView), page: data.page, total: data.totalElements, totalPages: data.totalPages,
+    // Where the search looked ("Sector 46, Gurgaon"), and a note when it showed the whole city instead.
+    location: data.location ?? undefined, note: data.note ?? undefined
+  };
 };
 export const getSpaDetails = async (id: string) =>
   spaView((await client.get<SpaWire>(`/api/spas/${id}`)).data);

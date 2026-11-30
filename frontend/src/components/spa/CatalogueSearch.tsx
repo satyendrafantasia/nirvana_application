@@ -93,7 +93,7 @@ export default function CatalogueSearch({ params, onSearch, onNearby, instant = 
     <form role="search" aria-label="Find a spa" className="space-y-4" onSubmit={(e) => { e.preventDefault(); onSearch(toParams(v)); }}>
       <div className="grid items-end gap-3 md:grid-cols-[1.3fr_1fr_1fr_auto]">
         <Field id="search-spa" label="Spa" icon="🔍" value={v.spaName} placeholder="Spa name" onChange={(x) => set('spaName', x)} />
-        <Field id="search-city" label="City" icon="📍" list="search-cities" value={v.city} placeholder="Any city" onChange={(x) => set('city', x)} />
+        <Field id="search-city" label="Area or city" icon="📍" list="search-cities" value={v.city} placeholder="Sector 46, Gurgaon" onChange={(x) => set('city', x)} />
         <Field id="search-treatment" label="Treatment" icon="💆" list="search-treatments" value={v.serviceName} placeholder="Massage, facial…" onChange={(x) => set('serviceName', x)} />
         <Button type="submit" className="h-[50px] px-8">Search</Button>
       </div>

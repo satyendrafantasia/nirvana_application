@@ -22,6 +22,11 @@ public final class SpaAddressSpecifications {
         return CITY_NAMES.stream().filter(names -> names.contains(name)).findFirst().orElse(java.util.Set.of(name));
     }
 
+    /** Every group of names one city goes by. */
+    public static java.util.List<java.util.Set<String>> allCityNames() {
+        return CITY_NAMES;
+    }
+
     public static Specification<Spa> cityEquals(String city) {
         return (root, query, cb) -> {
             if (!has(city)) return null;

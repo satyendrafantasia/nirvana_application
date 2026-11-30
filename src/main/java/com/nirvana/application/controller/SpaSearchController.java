@@ -74,7 +74,7 @@ public class SpaSearchController {
      *  GET /api/spas?centerLat=28.45&centerLon=77.03&radiusKm=5&sort=distance&page=0&size=10
      */
     @GetMapping("/search")
-    public PagedResponse<SpaSummaryResponse> searchSpas(
+    public SpaSearchPage searchSpas(
             // Address / region filters
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String countryCode,
@@ -118,7 +118,7 @@ public class SpaSearchController {
             @RequestParam(defaultValue = "10") @Min(1) @Max(50)
             Integer size
     ) {
-        return spaSearchService.searchSpas(
+        PagedResponse<SpaSummaryResponse> found = spaSearchService.searchSpas(
                 city,
                 countryCode,
                 localityLike,
@@ -140,6 +140,16 @@ public class SpaSearchController {
                 size,
                 maxPrice == null ? null : maxPrice * 100,
                 openNow);
+        var where = spaSearchService.readLocation(city);
+        return new SpaSearchPage(found.content(), found.page(), found.size(), found.totalElements(), found.totalPages(),
+                where == null ? null : where.label(), where == null ? null : where.note());
     }
+
+    /**
+     * A page of results, with where the search looked ("Sector 46, Gurgaon") and a note when
+     * nothing matched the area so the whole city is shown.
+     */
+    public record SpaSearchPage(java.util.List<SpaSummaryResponse> content, int page, int size, long totalElements, int totalPages,
+                                String location, String note) {}
 }
 

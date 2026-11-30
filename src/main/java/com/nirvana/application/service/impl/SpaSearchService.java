@@ -52,6 +52,7 @@ public class SpaSearchService {
     private final MediaAssetRepository mediaAssetRepository;
     private final ServiceRepository serviceRepository;
     private final S3Service s3Service;
+    private final SpaLocationIndex locations;
 
     /**
      * Main search method to be wired to /api/spas.
@@ -156,7 +157,7 @@ public class SpaSearchService {
 
         // address-based filters (using embedded Address)
         if (StringUtils.hasText(city)) {
-            spec = spec.and(cityEquals(city.trim()));
+            spec = spec.and(location(city.trim()));
         }
         if (StringUtils.hasText(countryCode)) {
             spec = spec.and(countryCodeEquals(countryCode.trim()));
@@ -241,6 +242,34 @@ public class SpaSearchService {
 
             return summarize(pageResult);
         }
+    }
+
+    /** What the "Area or city" text was read as: a label, and a note when the search was widened. */
+    public SpaLocationIndex.Resolved readLocation(String text) {
+        return StringUtils.hasText(text) ? locations.resolve(text.trim()) : null;
+    }
+
+    /**
+     * Spas in the place a guest typed: "gurgaon", "gugaon sector 46", "dlf phase 3 gurgaon".
+     * The city may be misspelt or go by its other name; sectors, phases and localities are looked
+     * for in the address. If no spa in the city has them, the whole city is shown.
+     */
+    private Specification<Spa> location(String text) {
+        SpaLocationIndex.Resolved found = locations.resolve(text);
+        LocationQuery.Parsed q = found.query();
+        // A city written exactly as stored still matches a spa listed in the last couple of minutes.
+        Specification<Spa> asTyped = cityEquals(text);
+        if (!q.hasPlaces()) {
+            if (!q.hasCity()) return asTyped;
+            return (root, query, cb) -> cb.lower(cb.trim(root.get("address").get("city"))).in(q.cityNames());
+        }
+        if (found.relaxed()) {
+            return (root, query, cb) -> cb.lower(cb.trim(root.get("address").get("city"))).in(q.cityNames());
+        }
+        if (found.spaIds().isEmpty()) return asTyped;
+        var ids = List.copyOf(found.spaIds());
+        Specification<Spa> inPlace = (root, query, cb) -> root.get("id").in(ids);
+        return inPlace.or(asTyped);
     }
 
     public PagedResponse<SpaSummaryResponse> featured(String city, int page, int size) {

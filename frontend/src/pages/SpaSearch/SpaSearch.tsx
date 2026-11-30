@@ -46,6 +46,8 @@ const SpaSearch = () => {
   });
   const spas = results.data?.pages.flatMap((p) => p.spas) ?? [];
   const total = results.data?.pages[0]?.total ?? 0;
+  const where = results.data?.pages[0]?.location || city;
+  const note = results.data?.pages[0]?.note;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -73,8 +75,13 @@ const SpaSearch = () => {
 
       {source === 'nirvana' && (
         <>
+          {note && total > 0 && (
+            <p className="mt-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{note}</p>
+          )}
           {total > 0 && (
-            <p role="status" className="mt-6 text-sm text-slate-600">{resultsSummary(spas.length, total)}</p>
+            <p role="status" className="mt-6 text-sm text-slate-600">
+              {resultsSummary(spas.length, total)}{where && !note ? ` in ${where}` : ''}
+            </p>
           )}
           <div className="mt-4 grid gap-6 md:grid-cols-3">
             {results.isError && <p role="alert">Unable to load spas. Check the connection and retry.</p>}
@@ -83,8 +90,8 @@ const SpaSearch = () => {
               <section className="card space-y-4 p-6 md:col-span-3">
                 <p role="status" className="font-semibold">
                   {narrowed
-                    ? `No listed spas${city ? ' in ' + city : ''} match your filters.`
-                    : `No spas are listed on Nirvana${city ? ' in ' + city : ''} yet.`}
+                    ? `No listed spas${where ? ' in ' + where : ''} match your filters.`
+                    : `No spas are listed on Nirvana${where ? ' in ' + where : ''} yet.`}
                 </p>
                 {city && (
                   <Button onClick={() => {
