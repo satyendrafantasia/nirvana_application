@@ -102,7 +102,8 @@ class PlatformDashboardTest {
     }
 
     @Test void aBookingMadeTodayCountsTodayAndItsCancellationCountsToo() throws Exception {
-        var before = metrics(dashboard("TODAY"));
+        var today = dashboard("TODAY");
+        var before = metrics(today);
         var week = dashboard("WEEK");
         assertEquals(7, week.get("days").size(), "a week has seven days, quiet ones included");
         assertTrue(week.get("waiting").size() >= 5);
@@ -121,10 +122,11 @@ class PlatformDashboardTest {
         em.clear();
         var two = List.of(bookings.findById(first).orElseThrow(), bookings.findById(second).orElseThrow());
         for (var b : two) if (b.getPriceCents() == null) b.setPriceCents(150000);
-        OffsetDateTime now = OffsetDateTime.now();
+        // Keep the full appointment inside the dashboard's local day, even during a late-night run.
+        OffsetDateTime appointmentStart = OffsetDateTime.parse(today.at("/range/from").asText()).plusHours(12);
         for (var b : two) {
-            b.setStartTs(now.plusMinutes(30));
-            b.setEndTs(now.plusMinutes(90));
+            b.setStartTs(appointmentStart);
+            b.setEndTs(appointmentStart.plusHours(1));
             b.setCancellationReasonCode(null);
             b.setStatus(BookingStatus.CONFIRMED);
         }
@@ -132,7 +134,7 @@ class PlatformDashboardTest {
         two.get(1).setCancelledBy(com.nirvana.application.model.enums.CancellationActor.SPA);
         bookings.saveAllAndFlush(two);
         em.createQuery("update Booking b set b.createdAt = :t where b.id in :ids")
-                .setParameter("t", now.minusMinutes(1)).setParameter("ids", two.stream().map(x -> x.getId()).toList()).executeUpdate();
+                .setParameter("t", appointmentStart.minusMinutes(1)).setParameter("ids", two.stream().map(x -> x.getId()).toList()).executeUpdate();
         em.clear();
 
         var d = dashboard("TODAY");
