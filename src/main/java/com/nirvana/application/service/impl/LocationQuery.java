@@ -3,6 +3,7 @@ package com.nirvana.application.service.impl;
 import com.nirvana.application.repository.spec.SpaAddressSpecifications;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -99,12 +100,21 @@ public final class LocationQuery {
             for (String alias : names) labels.putIfAbsent(String.join(" ", words(alias)), title(words(alias)));
         }
 
+        // Catalogue cities can contain address fragments such as "Sector". Reserve numbered
+        // localities before city matching so neither half of "Sector 46" can win as a city.
+        BitSet localityWords = new BitSet(words.size());
+        for (int i = 0; i < words.size(); i++) {
+            if (startsNumberedPlace(words, i)) localityWords.set(i, i + 2);
+            else if (isNumber(words.get(i))) localityWords.set(i);
+        }
+
         String bestKey = null;
         int bestAt = -1, bestSize = 0, bestDistance = Integer.MAX_VALUE;
         for (int size = Math.min(3, words.size()); size >= 1; size--) {
             for (int at = 0; at + size <= words.size(); at++) {
+                int nextLocalityWord = localityWords.nextSetBit(at);
+                if (nextLocalityWord >= 0 && nextLocalityWord < at + size) continue;
                 List<String> window = words.subList(at, at + size);
-                if (window.stream().anyMatch(LocationQuery::isNumber)) continue;
                 String phrase = String.join(" ", window);
                 for (String key : labels.keySet()) {
                     if (key.isEmpty()) continue;
@@ -131,7 +141,7 @@ public final class LocationQuery {
         List<List<String>> places = new ArrayList<>();
         for (int i = 0; i < words.size(); i++) {
             String w = words.get(i);
-            if (NUMBERED.contains(w) && i + 1 < words.size() && (isNumber(words.get(i + 1)) || words.get(i + 1).length() <= 2)) {
+            if (startsNumberedPlace(words, i)) {
                 places.add(List.of(w, words.get(i + 1)));
                 i++;
             } else {
@@ -171,6 +181,12 @@ public final class LocationQuery {
     private static int allowed(String key) {
         int letters = key.replace(" ", "").length();
         return letters >= 8 ? 2 : letters >= 5 ? 1 : 0;
+    }
+
+    private static boolean startsNumberedPlace(List<String> words, int at) {
+        if (!NUMBERED.contains(words.get(at)) || at + 1 >= words.size()) return false;
+        String suffix = words.get(at + 1);
+        return isNumber(suffix) || suffix.length() <= 2;
     }
 
     private static boolean isNumber(String w) {

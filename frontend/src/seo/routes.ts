@@ -7,6 +7,7 @@ const paths = new Set([
   '/admin/listing-claims',
   '/admin/spa-leads',
   '/admin/featured-spas',
+  '/admin/google-data',
   '/admin/payouts',
   '/admin/users',
   '/admin/bookings',

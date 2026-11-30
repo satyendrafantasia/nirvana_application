@@ -33,9 +33,16 @@ class SpaLocationSearchTest {
                        address_line1='SCO 12, Huda Market, Sector-46', address_line2=NULL, locality=NULL, landmark=NULL,
                        formatted_address='SCO 12, Huda Market, Sector-46, Gurugram, Haryana 122003', postal_code='122003'
                  WHERE id=1""");
+        jdbc.update("""
+                INSERT INTO spa (created_at,updated_at,name,city,address_line1,commission_pct,default_currency,
+                                 is_active,is_featured,is_verified,kyc_status,tax_percent,timezone)
+                VALUES (NOW(),NOW(),'Regression fixture','Sector','Rohini, Delhi',0,'INR',1,0,1,'APPROVED',0,'Asia/Kolkata')""");
         em.flush();
         em.clear();
         index.forget();
+        var correctlySpelled = ids("Gurgaon Sector 46", null);
+        assertTrue(correctlySpelled.contains(1L));
+        assertEquals(correctlySpelled, ids("gugaon sector 46", null));
         String name = jdbc.queryForObject("SELECT name FROM spa WHERE id=1", String.class);
 
         for (String typed : List.of("gurgaon", "Gurugram", "gugaon sector 46", "sector 46 spa gurgaon", "Sec-46, Gurgaon",

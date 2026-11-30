@@ -30,6 +30,18 @@ class LocationQueryTest {
         assertFalse(read("sector 46").hasCity());
     }
 
+    @Test void addressFragmentsInImportedCityNamesCannotSplitANumberedLocality() {
+        var cities = List.of("Sector", "Sector 46", "Phase", "IV", "Gurugram");
+        var expected = LocationQuery.parse("Gurgaon Sector 46", cities);
+        assertEquals("gurgaon", expected.cityKey());
+        assertEquals(List.of(List.of("sector", "46")), expected.places());
+        for (String typed : List.of("gugaon sector 46", "Sec-46 gugaon", "Gurgaon sec46")) {
+            assertEquals(expected, LocationQuery.parse(typed, cities), typed);
+        }
+        assertFalse(LocationQuery.parse("Sector 46", cities).hasCity());
+        assertEquals(List.of(List.of("phase", "4")), LocationQuery.parse("gugaon phase IV", cities).places());
+    }
+
     @Test void keepsTheAreaWhateverTheOrder() {
         for (String typed : List.of("gugaon sector 46", "sector 46 spa gurgaon", "Sec-46 Gurgaon", "gurgaon sec46", "spa near sector 46, gurugram")) {
             var q = read(typed);

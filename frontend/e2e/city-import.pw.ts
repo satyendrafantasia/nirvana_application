@@ -26,6 +26,9 @@ test('preview uses the server queue and import requires the current count', asyn
   await page.goto('/admin/featured-spas');
   await page.locator('summary:visible').filter({ hasText: /^Admin$/ }).first().click();
   await page.getByRole('link', { name: 'Google data collector' }).click();
+  const document = await page.reload();
+  expect(document?.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Google data', exact: true })).toBeVisible();
   await page.getByLabel('City or area', { exact: true }).fill('Gurgaon');
   await page.getByRole('button', { name: 'Preview searches' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Gurugram' })).toContainText('58 searches to queue · 580 search credits');
