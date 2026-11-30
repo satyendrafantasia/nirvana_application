@@ -239,23 +239,34 @@ public class SpaSearchService {
 
             Page<Spa> pageResult = spaRepository.findAll(spec, pageable);
 
-            Map<Long, Integer> startingPrices = fetchStartingPrices(
-                    pageResult.getContent().stream().map(Spa::getId).toList()
-            );
-
-            List<SpaSummaryResponse> content = pageResult.getContent()
-                    .stream()
-                    .map(spa -> toSummary(spa, null, startingPrices.get(spa.getId())))
-                    .toList();
-
-            return new PagedResponse<>(
-                    content,
-                    pageResult.getNumber(),
-                    pageResult.getSize(),
-                    pageResult.getTotalElements(),
-                    pageResult.getTotalPages()
-            );
+            return summarize(pageResult);
         }
+    }
+
+    public PagedResponse<SpaSummaryResponse> featured(String city, int page, int size) {
+        var selection = isActiveAndVerifiedAndKycOk().and(cityEquals(city))
+                .and((root, query, cb) -> cb.isTrue(root.get("isFeatured")));
+        var order = Sort.by(Sort.Order.desc("ratingAvg"), Sort.Order.desc("ratingCount"), Sort.Order.asc("id"));
+        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)));
+    }
+
+    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> pageResult) {
+        Map<Long, Integer> startingPrices = fetchStartingPrices(
+                pageResult.getContent().stream().map(Spa::getId).toList()
+        );
+
+        List<SpaSummaryResponse> content = pageResult.getContent()
+                .stream()
+                .map(spa -> toSummary(spa, null, startingPrices.get(spa.getId())))
+                .toList();
+
+        return new PagedResponse<>(
+                content,
+                pageResult.getNumber(),
+                pageResult.getSize(),
+                pageResult.getTotalElements(),
+                pageResult.getTotalPages()
+        );
     }
 
     /**
@@ -368,7 +379,7 @@ public class SpaSearchService {
             case "featured" -> Sort.by(
                     Sort.Order.desc("isFeatured"),
                     Sort.Order.desc("ratingAvg"),
-                    Sort.Order.desc("ratingCount")
+                    Sort.Order.desc("ratingCount"), Sort.Order.asc("id")
             );
             case "name_asc" -> Sort.by(Sort.Order.asc("name"));
             case "distance" ->
@@ -429,7 +440,8 @@ public class SpaSearchService {
                 spa.getAddress() == null ? null
                         : AddressArea.area(spa.getAddress().getLocality(), spa.getAddress().getAddressLine(), city),
                 spa.getAddress() == null ? null
-                        : spa.getAddress().getFormattedAddress() != null ? spa.getAddress().getFormattedAddress() : spa.getAddress().getAddressLine()
+                        : spa.getAddress().getFormattedAddress() != null ? spa.getAddress().getFormattedAddress() : spa.getAddress().getAddressLine(),
+                Boolean.TRUE.equals(spa.getIsFeatured())
         );
     }
 }

@@ -2,6 +2,7 @@ import client from './client';
 import { AuthWire } from './authApi';
 
 export interface Account {
+  homeCity?: string;
   id: number;
   email?: string;
   phone?: string;
@@ -19,6 +20,7 @@ export interface Account {
 }
 
 export interface ProfileInput {
+  homeCity?: string;
   firstName: string;
   lastName?: string;
   displayName?: string;

@@ -16,7 +16,7 @@ const PRICES: [string, string][] = [['', 'Any price'], ['1000', 'Up to ₹1,000'
 const SORTS: [string, string][] = [['', 'Recommended'], ['rating_desc', 'Highest rated'], ['name_asc', 'Name, A–Z']];
 
 /** Suggestions for the city and treatment boxes; the form works without them. */
-function useSearchOptions() {
+export function useSearchOptions() {
   return useQuery({
     queryKey: ['search-options'],
     staleTime: 60 * 60 * 1000,

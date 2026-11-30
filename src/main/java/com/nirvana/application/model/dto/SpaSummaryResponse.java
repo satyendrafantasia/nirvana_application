@@ -13,4 +13,4 @@ public record SpaSummaryResponse(
         /** The neighbourhood, e.g. "Sector Alpha II", for a short location line; null when unclear. */
         String area,
         /** The full address, for a tooltip or screen readers. */
-        String address) {}
+        String address, boolean featured) {}

@@ -58,6 +58,14 @@ public class SpaSearchController {
                 .body(new SearchOptions(cities, treatments));
     }
 
+    @GetMapping("/featured")
+    public PagedResponse<SpaSummaryResponse> featured(
+            @RequestParam(defaultValue = "") @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100) String city,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "6") @Min(1) @Max(50) int size) {
+        return spaSearchService.featured(city, page, size);
+    }
+
     /**
      * Main search endpoint.
      *

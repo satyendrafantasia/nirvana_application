@@ -212,7 +212,7 @@ public class AccountErasureService {
 
         // The account row stays so kept records still join, but nothing on it identifies anyone.
         // Clearing email and phone frees them for a new account.
-        db.update("UPDATE app_user SET email = NULL, phone = NULL, name = NULL, last_name = NULL, display_name = NULL, "
+        db.update("UPDATE app_user SET email = NULL, phone = NULL, name = NULL, last_name = NULL, display_name = NULL, home_city = NULL, "
                         + "username = ?, password = ?, password_hash = NULL, password_salt = NULL, profile_image_url = NULL, "
                         + "meta = NULL, referral_code = NULL, referred_by = NULL, preferred_contact_method = NULL, "
                         + "whatsapp_updates_at = NULL, marketing_opt_in = 0, email_verified = 0, phone_verified = 0, "
@@ -243,6 +243,7 @@ public class AccountErasureService {
         profile.put("lastName", u.getLastName());
         profile.put("displayName", u.getDisplayName());
         profile.put("profileImageUrl", u.getProfileImageUrl());
+        profile.put("homeCity", u.getHomeCity());
         profile.put("timezone", u.getTimezone());
         profile.put("locale", u.getLocale());
         profile.put("loyaltyPoints", u.getLoyaltyPoints());

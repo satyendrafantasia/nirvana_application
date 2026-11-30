@@ -5,26 +5,14 @@ import NearbySpas from './NearbySpas';
 import SearchSource, { type SpaSource } from '../../components/spa/SearchSource';
 import { Link, useNavigate } from 'react-router-dom';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
-import SpaCard from '../../components/spa/SpaCard';
-import { useQuery } from '@tanstack/react-query';
-import { searchSpas } from '../../api/spaApi';
+import FeaturedSpas from './FeaturedSpas';
 import { useAuth } from '../../hooks/useAuth';
-import { Spa } from '../../types/spa';
 
 const Home = () => {
   const [source, setSource] = useState<SpaSource>('nirvana');
   const [nearby, setNearby] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
-  const {
-    data: featuredSpas,
-    isError,
-    isLoading
-  } = useQuery({
-    queryKey: ['featured-spas'],
-    queryFn: async () => searchSpas({ sort: 'featured', size: 6 }),
-    staleTime: 1000 * 60 * 5
-  });
 
   return (
     <div className="home-shell mx-auto max-w-6xl px-4 py-10">
@@ -48,29 +36,7 @@ const Home = () => {
         <Link to="/packages" className="ritual-card"><span className="ritual-index">03 / REPEAT</span><span className="ritual-symbol" aria-hidden="true">∞</span><h3>Make it a ritual.</h3><p>Explore wellness packages</p><span className="ritual-arrow" aria-hidden="true">↗</span></Link>
       </section>
 
-      <section className="mt-12 space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-2xl font-semibold text-slate-900">Featured spas</h2>
-          <Link to="/spas" className="text-sm font-semibold text-primary-600">
-            View all
-          </Link>
-        </div>
-        <div className="grid gap-6 md:grid-cols-3">
-          {featuredSpas?.length ? (
-            featuredSpas.map((spa: Spa) => <SpaCard spa={spa} key={spa.id} />)
-          ) : (
-            <p className="listing-empty text-sm text-slate-500">
-              {isError ? (
-                'Spa listings are temporarily unavailable.'
-              ) : isLoading ? (
-                'Loading spas…'
-              ) : (
-                'No spas are listed yet.'
-              )}
-            </p>
-          )}
-        </div>
-      </section>
+      <FeaturedSpas key={user?.id ?? 'guest'} userId={user?.id} />
     </div>
   );
 };

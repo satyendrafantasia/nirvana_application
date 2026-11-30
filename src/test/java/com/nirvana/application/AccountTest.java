@@ -68,7 +68,10 @@ class AccountTest {
 
     @Test void profileIsSavedAndBadValuesAreRefused() throws Exception {
         String token = login(PASSWORD).get("accessToken").asText();
-        var saved = send(put("/api/me/account"), token, profile("  Asha ", "Europe/London"));
+        var input = profile("  Asha ", "Europe/London");
+        input.put("homeCity", " Pune ");
+        var saved = send(put("/api/me/account"), token, input);
+        assertEquals("Pune", saved.body().get("homeCity").asText());
         assertEquals(200, saved.status(), () -> saved.body().toString());
         assertEquals("Asha", saved.body().get("firstName").asText());
         assertEquals("Europe/London", saved.body().get("timezone").asText());
@@ -84,7 +87,7 @@ class AccountTest {
         // Email cannot be changed through this endpoint even if sent.
         var sneaky = profile("Asha", "Europe/London");
         sneaky.put("email", "someone-else@example.test");
-        send(put("/api/me/account"), token, sneaky);
+        assertEquals("Pune", send(put("/api/me/account"), token, sneaky).body().get("homeCity").asText());
         em.flush();
         assertEquals("customer@nirvana.test", jdbc.queryForObject("select email from app_user where username='customer'", String.class));
     }

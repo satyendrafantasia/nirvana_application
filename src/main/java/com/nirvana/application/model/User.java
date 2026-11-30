@@ -35,6 +35,8 @@ public class User extends BaseEntity {
     private String name;
     private String lastName;
     private String displayName;
+    @Column(name = "home_city", length = 100)
+    private String homeCity;
     private String username;
     @Column(nullable = false)
     private String password; // encoded

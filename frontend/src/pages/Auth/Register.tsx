@@ -54,6 +54,7 @@ export default function Register({ owner = false }: { owner?: boolean }) {
         accountType: owner ? 'SPA_OWNER' : 'CUSTOMER',
         registrationToken: registration,
         acceptPrivacyPolicy: form.get('privacy') === 'on',
+        homeCity: form.get('homeCity') || undefined,
         fullName: String(form.get('fullName')),
         password: String(form.get('password')),
         whatsappUpdates: kind === 'phone' && form.get('whatsapp') === 'on'
@@ -110,6 +111,7 @@ export default function Register({ owner = false }: { owner?: boolean }) {
           />
         ) : (
           <>
+            <Input label="Home city (optional)" name="homeCity" autoComplete="address-level2" maxLength={100} />
             <Input label="Full name" name="fullName" required minLength={2} />
             <Input
               label="Password"

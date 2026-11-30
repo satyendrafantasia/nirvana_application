@@ -91,6 +91,7 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET,
                                 "/api/spas/search",
                                 "/api/spas/search-options",
+                                "/api/spas/featured",
                                 "/api/spas/{id:\\d+}",
                                 "/api/spas/{id:\\d+}/services",
                                 "/api/spas/{id:\\d+}/add-ons",

@@ -13,6 +13,7 @@ const PasswordReset = lazy(() => import('../pages/Auth/PasswordReset'));
 const Media = lazy(() => import('../pages/Staff/Media'));
 const CityDiscovery = lazy(() => import('../pages/Staff/CityDiscovery'));
 const ListingClaims = lazy(() => import('../pages/Staff/ListingClaims'));
+const AdminFeaturedSpas = lazy(() => import('../pages/Staff/AdminFeaturedSpas'));
 const SpaLeads = lazy(() => import('../pages/Staff/SpaLeads'));
 const AdminPayouts = lazy(() => import('../pages/Staff/AdminPayouts'));
 const Home = lazy(() => import('../pages/Home/Home'));
@@ -138,6 +139,7 @@ function PageRoutes({ location }: { location: Location }) {
           </RequireAuth>
         }
       />
+      <Route path="/admin/featured-spas" element={<RequireAuth allowed={isAdmin}><AdminFeaturedSpas /></RequireAuth>} />
       <Route path="/admin/reviews" element={<RequireAuth allowed={isSupport}><AdminReviews /></RequireAuth>} />
       <Route path="/admin/audit" element={<RequireAuth allowed={isAdmin}><AdminAudit /></RequireAuth>} />
       <Route path="/admin/integrations" element={<RequireAuth allowed={isAdmin}><AdminIntegrations /></RequireAuth>} />

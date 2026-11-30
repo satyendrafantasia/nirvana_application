@@ -60,6 +60,54 @@ class PlatformToolsTest {
         return call(req, who, body).status();
     }
 
+    private long insertFeaturedFixture(String city, boolean featured) {
+        jdbc.update("""
+                INSERT INTO spa (created_at,updated_at,version,name,city,commission_pct,default_currency,
+                                 is_active,is_featured,is_verified,kyc_status,tax_percent,timezone)
+                VALUES (NOW(),NOW(),0,'Featured fixture',?,0,'INR',1,?,1,'APPROVED',0,'Asia/Kolkata')
+                """, city, featured);
+        return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    @Test void onlyAdminsFeaturePublicSpasInTheirOwnCity() throws Exception {
+        var ids = List.of(insertFeaturedFixture("Fixture City", false), insertFeaturedFixture("Fixture City", false),
+                insertFeaturedFixture("Other City", true));
+        var endpoint = "/api/admin/featured-spas/" + ids.get(0);
+        var featured = get("/api/spas/featured").param("city", " Fixture City ");
+        var choice = Map.of("city", "Fixture City", "featured", true);
+        assertEquals(400, status(get("/api/spas/featured"), null, null));
+        assertEquals(0, call(featured, null, null).body().path("totalElements").asInt());
+        assertEquals(403, status(put(endpoint), OWNER, choice));
+        assertEquals(403, status(put(endpoint), SUPPORT, choice));
+        assertEquals(409, status(put(endpoint), ADMIN, Map.of("city", "Other City", "featured", true)));
+        assertEquals(204, status(put(endpoint), ADMIN, choice));
+        em.flush();
+        var cards = call(featured, null, null).body().get("content");
+        assertEquals(1, cards.size());
+        assertEquals(ids.get(0).longValue(), cards.get(0).get("id").asLong());
+        assertTrue(cards.get(0).get("featured").asBoolean());
+        assertEquals(204, status(put(endpoint), ADMIN, Map.of("city", "Fixture City", "featured", false)));
+        em.flush();
+        assertEquals(0, call(featured, null, null).body().get("content").size());
+        jdbc.update("UPDATE spa SET is_active=0, is_featured=1 WHERE id=?", ids.get(0));
+        em.clear();
+        assertEquals(409, status(put(endpoint), ADMIN, choice));
+        assertEquals(0, call(featured, null, null).body().get("content").size());
+    }
+
+    @Test void coordinatesOnlyResolveToAnUnambiguousNearbyCatalogueCity() throws Exception {
+        var ids = List.of(insertFeaturedFixture("Gurugram", false), insertFeaturedFixture("Gurugram", false));
+        var route = post("/api/public/discovery/catalogue-city");
+        var point = Map.of("latitude", -25, "longitude", 130);
+        for (long id : ids) jdbc.update("UPDATE spa SET latitude=-25, longitude=130, city='Gurugram', is_active=1, is_verified=1, kyc_status='APPROVED' WHERE id=?", id);
+        assertEquals("Gurugram", call(route, null, point).body().get("city").asText());
+        jdbc.update("UPDATE spa SET city='Gurgaon' WHERE id=?", ids.get(1));
+        assertFalse(call(route, null, point).body().get("city").isNull());
+        jdbc.update("UPDATE spa SET city='Delhi' WHERE id=?", ids.get(1));
+        assertTrue(call(route, null, point).body().get("city").isNull());
+        assertTrue(call(route, null, Map.of("latitude", -60, "longitude", 90)).body().get("city").isNull());
+    }
+
     @Test void supportAndFinanceEachGetTheirOwnPart() throws Exception {
         // Support: bookings, guests, inbox, reviews; no roles, money or settings.
         assertEquals(200, status(get("/api/admin/bookings"), SUPPORT, null));

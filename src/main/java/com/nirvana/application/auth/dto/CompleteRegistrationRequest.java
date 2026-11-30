@@ -21,6 +21,9 @@ public class CompleteRegistrationRequest {
     @Size(min = 2, max = 255)
     private String fullName;
 
+    @Size(max = 100)
+    private String homeCity;
+
     @NotBlank
     @Size(min = 8, max = 255)
     private String password;

@@ -41,6 +41,7 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string; ne
     items: [
       // The owner dashboard, for any spa: admins pick the spa at the top of it.
       { to: '/owner', label: 'Owner dashboard (any spa)' },
+      { to: '/admin/featured-spas', label: 'Featured spas' },
       { to: '/features/spa-management', label: 'Spa profiles' },
       { to: '/features/spa-settings', label: 'Spa settings & hours' },
       { to: '/features/calendar', label: 'Booking calendar' },

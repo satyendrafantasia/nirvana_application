@@ -86,6 +86,7 @@ function Profile({ account }: { account: Account }) {
     firstName: account.firstName || '',
     lastName: account.lastName || '',
     displayName: account.displayName || '',
+    homeCity: account.homeCity || '',
     timezone: account.timezone || 'UTC',
     locale: account.locale || '',
     marketingOptIn: account.marketingOptIn,
@@ -98,6 +99,7 @@ function Profile({ account }: { account: Account }) {
     mutationFn: () => updateAccount(form),
     onSuccess: (updated) => {
       qc.setQueryData(['account'], updated);
+      if (user) qc.setQueryData(['featured-home-city', user.id], updated.homeCity || '');
       if (user) setUser({ ...user, firstName: updated.displayName || updated.firstName || user.firstName });
       setSaved(true);
       showToast('Profile updated.', 'success');
@@ -136,6 +138,7 @@ function Profile({ account }: { account: Account }) {
       </p>
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
+          <Input label="Home city" value={form.homeCity} maxLength={100} autoComplete="address-level2" onChange={(e) => set('homeCity', e.target.value)} />
           <Input
             label="First name"
             required

@@ -59,6 +59,7 @@ public class RegistrationService {
                 .email(verification.getEmail())
                 .phone(verification.getPhoneNumber())
                 .name(request.getFullName())
+                .homeCity(org.springframework.util.StringUtils.hasText(request.getHomeCity()) ? request.getHomeCity().strip() : null)
                 .displayName(request.getFullName())
                 .role(role)
                 .roles(new java.util.HashSet<>(request.getAccountType() == CompleteRegistrationRequest.AccountType.SPA_OWNER ? Set.of(Roles.USER, Roles.SPA_OWNER) : Set.of(Roles.USER)))

@@ -1,4 +1,5 @@
 export interface Spa {
+  featured?: boolean;
   bookingMode?: 'INSTANT'|'REQUEST'|'ENQUIRY';
   id: string;
   name: string;

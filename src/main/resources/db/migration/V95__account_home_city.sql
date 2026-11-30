@@ -1,0 +1,1 @@
+ALTER TABLE app_user ADD COLUMN home_city VARCHAR(100) NULL;

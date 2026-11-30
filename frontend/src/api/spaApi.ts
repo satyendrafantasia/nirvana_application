@@ -51,6 +51,10 @@ export const searchSpasPage = async (params: Record<string, string | number | un
   );
   return { spas: data.content.map(spaView), page: data.page, total: data.totalElements, totalPages: data.totalPages };
 };
+export const getFeaturedSpas = async (city: string) => {
+  const { data } = await client.get<{ content: SpaWire[] }>('/api/spas/featured', { params: { city } });
+  return data.content.map(spaView);
+};
 export const getSpaDetails = async (id: string) =>
   spaView((await client.get<SpaWire>(`/api/spas/${id}`)).data);
 export const getSpaServices = async (id: string): Promise<Service[]> => {
