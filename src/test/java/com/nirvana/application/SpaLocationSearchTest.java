@@ -52,6 +52,20 @@ class SpaLocationSearchTest {
         assertNull(read.note());
     }
 
+    @Test void findsASpaByNameDespiteTyposAndWithTheCityTyped() {
+        jdbc.update("""
+                UPDATE spa SET is_active=1, is_verified=1, kyc_status='APPROVED', name='Zephyrine Lotus Spa', city='Gurugram',
+                       address_line1='SCO 12, Sector-46', formatted_address='SCO 12, Sector-46, Gurugram, Haryana 122003' WHERE id=1""");
+        em.flush();
+        em.clear();
+        index.forget();
+        for (String typed : List.of("zephyrine lotus", "lotus zephyrine", "zephyrin lotus", "zephy", "zephyrine spa gurgaon",
+                "zephyrine gugaon sector 46", "Zephyrine Lotus Spa")) {
+            assertTrue(ids(null, typed).contains(1L), typed);
+        }
+        assertFalse(ids(null, "zephyrine noida").contains(1L));
+    }
+
     @Test void widensToTheCityWhenNoSpaThereHasThatArea() {
         jdbc.update("""
                 UPDATE spa SET is_active=1, is_verified=1, kyc_status='APPROVED', city='Gurugram',

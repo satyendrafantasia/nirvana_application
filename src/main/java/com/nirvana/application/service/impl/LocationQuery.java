@@ -157,6 +157,10 @@ public final class LocationQuery {
     }
 
     /** Equal, or a long word with one slip ("galeria" for "galleria"). Numbers must be exact. */
+    public static boolean similar(String typed, String found) {
+        return same(typed, found);
+    }
+
     private static boolean same(String typed, String found) {
         if (typed.equals(found)) return true;
         if (isNumber(typed) || isNumber(found) || typed.length() < 5 || found.length() < 4) return false;

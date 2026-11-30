@@ -170,8 +170,7 @@ public class SpaSearchService {
         }
 
         if (StringUtils.hasText(spaName)) {
-            String needle = spaName.strip().toLowerCase(java.util.Locale.ROOT);
-            spec = spec.and((root, query, cb) -> cb.gt(cb.locate(cb.lower(root.get("name")), needle), 0));
+            spec = spec.and(named(spaName.strip()));
         }
 
         // manual bounding box filters (if provided explicitly)
@@ -270,6 +269,21 @@ public class SpaSearchService {
         var ids = List.copyOf(found.spaIds());
         Specification<Spa> inPlace = (root, query, cb) -> root.get("id").in(ids);
         return inPlace.or(asTyped);
+    }
+
+    /**
+     * Spas whose name fits what was typed, forgiving a typo, word order, a half-typed word, a joined
+     * or split name, and a city or area typed alongside ("golden spa gurgaon").
+     */
+    private Specification<Spa> named(String text) {
+        String needle = text.toLowerCase(java.util.Locale.ROOT);
+        // The name as typed still matches a spa listed in the last couple of minutes.
+        Specification<Spa> asTyped = (root, query, cb) -> cb.gt(cb.locate(cb.lower(root.get("name")), needle), 0);
+        var ids = locations.matchingName(text);
+        if (ids == null || ids.isEmpty()) return asTyped;
+        var list = List.copyOf(ids);
+        Specification<Spa> fits = (root, query, cb) -> root.get("id").in(list);
+        return fits.or(asTyped);
     }
 
     public PagedResponse<SpaSummaryResponse> featured(String city, int page, int size) {

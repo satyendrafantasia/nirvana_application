@@ -24,7 +24,8 @@ public class SpaLocationIndex {
 
     private final JdbcTemplate db;
 
-    private record Entry(long id, String city, List<String> words) {}
+    /** @param words the address words; @param name the name's words; @param where address words plus the city's other names */
+    private record Entry(long id, String city, List<String> words, List<String> name, List<String> where) {}
     private record Snapshot(Instant at, List<Entry> entries, List<String> cities) {}
 
     private volatile Snapshot snapshot;
@@ -63,6 +64,20 @@ public class SpaLocationIndex {
         return new Resolved(parsed, ids, ids.isEmpty() && parsed.hasCity());
     }
 
+    /**
+     * Spas whose name fits the text typed in the "Spa" box (see {@link SpaNameQuery}), or null when
+     * the text has nothing to go on, such as just "spa".
+     */
+    public Set<Long> matchingName(String text) {
+        List<String> query = SpaNameQuery.words(text);
+        if (query.isEmpty()) return null;
+        Set<Long> ids = new LinkedHashSet<>();
+        for (Entry e : current().entries()) {
+            if (SpaNameQuery.matches(query, e.name(), e.where())) ids.add(e.id());
+        }
+        return ids;
+    }
+
     /** Reads the addresses afresh on the next search. */
     public void forget() {
         snapshot = null;
@@ -79,7 +94,7 @@ public class SpaLocationIndex {
 
     private Snapshot load() {
         List<Entry> entries = db.query("""
-                SELECT id, city, state, address_line1, address_line2, locality, landmark, formatted_address, postal_code
+                SELECT id, name, city, state, address_line1, address_line2, locality, landmark, formatted_address, postal_code
                   FROM spa WHERE is_active = 1 AND is_verified = 1 AND kyc_status = 'APPROVED'""",
                 (rs, i) -> {
                     String city = rs.getString("city");
@@ -88,8 +103,15 @@ public class SpaLocationIndex {
                         String v = rs.getString(col);
                         if (v != null) text.append(v).append(' ');
                     }
+                    List<String> words = LocationQuery.words(text.toString());
+                    List<String> where = new ArrayList<>(words);
+                    if (city != null) {
+                        for (String other : com.nirvana.application.repository.spec.SpaAddressSpecifications.cityNames(city)) {
+                            where.addAll(LocationQuery.words(other));
+                        }
+                    }
                     return new Entry(rs.getLong("id"), city == null ? "" : city.strip().toLowerCase(Locale.ROOT),
-                            LocationQuery.words(text.toString()));
+                            words, LocationQuery.words(rs.getString("name")), where);
                 });
         List<String> cities = db.queryForList("""
                 SELECT DISTINCT TRIM(city) FROM spa
