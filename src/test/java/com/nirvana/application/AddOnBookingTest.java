@@ -127,8 +127,10 @@ class AddOnBookingTest {
     }
     long minutes(long booking) {
         sync();
-        var row = jdbc.queryForMap("select start_ts,end_ts from booking where id=?", booking);
-        return Duration.between(((LocalDateTime) row.get("start_ts")), ((LocalDateTime) row.get("end_ts"))).toMinutes();
+        // Read as LocalDateTime whatever type the driver hands back for the column.
+        return jdbc.queryForObject("select start_ts,end_ts from booking where id=?",
+                (rs, i) -> Duration.between(rs.getObject("start_ts", LocalDateTime.class), rs.getObject("end_ts", LocalDateTime.class)).toMinutes(),
+                booking);
     }
 
     Map<String, Object> holdBody(long slot, long addOn) {
