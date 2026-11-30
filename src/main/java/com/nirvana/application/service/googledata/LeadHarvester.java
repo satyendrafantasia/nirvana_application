@@ -79,6 +79,7 @@ public class LeadHarvester {
 
     private final ScrapeDoClient scrapeDo;
     private final SpaLeadService leads;
+    private final com.nirvana.application.service.LeadOnboardingService onboarding;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
@@ -125,21 +126,32 @@ public class LeadHarvester {
                 MAX_ATTEMPTS, limit);
     }
 
-    /** Fetches one page and imports its spas as leads. Running out of credits is passed on. */
-    public void fetch(Page page) {
+    /**
+     * Fetches one page and imports its spas as leads; with {@code onboard}, each spa new to Nirvana
+     * is listed straight away (bookable, with the starter menu). Running out of credits is passed on.
+     */
+    public void fetch(Page page, boolean onboard) {
         try {
             JsonNode body = scrapeDo.search(page.keyword(), page.lat(), page.lng(), ZOOM, page.start());
             JsonNode rows = body.path("local_results");
             ArrayNode spas = json.createArrayNode();
             for (JsonNode r : rows) if (isSpa(r)) spas.add(r);
+            List<Long> known = leadIds(spas);
             int created = spas.isEmpty() ? 0 : leads.importLeads(spas, "scrape.do maps " + page.city(), null).created();
+            Integer listed = null;
+            if (onboard && created > 0) {
+                List<Long> fresh = new ArrayList<>(leadIds(spas));
+                fresh.removeAll(known);
+                var result = onboarding.onboard(fresh, com.nirvana.application.service.impl.BookingWindow.MAX_DAYS, null);
+                listed = result.onboarded();
+            }
             // A full page may have more behind it.
             if (rows.size() >= 20 && page.start() + 20 <= MAX_START && !spas.isEmpty()) {
                 addPage(page.city(), page.keyword(), page.lat(), page.lng(), page.start() + 20);
             }
             jdbc.update("""
-                    UPDATE lead_harvest_page SET status='DONE', results=?, spa_results=?, leads_created=?, last_error=NULL, fetched_at=?
-                     WHERE id=?""", rows.size(), spas.size(), created, now(), page.id());
+                    UPDATE lead_harvest_page SET status='DONE', results=?, spa_results=?, leads_created=?, spas_onboarded=?,
+                           last_error=NULL, fetched_at=? WHERE id=?""", rows.size(), spas.size(), created, listed, now(), page.id());
         } catch (ScrapeDoClient.ScrapeDoException e) {
             if (e.outOfCredits()) throw e;
             // Deep pages often come back "no results": that page is simply the end.
@@ -148,7 +160,31 @@ public class LeadHarvester {
                     UPDATE lead_harvest_page SET status = CASE WHEN ? THEN 'DONE' WHEN attempts+1 >= ? THEN 'FAILED' ELSE 'PENDING' END,
                            attempts=attempts+1, last_error=? WHERE id=?""",
                     end, MAX_ATTEMPTS, clip(e.getMessage()), page.id());
+        } catch (RuntimeException e) {
+            // A clash with another worker importing the same spa, or a bad row: try the page again later.
+            jdbc.update("""
+                    UPDATE lead_harvest_page SET status = CASE WHEN attempts+1 >= ? THEN 'FAILED' ELSE 'PENDING' END,
+                           attempts=attempts+1, last_error=? WHERE id=?""",
+                    MAX_ATTEMPTS, clip(e.getClass().getSimpleName() + ": " + e.getMessage()), page.id());
         }
+    }
+
+    /** Leads already recorded for these search results, by Maps cid or Place ID. */
+    private List<Long> leadIds(JsonNode rows) {
+        List<String> cids = new ArrayList<>(), places = new ArrayList<>();
+        for (JsonNode r : rows) {
+            String cid = r.path("data_cid").asText("");
+            if (cid.matches("[0-9]{1,25}")) cids.add(cid);
+            String place = r.path("place_id").asText("");
+            if (!place.isBlank() && place.length() <= 255) places.add(place);
+        }
+        if (cids.isEmpty() && places.isEmpty()) return List.of();
+        String c = cids.isEmpty() ? "NULL" : String.join(",", java.util.Collections.nCopies(cids.size(), "?"));
+        String p = places.isEmpty() ? "NULL" : String.join(",", java.util.Collections.nCopies(places.size(), "?"));
+        List<Object> args = new ArrayList<>(cids);
+        args.addAll(places);
+        return jdbc.queryForList("SELECT id FROM spa_lead WHERE google_cid IN (" + c + ") OR google_place_id IN (" + p + ")",
+                Long.class, args.toArray());
     }
 
     static boolean isSpa(JsonNode r) {

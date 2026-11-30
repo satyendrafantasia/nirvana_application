@@ -173,7 +173,7 @@ class GoogleDataCollectorTest {
                 INSERT INTO lead_harvest_page (city, keyword, latitude, longitude, page_start, status, attempts, created_at)
                 VALUES ('Fixtureville', 'spa', 26.9, 75.8, 0, 'PENDING', 0, UTC_TIMESTAMP(6))""");
         var page = harvester.pending(100000).stream().filter(x -> x.city().equals("Fixtureville")).findFirst().orElseThrow();
-        harvester.fetch(page);
+        harvester.fetch(page, false);
 
         assertEquals(List.of("990000000001", "990000000002"),
                 jdbc.queryForList("SELECT google_cid FROM spa_lead WHERE google_cid LIKE '99000000000%' ORDER BY google_cid", String.class));
@@ -185,12 +185,33 @@ class GoogleDataCollectorTest {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM lead_harvest_page WHERE city='Fixtureville'", Integer.class));
     }
 
+    @Test void newSpasFoundOnAPageAreListedStraightAway() {
+        jdbc.update("DELETE FROM spa_lead WHERE google_cid IN ('990000000001','990000000002','990000000003')");
+        jdbc.update("DELETE FROM lead_harvest_page WHERE city='Fixtureville'");
+        jdbc.update("""
+                INSERT INTO lead_harvest_page (city, keyword, latitude, longitude, page_start, status, attempts, created_at)
+                VALUES ('Fixtureville', 'massage', 26.9, 75.8, 0, 'PENDING', 0, UTC_TIMESTAMP(6))""");
+        var page = harvester.pending(100000).stream().filter(x -> x.city().equals("Fixtureville")).findFirst().orElseThrow();
+        harvester.fetch(page, true);
+
+        var listed = jdbc.queryForList("""
+                SELECT s.name, s.is_active, s.booking_mode FROM spa_lead l JOIN spa s ON s.id = l.spa_id
+                 WHERE l.google_cid IN ('990000000001','990000000002') ORDER BY s.name""");
+        assertEquals(2, listed.size(), "both spas on the page are listed");
+        assertEquals("Fixture Ayurveda", listed.get(0).get("name"));
+        assertEquals("INSTANT", listed.get(0).get("booking_mode"));
+        assertEquals(2, jdbc.queryForObject("SELECT spas_onboarded FROM lead_harvest_page WHERE id=?", Integer.class, page.id()));
+        // Listed with a Google Place ID, so their details and reviews are collected later.
+        assertTrue(jdbc.queryForObject("SELECT COUNT(*) FROM spa WHERE google_place_id IN ('ChIJharvest1','ChIJharvest2')", Integer.class) == 2);
+    }
+
     @Test void adminsStartPauseAndWatchIt() throws Exception {
         var status = json.readTree(mvc.perform(get("/api/admin/google-data").with(authentication(ADMIN))).andReturn().getResponse().getContentAsString());
         assertTrue(status.get("configured").asBoolean());
         assertEquals(123456, status.get("credits").asInt());
         assertEquals(200, mvc.perform(post("/api/admin/google-data/start").with(authentication(ADMIN))
-                .contentType("application/json").content("{\"creditFloor\": 5000}")).andReturn().getResponse().getStatus());
+                .contentType("application/json").content("{\"creditFloor\": 5000, \"autoOnboard\": false}")).andReturn().getResponse().getStatus());
+        assertEquals(0, jdbc.queryForObject("SELECT auto_onboard FROM google_data_job WHERE id=1", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT running FROM google_data_job WHERE id=1", Integer.class));
         assertEquals(5000, jdbc.queryForObject("SELECT credit_floor FROM google_data_job WHERE id=1", Integer.class));
         mvc.perform(post("/api/admin/google-data/pause").with(authentication(ADMIN)));

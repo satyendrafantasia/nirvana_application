@@ -1,55 +1,70 @@
 package com.nirvana.application.service.googledata;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Runs the Google data collection while an admin has it switched on: first every listed spa's
- * details and newest reviews, then new spa leads city by city. A few calls run at once (scrape.do
- * allows 10). It stops by itself when the work is done or credits fall to the floor set by the admin.
+ * Runs the Google data collection while an admin has it switched on. New spas come first: city
+ * search pages are fetched and each spa new to Nirvana is listed straight away (when auto-listing
+ * is on). Once every city page is done, each listed spa's details and newest reviews are filled in.
+ *
+ * Up to {@code scrapedo.workers} calls (10, scrape.do's limit) are in flight at all times: a worker
+ * takes the next piece of work as soon as it finishes one, instead of waiting for the slowest of a
+ * batch. It stops by itself when the work is done or credits fall to the admin's floor.
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class GoogleDataJob implements DisposableBean {
-
-    /** Calls in flight at once; scrape.do allows 10 per account. */
-    static final int PARALLEL = 5;
-    /** Each spa takes 3 calls, so fewer spas than pages per round. */
-    static final int SPAS_PER_ROUND = 5, PAGES_PER_ROUND = 10;
 
     private final ScrapeDoClient scrapeDo;
     private final SpaGoogleEnricher enricher;
     private final LeadHarvester harvester;
     private final JdbcTemplate jdbc;
+    private final int workers;
+    private final ExecutorService pool;
 
-    private final ExecutorService pool = Executors.newFixedThreadPool(PARALLEL, r -> {
-        Thread t = new Thread(r, "google-data");
-        t.setDaemon(true);
-        return t;
-    });
-    private final AtomicBoolean busy = new AtomicBoolean();
+    /** Work being done now ("page:12", "spa:34"), so it isn't handed out twice. */
+    private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger active = new AtomicInteger();
+    private final AtomicBoolean dispatching = new AtomicBoolean();
+    /** Set once all city pages are planned this run, so planning isn't repeated every few seconds. */
+    private volatile boolean planned;
 
-    public record Status(boolean configured, boolean running, int creditFloor, Integer credits, String stoppedReason,
+    public GoogleDataJob(ScrapeDoClient scrapeDo, SpaGoogleEnricher enricher, LeadHarvester harvester, JdbcTemplate jdbc,
+                         @Value("${scrapedo.workers:10}") int workers) {
+        this.scrapeDo = scrapeDo;
+        this.enricher = enricher;
+        this.harvester = harvester;
+        this.jdbc = jdbc;
+        this.workers = Math.max(1, Math.min(workers, 10));
+        this.pool = Executors.newFixedThreadPool(this.workers, r -> {
+            Thread t = new Thread(r, "google-data");
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
+    public record Status(boolean configured, boolean running, boolean autoOnboard, int creditFloor, Integer credits,
+                         String stoppedReason, int workers, int busyWorkers,
                          long spasWithListing, long spasDone, long spasNotFound, long spasFailed, long reviewsStored,
-                         long pagesPlanned, long pagesDone, long pagesFailed, long leadsCreated, long leadsTotal) {}
+                         long pagesPlanned, long pagesDone, long pagesFailed, long leadsCreated, long spasOnboarded, long leadsTotal) {}
 
     public Status status(boolean askCredits) {
-        Map<String, Object> job = jdbc.queryForMap("SELECT running, credit_floor, last_credits, stopped_reason FROM google_data_job WHERE id=1");
+        Map<String, Object> job = jdbc.queryForMap("SELECT running, auto_onboard, credit_floor, last_credits, stopped_reason FROM google_data_job WHERE id=1");
         Integer credits = askCredits ? scrapeDo.fetchRemainingCredits() : scrapeDo.remainingCredits();
         if (credits == null && job.get("last_credits") != null) credits = ((Number) job.get("last_credits")).intValue();
         Map<String, Object> spas = jdbc.queryForMap("""
@@ -59,28 +74,30 @@ public class GoogleDataJob implements DisposableBean {
                  WHERE s.google_place_id IS NOT NULL AND s.google_place_id <> '' AND s.is_active = 1""");
         Map<String, Object> pages = jdbc.queryForMap("""
                 SELECT COUNT(*) AS planned, SUM(status='DONE') AS done, SUM(status='FAILED') AS failed,
-                       COALESCE(SUM(leads_created),0) AS leads FROM lead_harvest_page""");
-        return new Status(scrapeDo.configured(), bool(job.get("running")), num(job.get("credit_floor")).intValue(), credits,
-                (String) job.get("stopped_reason"),
+                       COALESCE(SUM(leads_created),0) AS leads, COALESCE(SUM(spas_onboarded),0) AS listed FROM lead_harvest_page""");
+        return new Status(scrapeDo.configured(), bool(job.get("running")), bool(job.get("auto_onboard")),
+                num(job.get("credit_floor")).intValue(), credits, (String) job.get("stopped_reason"), workers, active.get(),
                 num(spas.get("listed")).longValue(), num(spas.get("done")).longValue(), num(spas.get("nf")).longValue(),
                 num(spas.get("failed")).longValue(),
                 jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review", Long.class),
                 num(pages.get("planned")).longValue(), num(pages.get("done")).longValue(), num(pages.get("failed")).longValue(),
-                num(pages.get("leads")).longValue(),
+                num(pages.get("leads")).longValue(), num(pages.get("listed")).longValue(),
                 jdbc.queryForObject("SELECT COUNT(*) FROM spa_lead", Long.class));
     }
 
-    public void start(Integer creditFloor) {
+    public void start(Integer creditFloor, Boolean autoOnboard) {
         if (!scrapeDo.configured()) throw new IllegalStateException("Set SCRAPEDO_TOKEN on the server first.");
-        jdbc.update("UPDATE google_data_job SET running=1, stopped_reason=NULL, credit_floor=COALESCE(?,credit_floor), updated_at=? WHERE id=1",
-                creditFloor, now());
+        planned = false;
+        jdbc.update("""
+                UPDATE google_data_job SET running=1, stopped_reason=NULL, credit_floor=COALESCE(?,credit_floor),
+                       auto_onboard=COALESCE(?,auto_onboard), updated_at=? WHERE id=1""", creditFloor, autoOnboard, now());
     }
 
     public void pause() {
         stop("Paused by an admin.");
     }
 
-    /** Lets spas that failed earlier be tried again (after a fix or an outage). */
+    /** Lets spas and pages that failed earlier be tried again (after a fix or an outage). */
     public int retryFailed() {
         return jdbc.update("UPDATE spa_google_profile SET status='PENDING', attempts=0 WHERE status='FAILED'")
                 + jdbc.update("UPDATE lead_harvest_page SET status='PENDING', attempts=0 WHERE status='FAILED'");
@@ -91,49 +108,71 @@ public class GoogleDataJob implements DisposableBean {
                 reason, scrapeDo.remainingCredits(), now());
     }
 
-    /** One round of work, every few seconds while switched on. */
-    @Scheduled(fixedDelayString = "${scrapedo.round-delay-ms:3000}", initialDelayString = "${scrapedo.initial-delay-ms:30000}")
-    public void round() {
-        if (!busy.compareAndSet(false, true)) return;
+    /** Every couple of seconds: tops the workers up to full with the next work. */
+    @Scheduled(fixedDelayString = "${scrapedo.dispatch-delay-ms:2000}", initialDelayString = "${scrapedo.initial-delay-ms:30000}")
+    public void dispatch() {
+        if (!dispatching.compareAndSet(false, true)) return;
         try {
-            Map<String, Object> job = jdbc.queryForMap("SELECT running, credit_floor FROM google_data_job WHERE id=1");
+            Map<String, Object> job = jdbc.queryForMap("SELECT running, auto_onboard, credit_floor FROM google_data_job WHERE id=1");
             if (!bool(job.get("running"))) return;
             if (!scrapeDo.configured()) { stop("SCRAPEDO_TOKEN is not set on the server."); return; }
             int floor = num(job.get("credit_floor")).intValue();
             Integer credits = scrapeDo.remainingCredits();
             if (credits == null) credits = scrapeDo.fetchRemainingCredits();
             if (credits != null && credits <= floor) { stop("Stopped at the credit floor (" + credits + " credits left)."); return; }
+            boolean onboard = bool(job.get("auto_onboard"));
 
-            List<Runnable> work = new ArrayList<>();
-            for (Long spaId : enricher.pending(SPAS_PER_ROUND)) work.add(() -> enricher.enrich(spaId));
-            if (work.isEmpty()) {
-                var pages = harvester.pending(PAGES_PER_ROUND);
-                if (pages.isEmpty() && harvester.plan() > 0) pages = harvester.pending(PAGES_PER_ROUND);
-                for (var page : pages) work.add(() -> harvester.fetch(page));
+            int free = workers - active.get();
+            if (free <= 0) return;
+            // New spas first: city search pages.
+            if (!planned) { harvester.plan(); planned = true; }
+            for (var page : harvester.pending(free + inFlight.size())) {
+                if (free <= 0) break;
+                if (submit("page:" + page.id(), () -> harvester.fetch(page, onboard))) free--;
             }
-            if (work.isEmpty()) { stop("Finished: every listed spa and every planned city page is done."); return; }
-
-            List<Future<?>> running = new ArrayList<>();
-            for (Runnable w : work) running.add(pool.submit(w));
-            for (Future<?> f : running) {
-                try {
-                    f.get();
-                } catch (java.util.concurrent.ExecutionException e) {
-                    if (e.getCause() instanceof ScrapeDoClient.ScrapeDoException s && s.outOfCredits()) {
-                        stop("scrape.do stopped accepting requests: " + s.getMessage());
-                    } else {
-                        log.warn("Google data work failed", e.getCause());
-                    }
+            // Then fill in listed spas' details and reviews, only once no city page is left.
+            if (free > 0 && harvester.pending(1).isEmpty() && noPagesInFlight()) {
+                for (Long spaId : enricher.pending(free + inFlight.size())) {
+                    if (free <= 0) break;
+                    if (submit("spa:" + spaId, () -> enricher.enrich(spaId))) free--;
                 }
             }
-            jdbc.update("UPDATE google_data_job SET last_credits=COALESCE(?,last_credits) WHERE id=1", scrapeDo.remainingCredits());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            if (active.get() == 0 && inFlight.isEmpty() && harvester.pending(1).isEmpty() && enricher.pending(1).isEmpty()) {
+                stop("Finished: every planned city page and every listed spa is done.");
+            }
         } catch (RuntimeException e) {
-            log.warn("Google data round failed", e);
+            log.warn("Google data dispatch failed", e);
         } finally {
-            busy.set(false);
+            dispatching.set(false);
         }
+    }
+
+    private boolean noPagesInFlight() {
+        return inFlight.stream().noneMatch(k -> k.startsWith("page:"));
+    }
+
+    private boolean submit(String key, Runnable work) {
+        if (!inFlight.add(key)) return false;
+        active.incrementAndGet();
+        pool.execute(() -> {
+            try {
+                work.run();
+            } catch (ScrapeDoClient.ScrapeDoException e) {
+                if (e.outOfCredits()) stop("scrape.do stopped accepting requests: " + e.getMessage());
+                else log.warn("Google data work {} failed: {}", key, e.getMessage());
+            } catch (RuntimeException e) {
+                log.warn("Google data work {} failed", key, e);
+            } finally {
+                try {
+                    jdbc.update("UPDATE google_data_job SET last_credits=COALESCE(?,last_credits) WHERE id=1", scrapeDo.remainingCredits());
+                } catch (RuntimeException ignored) {
+                    // Only a progress figure.
+                }
+                active.decrementAndGet();
+                inFlight.remove(key);
+            }
+        });
+        return true;
     }
 
     @Override

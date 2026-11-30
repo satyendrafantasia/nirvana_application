@@ -3,14 +3,19 @@
 Collects Google Maps data through scrape.do and keeps it in Nirvana's own tables, so spa pages
 stop calling Google Places for every visitor.
 
-1. **Listed spas first.** For every active spa with a Google Place ID, the collector makes one
-   call for the listing's details (rating, review count, hours, amenities, rating breakdown,
-   phone, website) and two calls for its 40 newest reviews, including owner replies. It also
-   keeps the photos guests attached to those reviews.
-2. **Then new leads by city.** About 63 tier 1 and tier 2 cities are covered by a grid of map
-   points 4 km apart. At each point it searches "spa" and "massage", and fetches a further page
-   only while pages come back full. Results that aren't spas (salons, gyms, clinics) are dropped.
-   The rest go through the normal lead import, which skips spas already known.
+1. **New spas first.** About 63 tier 1 and tier 2 cities are covered by a grid of map points 4 km
+   apart. At each point it searches "spa" and "massage", and fetches a further page only while
+   pages come back full. Results that aren't spas (salons, gyms, clinics) are dropped. The rest
+   go through the normal lead import, which skips spas already known. With **List new spas
+   straight away** on (the default), each spa new to Nirvana is listed at once: bookable, with the
+   starter menu and 7 days of times, the same way leads have been onboarded before.
+2. **Then details and reviews.** Once every city page is done, every active spa with a Google
+   Place ID gets one call for its listing details (rating, review count, hours, amenities, rating
+   breakdown, phone, website) and two calls for its 40 newest reviews, including owner replies.
+   This covers the spas just listed too. It also keeps the photos guests attached to those reviews.
+
+Up to 10 requests run at once (scrape.do's limit). Each worker takes the next page or spa as soon
+as it finishes one.
 
 ## Turning it on
 
@@ -22,8 +27,8 @@ stop calling Google Places for every visitor.
 
 2. Restart the app (`docker compose up -d app`).
 3. Sign in as an admin and open **Admin › Google data collector** (`/admin/google-data`).
-4. Optionally set **Stop at credits**, then press **Start collecting**. The page refreshes every
-   10 seconds while the collector runs. **Pause** stops it after the current round.
+4. Choose whether to **List new spas straight away**, optionally set **Stop at credits**, then press
+   **Start collecting**. The page refreshes every 5 seconds while the collector runs. **Pause** stops it once the requests in flight finish.
    Restarting the app keeps its place.
 
 The integrations page shows whether the token is set. The token is never shown or logged.

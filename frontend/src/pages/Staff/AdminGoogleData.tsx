@@ -6,7 +6,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { isAdmin } from '../../auth/roles';
 
 export type GoogleDataStatus = {
-  configured: boolean; running: boolean; creditFloor: number; credits?: number | null; stoppedReason?: string | null;
+  configured: boolean; running: boolean; autoOnboard: boolean; creditFloor: number; credits?: number | null; stoppedReason?: string | null;
+  workers: number; busyWorkers: number; spasOnboarded: number;
   spasWithListing: number; spasDone: number; spasNotFound: number; spasFailed: number; reviewsStored: number;
   pagesPlanned: number; pagesDone: number; pagesFailed: number; leadsCreated: number; leadsTotal: number;
 };
@@ -37,15 +38,18 @@ export default function AdminGoogleData() {
   const allowed = isAdmin(user?.roles);
   const qc = useQueryClient();
   const [floor, setFloor] = useState('');
+  const [autoOnboard, setAutoOnboard] = useState<boolean | null>(null);
   const status = useQuery({
     queryKey: ['google-data'],
     enabled: allowed,
     queryFn: async () => (await client.get<GoogleDataStatus>('/api/admin/google-data')).data,
-    refetchInterval: (q) => (q.state.data?.running ? 10_000 : false)
+    refetchInterval: (q) => (q.state.data?.running ? 5_000 : false)
   });
   const act = useMutation({
     mutationFn: async (what: 'start' | 'pause' | 'retry-failed') =>
-      (await client.post('/api/admin/google-data/' + what, what === 'start' && floor.trim() ? { creditFloor: Number(floor) } : undefined)).data,
+      (await client.post('/api/admin/google-data/' + what, what === 'start'
+        ? { creditFloor: floor.trim() ? Number(floor) : undefined, autoOnboard: autoOnboard ?? undefined }
+        : undefined)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['google-data'] })
   });
   if (!allowed) return <div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-bold">Admin access required</h1></div>;
@@ -57,9 +61,9 @@ export default function AdminGoogleData() {
       <div>
         <h1 className="text-3xl font-bold">Google data</h1>
         <p className="text-slate-600">
-          Collects each listed spa's Google Maps details and its 40 newest reviews, then searches tier 1 and tier 2 cities
-          for new spas to add as leads. Spa pages then show the stored reviews instead of asking Google every time.
-          Each request costs 10 scrape.do credits.
+          Finds new spas first: searches 63 tier 1 and tier 2 cities on Google Maps and lists each spa that isn't on
+          Nirvana yet. Then fills in every listed spa's Google details and 40 newest reviews, which spa pages show
+          instead of asking Google every time. Up to 10 requests run at once; each costs 10 scrape.do credits.
         </p>
       </div>
       {status.isError && <p role="alert">{errorMessage(status.error)}</p>}
@@ -72,13 +76,19 @@ export default function AdminGoogleData() {
         <>
           <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
-              <p className="font-semibold">{s.running ? 'Collecting…' : 'Stopped'}</p>
+              <p className="font-semibold">{s.running ? `Collecting… (${s.busyWorkers} of ${s.workers} requests running)` : 'Stopped'}</p>
               <p className="text-sm text-slate-600">
                 {s.credits != null ? `${n(s.credits)} credits left this month` : 'Credits unknown'} · stops by itself at {n(s.creditFloor)}
               </p>
               {!s.running && s.stoppedReason && <p className="text-sm text-slate-600">{s.stoppedReason}</p>}
             </div>
             <div className="flex flex-wrap items-end gap-2">
+              {!s.running && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={autoOnboard ?? s.autoOnboard} onChange={(e) => setAutoOnboard(e.target.checked)} />
+                  List new spas straight away
+                </label>
+              )}
               {!s.running && (
                 <label className="text-sm">
                   <span className="block text-slate-600">Stop at credits</span>
@@ -93,16 +103,17 @@ export default function AdminGoogleData() {
           </section>
           {act.isError && <p role="alert">{errorMessage(act.error)}</p>}
 
-          <Progress label="Listed spas: details and reviews" part={s.spasDone + s.spasNotFound + s.spasFailed} whole={s.spasWithListing}
+          <Progress label="1. New spas by city" part={s.pagesDone + s.pagesFailed} whole={s.pagesPlanned}
+            detail={s.pagesPlanned
+              ? `${n(s.pagesDone)} of ${n(s.pagesPlanned)} search pages fetched · ${n(s.leadsCreated)} new spas found, ${n(s.spasOnboarded)} listed`
+                + ` (${n(s.leadsTotal)} leads in all)` + (s.pagesFailed ? ` · ${n(s.pagesFailed)} pages failed` : '')
+              : 'Planned when you press Start.'} />
+          <Progress label="2. Listed spas: details and reviews" part={s.spasDone + s.spasNotFound + s.spasFailed} whole={s.spasWithListing}
             detail={`${n(s.spasDone)} of ${n(s.spasWithListing)} spas done · ${n(s.reviewsStored)} reviews stored`
               + (s.spasNotFound ? ` · ${n(s.spasNotFound)} not on Google any more` : '')
               + (s.spasFailed ? ` · ${n(s.spasFailed)} failed` : '')
-              + (spasLeft > 0 ? ` · about ${n(spasLeft * 30)} credits to finish` : '')} />
-          <Progress label="New spa leads by city" part={s.pagesDone + s.pagesFailed} whole={s.pagesPlanned}
-            detail={s.pagesPlanned
-              ? `${n(s.pagesDone)} of ${n(s.pagesPlanned)} search pages fetched · ${n(s.leadsCreated)} new leads (${n(s.leadsTotal)} leads in all)`
-                + (s.pagesFailed ? ` · ${n(s.pagesFailed)} pages failed` : '')
-              : 'Starts once every listed spa is done.'} />
+              + (spasLeft > 0 ? ` · about ${n(spasLeft * 30)} credits to finish` : '')
+              + ' · starts once every city page is done'} />
           {(s.spasFailed > 0 || s.pagesFailed > 0) && (
             <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate('retry-failed')}>Try failed ones again</Button>
           )}

@@ -30,12 +30,13 @@ public class AdminGoogleDataController {
         return job.status(true);
     }
 
-    public record StartRequest(@Min(0) @Max(10_000_000) Integer creditFloor) {}
+    /** @param autoOnboard list each new spa found straight away (bookable, starter menu) */
+    public record StartRequest(@Min(0) @Max(10_000_000) Integer creditFloor, Boolean autoOnboard) {}
 
     @PostMapping("/start")
     public GoogleDataJob.Status start(@RequestBody(required = false) StartRequest body) {
         try {
-            job.start(body == null ? null : body.creditFloor());
+            job.start(body == null ? null : body.creditFloor(), body == null ? null : body.autoOnboard());
         } catch (IllegalStateException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         }
