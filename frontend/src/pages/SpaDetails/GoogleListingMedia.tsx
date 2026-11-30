@@ -66,7 +66,7 @@ export function GoogleListingReviews({ spaId }: { spaId: string }) {
           <Attribution place={reviews.data} />
           {reviews.data.reviews?.length ? (
             <>
-              <p className="text-sm text-slate-600">Sorted by relevance</p>
+              <p className="text-sm text-slate-600">{reviews.data.source === 'stored' ? 'Newest first' : 'Sorted by relevance'}</p>
               <ReviewCards reviews={placeProfile(reviews.data).reviews} />
             </>
           ) : <p>No reviews are available from Google for this spa.</p>}

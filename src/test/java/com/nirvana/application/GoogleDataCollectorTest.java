@@ -1,0 +1,214 @@
+package com.nirvana.application;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nirvana.application.security.UserPrincipal;
+import com.nirvana.application.service.googledata.LeadHarvester;
+import com.nirvana.application.service.googledata.SpaGoogleEnricher;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+/**
+ * The Google data collector against a stand-in for scrape.do: a listed spa's details and newest
+ * reviews are stored and served on its page, and a city search page adds only spas as leads.
+ */
+@SpringBootTest @AutoConfigureMockMvc @Transactional
+class GoogleDataCollectorTest {
+
+    static final AtomicInteger calls = new AtomicInteger();
+    static final HttpServer fake;
+
+    static {
+        try {
+            fake = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        fake.createContext("/maps/place", x -> reply(x, GoogleDataCollectorTest.PLACE));
+        fake.createContext("/maps/reviews", x -> reply(x, x.getRequestURI().getQuery().contains("next_page_token=PAGE2") ? GoogleDataCollectorTest.REVIEWS_2 : GoogleDataCollectorTest.REVIEWS_1));
+        fake.createContext("/maps/search", x -> reply(x, GoogleDataCollectorTest.SEARCH));
+        fake.createContext("/info", x -> reply(x, "{\"RemainingMonthlyRequest\": 123456}"));
+        fake.start();
+    }
+
+    static void reply(com.sun.net.httpserver.HttpExchange x, String body) throws IOException {
+        assertTrue(x.getRequestURI().getQuery().contains("token=test-token"), "the token is sent");
+        calls.incrementAndGet();
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        x.getResponseHeaders().add("Content-Type", "application/json");
+        x.getResponseHeaders().add("scrape.do-remaining-credits", "200000");
+        x.sendResponseHeaders(200, bytes.length);
+        x.getResponseBody().write(bytes);
+        x.close();
+    }
+
+    @DynamicPropertySource
+    static void scrapeDo(DynamicPropertyRegistry r) {
+        String base = "http://127.0.0.1:" + fake.getAddress().getPort();
+        r.add("scrapedo.token", () -> "test-token");
+        r.add("scrapedo.base-url", () -> base + "/maps/");
+        r.add("scrapedo.info-url", () -> base + "/info");
+    }
+
+    @AfterAll static void stop() { fake.stop(0); }
+
+    static final String PLACE = """
+            {"place_results": {"title": "Fixture Spa", "place_id": "ChIJfixture", "data_id": "0x1:0x2", "data_cid": "1234567",
+              "rating": "4.6", "reviews": "88", "type": ["Massage spa", "Day spa"], "phone": "098765 43210",
+              "website": "https://fixture.example", "plus_code": "VQX4+F7 Jaipur",
+              "hours": [{"monday": "10 am-9 pm"}], "extensions": [{"amenities": ["Free parking"]}],
+              "rating_summary": [{"stars": 5, "amount": 70}]}}""";
+    static final String REVIEWS_1 = """
+            {"topics": [{"keyword": "staff", "mentions": 4, "id": "t1"}],
+             "reviews": [
+              {"review_id": "r-new", "rating": "5", "date": "a week ago", "iso_date": "2026-11-20T10:00:00Z",
+               "snippet": "Lovely massage", "extracted_snippet": {"original": "Lovely massage"}, "likes": "2",
+               "images": ["https://lh3.googleusercontent.com/p/one=w100-h100", "https://evil.example/x.jpg"],
+               "user": {"name": "Asha", "link": "https://www.google.com/maps/contrib/1", "thumbnail": "https://lh3.googleusercontent.com/a/u1", "reviews": 3},
+               "response": {"date": "a week ago", "snippet": "Thank you!", "iso_date": "2026-11-21T10:00:00Z"}},
+              {"review_id": "r-old", "rating": "3", "date": "2 years ago", "iso_date": "2024-11-01T10:00:00Z",
+               "snippet": "Okay", "user": {"name": "Ravi"}}],
+             "pagination": {"next_page_token": "PAGE2"}}""";
+    static final String REVIEWS_2 = """
+            {"reviews": [{"review_id": "r-mid", "rating": "4", "date": "5 months ago", "iso_date": "2026-06-01T10:00:00Z",
+               "snippet": "Good", "user": {"name": "Meera"}}]}""";
+    static final String SEARCH = """
+            {"local_results": [
+              {"title": "Fixture Harvest Spa One", "place_id": "ChIJharvest1", "data_cid": "990000000001", "type": "Massage spa",
+               "address": "Sector 1, Fixtureville, Rajasthan 302001", "rating": 4.5, "reviews": 10},
+              {"title": "Fixture Ayurveda", "place_id": "ChIJharvest2", "data_cid": "990000000002", "type": "Ayurvedic clinic",
+               "address": "Sector 2, Fixtureville, Rajasthan 302001"},
+              {"title": "Fixture Hair Studio", "place_id": "ChIJharvest3", "data_cid": "990000000003", "type": "Hair salon",
+               "address": "Sector 3, Fixtureville, Rajasthan 302001"}]}""";
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired SpaGoogleEnricher enricher;
+    @Autowired LeadHarvester harvester;
+
+    static final UsernamePasswordAuthenticationToken ADMIN;
+    static {
+        var p = new UserPrincipal(1L, "admin", "admin@example.test", "", true, List.of(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN")));
+        ADMIN = new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities());
+    }
+
+    @Test void storesASpasDetailsAndNewestReviewsAndServesThemOnItsPage() throws Exception {
+        jdbc.update("UPDATE spa SET google_place_id=NULL WHERE google_place_id='ChIJfixture'");
+        jdbc.update("UPDATE spa SET is_active=1, is_verified=1, kyc_status='APPROVED', google_place_id='ChIJfixture' WHERE id=1");
+        jdbc.update("DELETE FROM spa_google_profile WHERE spa_id=1");
+        assertTrue(enricher.pending(100000).contains(1L));
+
+        int before = calls.get();
+        enricher.enrich(1);
+        assertEquals(3, calls.get() - before, "the listing and two pages of reviews");
+
+        Map<String, Object> p = jdbc.queryForMap("SELECT * FROM spa_google_profile WHERE spa_id=1");
+        assertEquals("DONE", p.get("status"));
+        assertEquals("0x1:0x2", p.get("google_data_id"));
+        assertEquals(88, ((Number) p.get("review_count")).intValue());
+        assertTrue(((String) p.get("amenities_json")).contains("Free parking"));
+        assertTrue(((String) p.get("topics_json")).contains("staff"));
+        JsonNode images = json.readTree((String) p.get("images_json"));
+        assertEquals(1, images.size(), "only Google-hosted images are kept");
+        assertFalse(enricher.pending(100000).contains(1L));
+
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class));
+        assertEquals("Thank you!", jdbc.queryForObject("SELECT owner_reply FROM spa_google_review WHERE spa_id=1 AND review_id='r-new'", String.class));
+
+        // Collecting again updates rather than duplicates.
+        enricher.enrich(1);
+        assertEquals(3, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class));
+
+        var res = mvc.perform(get("/api/spas/1/google-reviews")).andReturn().getResponse();
+        assertEquals(200, res.getStatus());
+        JsonNode page = json.readTree(res.getContentAsString(StandardCharsets.UTF_8));
+        assertEquals("stored", page.get("source").asText());
+        assertEquals(List.of("stored/r-new", "stored/r-mid", "stored/r-old"),
+                List.of(page.at("/reviews/0/name").asText(), page.at("/reviews/1/name").asText(), page.at("/reviews/2/name").asText()));
+        assertEquals("Lovely massage", page.at("/reviews/0/text/text").asText());
+        assertEquals("Asha", page.at("/reviews/0/authorAttribution/displayName").asText());
+        assertEquals(88, page.get("userRatingCount").asInt());
+
+        JsonNode photos = json.readTree(mvc.perform(get("/api/spas/1/google-photos")).andReturn().getResponse().getContentAsString());
+        assertEquals("stored-0", photos.at("/photos/0/name").asText());
+        assertEquals(404, mvc.perform(get("/api/spas/1/google-photos/stored-9/image")).andReturn().getResponse().getStatus());
+    }
+
+    @Test void aCitySearchPageAddsOnlySpasAsLeads() throws Exception {
+        jdbc.update("DELETE FROM spa_lead WHERE google_cid IN ('990000000001','990000000002','990000000003')");
+        jdbc.update("DELETE FROM lead_harvest_page WHERE city='Fixtureville'");
+        jdbc.update("""
+                INSERT INTO lead_harvest_page (city, keyword, latitude, longitude, page_start, status, attempts, created_at)
+                VALUES ('Fixtureville', 'spa', 26.9, 75.8, 0, 'PENDING', 0, UTC_TIMESTAMP(6))""");
+        var page = harvester.pending(100000).stream().filter(x -> x.city().equals("Fixtureville")).findFirst().orElseThrow();
+        harvester.fetch(page);
+
+        assertEquals(List.of("990000000001", "990000000002"),
+                jdbc.queryForList("SELECT google_cid FROM spa_lead WHERE google_cid LIKE '99000000000%' ORDER BY google_cid", String.class));
+        Map<String, Object> row = jdbc.queryForMap("SELECT status, results, spa_results, leads_created FROM lead_harvest_page WHERE id=?", page.id());
+        assertEquals("DONE", row.get("status"));
+        assertEquals(3, ((Number) row.get("results")).intValue());
+        assertEquals(2, ((Number) row.get("leads_created")).intValue());
+        // Not a full page of 20, so no next page is queued.
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM lead_harvest_page WHERE city='Fixtureville'", Integer.class));
+    }
+
+    @Test void adminsStartPauseAndWatchIt() throws Exception {
+        var status = json.readTree(mvc.perform(get("/api/admin/google-data").with(authentication(ADMIN))).andReturn().getResponse().getContentAsString());
+        assertTrue(status.get("configured").asBoolean());
+        assertEquals(123456, status.get("credits").asInt());
+        assertEquals(200, mvc.perform(post("/api/admin/google-data/start").with(authentication(ADMIN))
+                .contentType("application/json").content("{\"creditFloor\": 5000}")).andReturn().getResponse().getStatus());
+        assertEquals(1, jdbc.queryForObject("SELECT running FROM google_data_job WHERE id=1", Integer.class));
+        assertEquals(5000, jdbc.queryForObject("SELECT credit_floor FROM google_data_job WHERE id=1", Integer.class));
+        mvc.perform(post("/api/admin/google-data/pause").with(authentication(ADMIN)));
+        assertEquals(0, jdbc.queryForObject("SELECT running FROM google_data_job WHERE id=1", Integer.class));
+
+        var guest = new UserPrincipal(3L, "g", "g@example.test", "", true, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        assertEquals(403, mvc.perform(get("/api/admin/google-data")
+                .with(authentication(new UsernamePasswordAuthenticationToken(guest, null, guest.getAuthorities())))).andReturn().getResponse().getStatus());
+    }
+
+    @Test void citiesAreCoveredByAGridAndOnlySpasCount() {
+        var delhi = LeadHarvester.CITIES.stream().filter(c -> c.name().equals("Delhi")).findFirst().orElseThrow();
+        int points = 0;
+        for (var c : LeadHarvester.CITIES) points += harvesterGrid(c);
+        assertTrue(harvesterGrid(delhi) > 40, "a tier 1 city gets many points");
+        // Two keywords per point: the first pages alone must fit well inside one month's credits.
+        assertTrue(points * 2 < 8000, "first pages planned: " + points * 2);
+    }
+
+    private static int harvesterGrid(LeadHarvester.City c) {
+        try {
+            var m = LeadHarvester.class.getDeclaredMethod("grid", LeadHarvester.City.class);
+            m.setAccessible(true);
+            return ((List<?>) m.invoke(null, c)).size();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

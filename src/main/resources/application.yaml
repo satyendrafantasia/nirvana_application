@@ -98,6 +98,10 @@ multipart:
   max-file-size: 10MB
   max-request-size: 20MB
 
+# scrape.do's Google Maps API, for collecting spa reviews and new leads (admin: Google data).
+scrapedo:
+  token: ${SCRAPEDO_TOKEN:}
+
 google:
   places:
     api-key: ${GOOGLE_PLACES_API_KEY:}

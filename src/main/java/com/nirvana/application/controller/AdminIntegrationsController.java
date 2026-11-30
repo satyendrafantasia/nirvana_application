@@ -110,6 +110,9 @@ public class AdminIntegrationsController {
                 whatsapp ? "Set up; spa alerts use " + env.getProperty("spa-alerts.channel", "SMS") + "." : "Not set up: alerts go by SMS only.",
                 wa.sent(), wa.failed(), wa.last()));
 
+        out.add(new Integration("scrapedo", "scrape.do", "Collects spa reviews and new spa leads from Google Maps",
+                set("scrapedo.token") ? "OK" : "OFF",
+                set("scrapedo.token") ? "Token set." : "No token: the Google data collector can't run.", 0, 0, null));
         out.add(new Integration("google", "Google Places", "Spa photos, reviews and city imports",
                 set("google.places.api-key") ? "OK" : "OFF",
                 set("google.places.api-key") ? "API key set." : "No API key: Google photos and imports don't load.", 0, 0, null));

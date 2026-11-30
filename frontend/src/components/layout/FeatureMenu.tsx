@@ -47,7 +47,8 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string; ne
       { to: '/features/calendar', label: 'Booking calendar' },
       { to: '/features/analytics', label: 'Analytics' },
       { to: '/staff/media', label: 'Photos & media' },
-      { to: '/admin/city-discovery', label: 'Import cities from Google' }
+      { to: '/admin/city-discovery', label: 'Import cities from Google' },
+      { to: '/admin/google-data', label: 'Google data collector' }
     ]
   },
   {

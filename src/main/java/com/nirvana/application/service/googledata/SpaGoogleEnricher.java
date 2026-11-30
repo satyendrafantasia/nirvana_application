@@ -1,0 +1,215 @@
+package com.nirvana.application.service.googledata;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/**
+ * Collects one listed spa's Google Maps details and its newest reviews through scrape.do and keeps
+ * them in spa_google_profile and spa_google_review. Three calls per spa: the listing, then two
+ * pages of 20 reviews.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SpaGoogleEnricher {
+
+    /** Reviews kept per spa: two pages of 20. */
+    static final int REVIEW_PAGES = 2;
+    /** Tries before a spa is left as FAILED. */
+    static final int MAX_ATTEMPTS = 3;
+
+    private final ScrapeDoClient scrapeDo;
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+
+    /** Spa ids with a Google listing that still need collecting, most-reviewed first. */
+    public java.util.List<Long> pending(int limit) {
+        return jdbc.queryForList("""
+                SELECT s.id FROM spa s LEFT JOIN spa_google_profile p ON p.spa_id = s.id
+                 WHERE s.google_place_id IS NOT NULL AND s.google_place_id <> '' AND s.is_active = 1
+                   AND (p.spa_id IS NULL OR (p.status = 'PENDING' AND p.attempts < ?))
+                 ORDER BY s.rating_count DESC, s.id LIMIT ?""", Long.class, MAX_ATTEMPTS, limit);
+    }
+
+    /** Collects one spa. Errors are recorded on its profile; running out of credits is passed on. */
+    public void enrich(long spaId) {
+        String placeId = jdbc.query("SELECT google_place_id FROM spa WHERE id=?", rs -> rs.next() ? rs.getString(1) : null, spaId);
+        if (placeId == null || placeId.isBlank()) return;
+        ensureRow(spaId, placeId);
+        try {
+            JsonNode place = scrapeDo.place(placeId).path("place_results");
+            if (place.isMissingNode() || place.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("Empty listing", true, false);
+            String dataId = text(place, "data_id");
+            Set<String> images = new LinkedHashSet<>();
+            addImages(images, place.path("images"));
+            saveDetails(spaId, place);
+
+            String next = null;
+            JsonNode topics = null;
+            for (int page = 0; page < REVIEW_PAGES; page++) {
+                JsonNode body = scrapeDo.reviews(dataId, placeId, next);
+                if (page == 0 && body.path("topics").isArray()) topics = body.get("topics");
+                for (JsonNode r : body.path("reviews")) {
+                    saveReview(spaId, r);
+                    for (JsonNode img : r.path("images")) if (img.isTextual()) images.add(img.asText());
+                }
+                next = text(body.path("pagination"), "next_page_token");
+                if (next == null || body.path("reviews").size() == 0) break;
+            }
+            ArrayNode imageList = json.createArrayNode();
+            images.stream().filter(SpaGoogleEnricher::googleImage).limit(60).forEach(imageList::add);
+            jdbc.update("""
+                    UPDATE spa_google_profile SET topics_json=COALESCE(?,topics_json), images_json=?, status='DONE', last_error=NULL,
+                           reviews_fetched_at=?, updated_at=? WHERE spa_id=?""",
+                    topics == null ? null : topics.toString(), imageList.isEmpty() ? null : imageList.toString(), now(), now(), spaId);
+        } catch (ScrapeDoClient.ScrapeDoException e) {
+            if (e.outOfCredits()) {
+                jdbc.update("UPDATE spa_google_profile SET last_error=?, updated_at=? WHERE spa_id=?", clip(e.getMessage(), 500), now(), spaId);
+                throw e;
+            }
+            jdbc.update("""
+                    UPDATE spa_google_profile SET
+                           status = CASE WHEN ? THEN 'NOT_FOUND' WHEN attempts+1 >= ? THEN 'FAILED' ELSE 'PENDING' END,
+                           attempts=attempts+1, last_error=?, updated_at=?
+                     WHERE spa_id=?""", e.notFound(), MAX_ATTEMPTS, clip(e.getMessage(), 500), now(), spaId);
+        } catch (RuntimeException e) {
+            log.warn("Collecting Google data for spa {} failed", spaId, e);
+            jdbc.update("""
+                    UPDATE spa_google_profile SET status = CASE WHEN attempts+1 >= ? THEN 'FAILED' ELSE 'PENDING' END,
+                           attempts=attempts+1, last_error=?, updated_at=? WHERE spa_id=?""",
+                    MAX_ATTEMPTS, clip(e.getClass().getSimpleName() + ": " + e.getMessage(), 500), now(), spaId);
+        }
+    }
+
+    private void ensureRow(long spaId, String placeId) {
+        jdbc.update("""
+                INSERT INTO spa_google_profile (spa_id, google_place_id, status, attempts, updated_at) VALUES (?,?, 'PENDING', 0, ?)
+                ON DUPLICATE KEY UPDATE google_place_id=VALUES(google_place_id)""", spaId, placeId, now());
+    }
+
+    private void saveDetails(long spaId, JsonNode p) {
+        jdbc.update("""
+                UPDATE spa_google_profile SET google_data_id=?, google_cid=?, rating=?, review_count=?, types_json=?, hours_json=?,
+                       amenities_json=?, rating_summary_json=?, phone=?, website=?, plus_code=?, details_fetched_at=?, updated_at=?
+                 WHERE spa_id=?""",
+                clip(text(p, "data_id"), 64), clip(digits(text(p, "data_cid")), 25), rating(p.path("rating")), count(p.path("reviews")),
+                jsonOrNull(p.path("type")), jsonOrNull(p.path("hours")), jsonOrNull(p.path("extensions")),
+                jsonOrNull(p.path("rating_summary")), clip(text(p, "phone"), 32), clip(httpUrl(text(p, "website")), 1000),
+                clip(text(p, "plus_code"), 100), now(), now(), spaId);
+    }
+
+    void saveReview(long spaId, JsonNode r) {
+        String id = clip(text(r, "review_id"), 255);
+        if (id == null) return;
+        JsonNode user = r.path("user");
+        String body = text(r.path("extracted_snippet"), "original");
+        if (body == null) body = text(r, "snippet");
+        JsonNode reply = r.path("response");
+        String replyText = reply.isObject() ? text(reply.path("extracted_snippet"), "original") : null;
+        if (replyText == null && reply.isObject()) replyText = text(reply, "snippet");
+        ArrayNode imgs = json.createArrayNode();
+        for (JsonNode img : r.path("images")) if (img.isTextual() && googleImage(img.asText())) imgs.add(img.asText());
+        jdbc.update("""
+                INSERT INTO spa_google_review (spa_id, review_id, rating, text_body, published_at, relative_date, author_name, author_url,
+                       author_photo_url, author_review_count, author_local_guide, likes, images_json, owner_reply, owner_reply_at,
+                       review_url, fetched_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON DUPLICATE KEY UPDATE rating=VALUES(rating), text_body=VALUES(text_body), published_at=VALUES(published_at),
+                       relative_date=VALUES(relative_date), author_name=VALUES(author_name), author_photo_url=VALUES(author_photo_url),
+                       author_review_count=VALUES(author_review_count), likes=VALUES(likes), images_json=VALUES(images_json),
+                       owner_reply=VALUES(owner_reply), owner_reply_at=VALUES(owner_reply_at), fetched_at=VALUES(fetched_at)""",
+                spaId, id, stars(r.path("rating")), body, instant(text(r, "iso_date")), clip(text(r, "date"), 50),
+                clip(text(user, "name"), 255), clip(httpUrl(text(user, "link")), 500), clip(httpUrl(text(user, "thumbnail")), 1000),
+                count(user.path("reviews")), user.path("local_guide").asBoolean(false), count(r.path("likes")),
+                imgs.isEmpty() ? null : imgs.toString(), replyText, instant(text(reply, "iso_date")),
+                clip(httpUrl(text(r, "link")), 1000), now());
+    }
+
+    private static void addImages(Set<String> out, JsonNode images) {
+        for (JsonNode i : images) {
+            String url = i.isTextual() ? i.asText() : text(i, "thumbnail");
+            if (url != null) out.add(url);
+        }
+    }
+
+    /** Only Google's own image hosts, over https. */
+    static boolean googleImage(String url) {
+        if (url == null || url.length() > 1000) return false;
+        try {
+            java.net.URI u = java.net.URI.create(url);
+            return "https".equals(u.getScheme()) && u.getHost() != null
+                    && (u.getHost().endsWith(".googleusercontent.com") || u.getHost().endsWith(".ggpht.com"));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private String jsonOrNull(JsonNode n) {
+        return n == null || n.isMissingNode() || n.isNull() || (n.isContainerNode() && n.isEmpty()) ? null : n.toString();
+    }
+
+    static String text(JsonNode n, String field) {
+        if (n == null) return null;
+        JsonNode v = n.path(field);
+        if (!v.isValueNode() || v.isNull()) return null;
+        String s = v.asText().strip();
+        return s.isEmpty() ? null : s;
+    }
+
+    private static BigDecimal rating(JsonNode n) {
+        try {
+            BigDecimal d = new BigDecimal(n.asText("").strip());
+            return d.signum() < 0 || d.compareTo(BigDecimal.valueOf(5)) > 0 ? null : d.setScale(1, java.math.RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Integer stars(JsonNode n) {
+        BigDecimal d = rating(n);
+        return d == null ? null : d.intValue();
+    }
+
+    private static Integer count(JsonNode n) {
+        String s = n.asText("").replaceAll("[^0-9]", "");
+        if (s.isEmpty() || s.length() > 9) return null;
+        return Integer.parseInt(s);
+    }
+
+    private static String digits(String s) {
+        return s != null && s.matches("\\d{1,25}") ? s : null;
+    }
+
+    private static String httpUrl(String s) {
+        return s != null && (s.startsWith("https://") || s.startsWith("http://")) ? s : null;
+    }
+
+    private static LocalDateTime instant(String iso) {
+        if (iso == null) return null;
+        try {
+            return OffsetDateTime.parse(iso).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static String clip(String s, int max) {
+        return s == null ? null : s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static LocalDateTime now() {
+        return LocalDateTime.now(ZoneOffset.UTC);
+    }
+}

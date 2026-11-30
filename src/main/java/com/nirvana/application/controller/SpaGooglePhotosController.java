@@ -11,7 +11,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Live Google Maps photos and optional reviews for a published spa.
+ * Google Maps photos and reviews for a published spa: the ones collected into our own tables
+ * when there are any (see the Google data collector), otherwise live from Google Places.
  * The Place ID comes from the spa record for both signed-in visitors and guests.
  */
 @RestController
@@ -20,22 +21,33 @@ import org.springframework.web.server.ResponseStatusException;
 public class SpaGooglePhotosController {
     private final CityPlacesClient places;
     private final JdbcTemplate jdbc;
+    private final com.nirvana.application.service.googledata.StoredGoogleListing stored;
 
     @GetMapping("/google-photos")
     public ResponseEntity<JsonNode> photos(@PathVariable long spaId,
                                            @RequestParam(defaultValue = "false") boolean includeReviews) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.photos(placeId(spaId), includeReviews));
+        String placeId = placeId(spaId);
+        // Collected photos first; Google is asked only for a spa we have none for.
+        var collected = includeReviews ? null : stored.photos(spaId, placeId);
+        if (collected != null) return ResponseEntity.ok().cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1))).body(collected);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.photos(placeId, includeReviews));
     }
 
     @GetMapping("/google-reviews")
     public ResponseEntity<JsonNode> reviews(@PathVariable long spaId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.reviews(placeId(spaId)));
+        String placeId = placeId(spaId);
+        // Reviews collected into our own table; Google is asked only for a spa we have none for.
+        var collected = stored.reviews(spaId, placeId);
+        if (collected != null) return ResponseEntity.ok().cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1))).body(collected);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.reviews(placeId));
     }
 
     /** One photo from the list above, as an image. */
     @GetMapping("/google-photos/{photoId}/image")
     public ResponseEntity<byte[]> image(@PathVariable long spaId, @PathVariable String photoId) {
-        return places.photoImage(placeId(spaId), photoId);
+        String placeId = placeId(spaId);
+        if (photoId.startsWith(com.nirvana.application.service.googledata.StoredGoogleListing.PHOTO_PREFIX)) return stored.image(spaId, photoId);
+        return places.photoImage(placeId, photoId);
     }
 
     private String placeId(long spaId) {

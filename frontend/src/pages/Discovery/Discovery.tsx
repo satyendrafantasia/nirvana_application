@@ -19,6 +19,8 @@ type Review = {
 };
 export type GooglePlace = {
   id: string;
+  /** "stored" when served from reviews and photos collected into Nirvana's own tables. */
+  source?: string;
   displayName?: { text: string };
   formattedAddress?: string;
   rating?: number;
