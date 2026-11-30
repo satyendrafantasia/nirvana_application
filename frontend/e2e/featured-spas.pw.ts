@@ -14,12 +14,13 @@ async function fixtures(page: Page, roles: string[] = []) {
       case '/api/me/account': return route.fulfill({ json: { homeCity: 'Kanpur' } });
       case '/api/spas/search-options': return route.fulfill({ json: { cities: [{ name: 'Pune', spas: 1 }], treatments: [] } });
       case '/api/public/discovery/catalogue-city': return route.fulfill({ json: { city: 'Pune' } });
-      case '/api/spas/featured': {
+      case '/api/spas/search': {
         const city = url.searchParams.get('city') || '';
         requestedCities.push(city);
-        return route.fulfill({ json: { content: city === 'Pune' ? [spa] : [] } });
+        const rows = city === 'Pune' ? [spa] : city === 'Kanpur' ? [{ id: 4, city, name: 'Kanpur Wellness', featured: true }] :
+          [{ id: 5, name: 'Garden Retreat', city: 'Jaipur', featured: true }, { ...spa, featured: false }];
+        return route.fulfill({ json: { content: rows, page: 0, totalElements: rows.length, totalPages: 1 } });
       }
-      case '/api/spas/search': return route.fulfill({ json: { content: [spa], page: 0, totalElements: 1, totalPages: 1 } });
       case '/api/admin/featured-spas/3':
         expect(route.request().method()).toBe('PUT');
         expect(route.request().postDataJSON().city).toBe('Pune');
@@ -31,34 +32,50 @@ async function fixtures(page: Page, roles: string[] = []) {
   return requestedCities;
 }
 
-test('unknown city has no nationwide fallback and visitors can switch cities', async ({ page }) => {
-  const requests = await fixtures(page);
+test('a visitor without location sees real featured cards without entering a city', async ({ page }) => {
+  await fixtures(page);
   await page.goto('/');
-  await expect(page.getByText('Choose your city to see its featured spas.')).toBeVisible();
-  expect(requests).toEqual([]);
-  await page.getByLabel('Featured city').fill('Pune');
-  await page.getByRole('button', { name: 'Show spas', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Lotus Spa' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Browse all spas in Pune' })).toHaveAttribute('href', '/spas?city=Pune');
-  await page.getByLabel('Featured city').fill('Kanpur');
-  await page.getByRole('button', { name: 'Show spas', exact: true }).click();
-  await expect(page.getByText('No spas are featured in Kanpur yet.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Lotus Spa' })).toHaveCount(0);
+  const section = page.locator('section[aria-labelledby=featured-heading]');
+  await expect(section.getByRole('heading', { name: 'Featured spas across India' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Garden Retreat' })).toBeVisible();
+  await expect(section.locator('article')).toHaveCount(1);
+  await expect(section.locator('form, input')).toHaveCount(0);
 });
 
-test('saved city is available until the guest chooses current location', async ({ page }) => {
+test('registration city is used automatically when live location cannot be resolved', async ({ page }) => {
   await fixtures(page, ['ROLE_USER']);
+  await page.route('**/api/public/discovery/catalogue-city', r => r.fulfill({ json: {city: null} }));
+  await grantTestLocation(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Featured spas in Kanpur' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kanpur Wellness' })).toBeVisible();
+});
+
+async function grantTestLocation(page: Page) {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'prompt' }) } });
+    Object.defineProperty(navigator, 'permissions', { value: { query: async () => ({ state: 'granted' }) } });
     Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (ok: PositionCallback) =>
       ok({ coords: { latitude: 18.5, longitude: 73.8, accuracy: 30 } } as GeolocationPosition) } });
   });
+}
+
+test('granted location automatically overrides the account city and unfeatured local spas are labeled accurately', async ({ page }) => {
+  await fixtures(page, ['ROLE_USER']);
+  await grantTestLocation(page);
   await page.goto('/');
-  await expect(page.getByText('Your saved home city')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Featured spas in Kanpur' })).toBeVisible();
-  await page.getByRole('button', { name: 'Use my location' }).click();
-  await expect(page.getByText('Based on your current location')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Featured spas in Pune' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Explore spas in Pune' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Lotus Spa' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Browse all spas in Pune' })).toHaveAttribute('href', '/spas?city=Pune');
+});
+
+test('a city with no listings falls back to featured spas across India', async ({ page }) => {
+  await fixtures(page, ['ROLE_USER']);
+  await page.route('**/api/spas/search?*city=Kanpur*', r => r.fulfill({ json: {content: []} }));
+  const localResponse = page.waitForResponse(r => new URL(r.url()).searchParams.get('city') === 'Kanpur');
+  await page.goto('/');
+  await localResponse;
+  await expect(page.getByRole('heading', { name: 'Featured spas across India' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Garden Retreat' })).toBeVisible();
 });
 
 test('admin can feature and unfeature a spa from the city list', async ({ page }) => {

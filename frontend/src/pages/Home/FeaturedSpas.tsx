@@ -1,93 +1,91 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import client from '../../api/client';
 import { getAccount } from '../../api/accountApi';
-import { getFeaturedSpas } from '../../api/spaApi';
-import Button from '../../components/common/Button';
-import Input from '../../components/common/Input';
+import { searchSpas } from '../../api/spaApi';
 import SpaCard from '../../components/spa/SpaCard';
-import { useSearchOptions } from '../../components/spa/CatalogueSearch';
+
+function useDetectedCity() {
+  const [city, setCity] = useState('');
+  useEffect(() => {
+    let active = true;
+    let permission: PermissionStatus | undefined;
+    let lookup: AbortController | undefined;
+
+    function syncLocation() {
+      lookup?.abort();
+      if (permission?.state !== 'granted') {
+        setCity('');
+        return;
+      }
+      const request = new AbortController();
+      lookup = request;
+      navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+        if (request.signal.aborted || coords.accuracy > 3000) return;
+        try {
+          const { data } = await client.post<{ city: string | null }>(
+            '/api/public/discovery/catalogue-city',
+            { latitude: coords.latitude, longitude: coords.longitude },
+            { signal: request.signal }
+          );
+          if (!request.signal.aborted) setCity(data.city?.trim() || '');
+        } catch { /* The account city or the general selection is already on screen. */ }
+      }, () => {}, { maximumAge: 60000, timeout: 8000 });
+    }
+
+    if (navigator.geolocation && navigator.permissions) {
+      void navigator.permissions.query({ name: 'geolocation' }).then(status => {
+        if (!active) return;
+        permission = status;
+        status.addEventListener?.('change', syncLocation);
+        syncLocation();
+      }).catch(() => {});
+    }
+    return () => {
+      active = false;
+      lookup?.abort();
+      permission?.removeEventListener?.('change', syncLocation);
+    };
+  }, []);
+  return city;
+}
+
+async function homepageSpas(city: string) {
+  // The catalogue orders featured listings first, so even a city with a single pick
+  // shows only that pick. Ordinary listings are used only if there are no picks.
+  let scope = city;
+  let spas = await searchSpas({ city: scope || undefined, sort: 'featured', size: 6 });
+  if (scope && !spas.length) {
+    scope = '';
+    spas = await searchSpas({ sort: 'featured', size: 6 });
+  }
+  const featured = spas.filter(spa => spa.featured);
+  return { scope, featured: featured.length > 0, spas: featured.length ? featured : spas };
+}
 
 export default function FeaturedSpas({ userId }: { userId?: string }) {
-  const cityKey = 'nirvana.featuredCity.' + (userId || 'guest');
-  const [chosen, setChosen] = useState(() => {
-    try { return sessionStorage.getItem(cityKey) || ''; } catch { return ''; }
-  });
-  const [detected, setDetected] = useState('');
-  const [draft, setDraft] = useState('');
-  const [locating, setLocating] = useState(false);
-  const [notice, setNotice] = useState('');
-  const attempt = useRef(0);
-  const initialCity = useRef(chosen);
+  const detected = useDetectedCity();
   const account = useQuery({ queryKey: ['featured-home-city', userId], enabled: !!userId,
-    queryFn: async () => (await getAccount()).homeCity || '' });
-  const city = chosen || detected || account.data || '';
-  const options = useSearchOptions();
-  const results = useQuery({ queryKey: ['featured-spas', city], enabled: !!city, queryFn: () => getFeaturedSpas(city) });
-
-  const locate = useCallback(() => {
-    const id = ++attempt.current;
-    const finish = (value?: string) => {
-      if (attempt.current !== id) return;
-      setDetected(value || '');
-      setLocating(false);
-      setNotice(value ? '' : 'We couldn’t identify your current city. You can choose it below.');
-    };
-    setChosen('');
-    try { sessionStorage.removeItem(cityKey); } catch { /* Storage is optional. */ }
-    setNotice('');
-    if (!navigator.geolocation) { finish(); return; }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
-      if (attempt.current !== id) return;
-      if (coords.accuracy > 1500) { finish(); return; }
-      try {
-        const { data } = await client.post<{ city: string | null }>('/api/public/discovery/catalogue-city',
-          { latitude: coords.latitude, longitude: coords.longitude });
-        finish(data.city || undefined);
-      } catch { finish(); }
-    }, () => finish(), { maximumAge: 60_000, timeout: 8000 });
-  }, [cityKey]);
-
-  useEffect(() => {
-    const id = attempt.current;
-    if (initialCity.current) return () => { attempt.current++; };
-    void navigator.permissions?.query({ name: 'geolocation' }).then(p => {
-      if (id === attempt.current && p.state === 'granted') locate();
-    }).catch(() => {});
-    return () => { attempt.current++; };
-  }, [locate]);
+    queryFn: async () => (await getAccount()).homeCity?.trim() || '' });
+  const city = detected || account.data || '';
+  const results = useQuery({ queryKey: ['featured-spas', city], queryFn: () => homepageSpas(city),
+    placeholderData: keepPreviousData, staleTime: 60000 });
+  const picks = results.data;
+  const scope = picks?.scope;
+  const title = picks?.featured === false ? 'Explore spas' : 'Featured spas';
 
   return <section className="mt-12 space-y-5" aria-labelledby="featured-heading">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h2 id="featured-heading" className="text-2xl font-semibold">Featured spas{city && ` in ${city}`}</h2>
-        {city && <p className="text-sm text-slate-600">{chosen ? 'Selected city' : detected ? 'Based on your current location' : 'Your saved home city'}</p>}
-      </div>
-      {city && <Link className="font-semibold underline" to={'/spas?' + new URLSearchParams({ city })}>Browse all spas in {city}</Link>}
+      <h2 id="featured-heading" className="text-2xl font-semibold">
+        {title}{scope ? ` in ${scope}` : picks ? ' across India' : ''}
+      </h2>
+      <Link className="font-semibold underline" to={scope ? '/spas?' + new URLSearchParams({ city: scope }) : '/spas'}>
+        {scope ? `Browse all spas in ${scope}` : 'Browse all spas'}
+      </Link>
     </div>
-    <form className="grid items-end gap-3 sm:grid-cols-[minmax(12rem,20rem)_auto_auto] sm:justify-start" onSubmit={e => {
-      e.preventDefault();
-      if (!draft.trim()) return;
-      attempt.current++;
-      setLocating(false); setNotice(''); setChosen(draft.trim());
-      try { sessionStorage.setItem(cityKey, draft.trim()); } catch { /* Storage is optional. */ }
-    }}>
-      <Input label="Featured city" value={draft} list="featured-city-options" maxLength={100} required
-        placeholder={city || 'Enter city'} onChange={e => setDraft(e.target.value)} />
-      <datalist id="featured-city-options">{Array.isArray(options.data?.cities) && options.data.cities.map(c =>
-        <option key={c.name} value={c.name} />)}</datalist>
-      <Button type="submit">Show spas</Button>
-      <Button type="button" variant="secondary" disabled={locating} onClick={locate}>
-        {locating ? 'Finding your city…' : 'Use my location'}
-      </Button>
-    </form>
-    {notice && <p role="status">{notice}</p>}
-    {!city ? <p>Choose your city to see its featured spas.</p> :
-      results.isError ? <p role="alert">Featured spas could not be loaded. <button className="underline" onClick={() => void results.refetch()}>Retry</button></p> :
-      results.isPending ? <p role="status">Loading featured spas…</p> :
-      results.data.length ? <div className="grid gap-6 md:grid-cols-3">{results.data.map(spa => <SpaCard key={spa.id} spa={spa} />)}</div> :
-      <p role="status">No spas are featured in {city} yet.</p>}
+    {picks?.spas.length ? <div className="grid gap-6 md:grid-cols-3">{picks.spas.map(spa => <SpaCard key={spa.id} spa={spa} />)}</div> :
+      results.isError ? <p role="alert">Spa listings could not be loaded. <button className="underline" onClick={() => void results.refetch()}>Retry</button></p> :
+      results.isPending ? <p role="status">Loading spas…</p> : <p>No spas are listed yet.</p>}
   </section>;
 }
