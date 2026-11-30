@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -98,16 +99,20 @@ public class GoogleDataJob implements DisposableBean {
      * just the cities asked for, and stops once they are done; if the all-cities run is going, the
      * city jumps the queue. {@code again} searches a city already done once more, for spas opened since.
      */
+    @Transactional
     public LeadHarvester.Imported importCity(String name, Double radiusKm, Double areaKm, boolean details, boolean again,
-                                             Integer creditFloor, Boolean autoOnboard) {
+                                             Integer creditFloor, Boolean autoOnboard, Integer expectedPages) {
         if (!scrapeDo.configured()) throw new IllegalStateException("Set SCRAPEDO_TOKEN on the server first.");
-        if (again) harvester.searchAgain(name);
-        LeadHarvester.Imported imported = harvester.importCity(name, radiusKm, areaKm, details);
+        LeadHarvester.Imported imported = harvester.importCity(name, radiusKm, areaKm, details, again, expectedPages);
         jdbc.update("""
                 UPDATE google_data_job SET scope = CASE WHEN running=1 THEN scope ELSE 'SELECTED' END, running=1, stopped_reason=NULL,
                        credit_floor=COALESCE(?,credit_floor), auto_onboard=COALESCE(?,auto_onboard), updated_at=? WHERE id=1""",
                 creditFloor, autoOnboard, now());
         return imported;
+    }
+
+    public LeadHarvester.Preview preview(String name, Double radiusKm, Double areaKm, boolean again) {
+        return harvester.preview(name, radiusKm, areaKm, again);
     }
 
     public java.util.List<LeadHarvester.CityProgress> cities() {

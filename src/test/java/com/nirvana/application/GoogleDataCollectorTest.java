@@ -223,41 +223,88 @@ class GoogleDataCollectorTest {
                 .with(authentication(new UsernamePasswordAuthenticationToken(guest, null, guest.getAuthorities())))).andReturn().getResponse().getStatus());
     }
 
-    @Test void aCityChosenByAnotherNameIsDividedIntoAreasAndGoesFirst() {
+    @Test void aliasPreviewMatchesOnlyTheRequestedQueueAndKeepsTheJobPaused() throws Exception {
         harvester.plan();
-        var imported = harvester.importCity("  gurgaon ", null, 2.0, true);
-        assertEquals("Gurugram", imported.name());
-        assertTrue(imported.listed());
-        assertTrue(imported.areas() > 60, "2 km areas over Gurugram: " + imported.areas());
-        // Where a 2 km area's centre is a 4 km one's, that page is already listed and is only moved up.
-        assertTrue(imported.pagesAdded() > imported.areas());
-        assertEquals(imported.pagesAdded(), jdbc.queryForObject(
-                "SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND zoom=15 AND priority=?", Integer.class, imported.priority()));
-        // Its all-cities pages still waiting are moved up too.
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND status='PENDING' AND priority=0", Integer.class));
-        var next = harvester.pending(30, false);
-        assertTrue(next.stream().allMatch(p -> p.city().equals("Gurugram")), "the chosen city is searched before the rest");
-        assertTrue(harvester.pending(100000, true).stream().allMatch(p -> p.priority() > 0), "a city-only run leaves the rest out");
+        jdbc.update("UPDATE google_data_job SET running=0 WHERE id=1");
+        String request = "{\"city\":\" Gurgaon \",\"areaKm\":4}";
+        int before = calls.get();
+        var response = mvc.perform(post("/api/admin/google-data/preview").with(authentication(ADMIN))
+                .contentType("application/json").content(request)).andReturn().getResponse();
+        assertEquals(200, response.getStatus());
+        var preset = json.readTree(response.getContentAsString());
+        assertEquals("Gurugram", preset.get("name").asText());
+        assertEquals(10, preset.get("radiusKm").asInt());
+        assertEquals(58, preset.get("pagesQueued").asInt());
+        var small = harvester.preview("Gurgaon", 1d, 4d, false);
+        assertEquals(2, small.pagesQueued());
+        var imported = harvester.importCity("Gurgaon", 1d, 4d, false, false, small.pagesQueued());
+        var selected = harvester.pending(1000, true);
+        assertEquals(small.pagesQueued(), imported.pagesQueued());
+        assertEquals(2, selected.size());
+        assertTrue(selected.stream().allMatch(p -> p.city().equals("Gurugram") && p.lat() == 28.4595 && p.lng() == 77.0466));
+        assertEquals(56, jdbc.queryForObject("SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND priority=0", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT running FROM google_data_job WHERE id=1", Integer.class));
+        assertEquals(before, calls.get());
+    }
 
-        assertThrows(IllegalArgumentException.class, () -> harvester.importCity("Gurugram", null, 5.0, true));
-        assertThrows(IllegalArgumentException.class, () -> harvester.importCity("Gurugram", 80.0, 4.0, true));
+    @Test void denseImportAddsCloserZoomAtPreviouslyCompletedCentres() {
+        harvester.plan();
+        jdbc.update("UPDATE lead_harvest_page SET status='DONE' WHERE city='Gurugram'");
+        assertEquals(0, harvester.preview("Gurgaon", 1d, 4d, false).pagesQueued());
+        var dense = harvester.preview("Gurgaon", 1d, 2d, false);
+        var imported = harvester.importCity("Gurugram", 1d, 2d, false, false, dense.pagesQueued());
+        assertEquals(dense.pagesQueued(), imported.pagesAdded());
+        assertEquals(2, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND latitude=28.4595 AND longitude=77.0466
+                AND effective_zoom=15 AND status='PENDING' AND priority>0""", Integer.class));
+        assertEquals(2, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND latitude=28.4595 AND longitude=77.0466
+                AND effective_zoom=14 AND status='DONE'""", Integer.class));
+    }
+
+    @Test void rejectedRescanPreservesQueueAndValidRescanOnlyResetsItsOwnPages() throws Exception {
+        harvester.plan();
+        jdbc.update("UPDATE lead_harvest_page SET status='DONE', attempts=1 WHERE city='Gurugram'");
+        jdbc.update("""
+                INSERT INTO lead_harvest_page(city,keyword,latitude,longitude,page_start,status,attempts,created_at)
+                VALUES ('Gurugram','spa',28.4595,77.0466,20,'PENDING',0,UTC_TIMESTAMP(6)),
+                       ('Gurugram','spa',28.55,77.04,20,'DONE',2,UTC_TIMESTAMP(6))""");
+        String snapshot = "SELECT id,status,attempts,priority FROM lead_harvest_page WHERE city='Gurugram' ORDER BY id";
+        var original = jdbc.queryForList(snapshot);
+        for (var invalid : List.of(Map.entry("80", 400), Map.entry("1", 409))) {
+            String body = "{\"city\":\"Gurgaon\",\"again\":true,\"expectedPages\":999,\"radiusKm\":" + invalid.getKey() + "}";
+            var res = mvc.perform(post("/api/admin/google-data/import").with(authentication(ADMIN))
+                    .contentType("application/json").content(body)).andReturn().getResponse();
+            assertEquals(invalid.getValue(), res.getStatus());
+            assertEquals(original, jdbc.queryForList(snapshot));
+        }
+        assertEquals(1, harvester.preview("Gurgaon", 1d, 4d, false).pagesQueued(), "existing continuation");
+        var rescan = harvester.preview("Gurgaon", 1d, 4d, true);
+        assertEquals(2, rescan.pagesQueued());
+        harvester.importCity("Gurgaon", 1d, 4d, false, true, rescan.pagesQueued());
+        assertEquals(2, harvester.pending(100, true).size());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND page_start=20 AND status='DONE' AND attempts=2", Integer.class));
     }
 
     @Test void anyPlaceCanBeImportedAndIsFoundOnTheMapOnce() throws Exception {
         jdbc.update("DELETE FROM lead_harvest_city WHERE name='Fixture Nagar'");
         int before = calls.get();
+        var customPreview = harvester.preview("Fixture Nagar", 3d, 3d, false);
+        assertTrue(customPreview.needsLookup());
+        assertEquals(before, calls.get());
         var res = mvc.perform(post("/api/admin/google-data/import").with(authentication(ADMIN)).contentType("application/json")
                 .content("{\"city\": \"Fixture Nagar\", \"radiusKm\": 3, \"areaKm\": 3}")).andReturn().getResponse();
         assertEquals(200, res.getStatus(), res.getContentAsString());
         assertEquals(1, calls.get() - before, "one search finds where the place is");
         JsonNode body = json.readTree(res.getContentAsString());
         assertFalse(body.get("listed").asBoolean());
+        assertEquals(customPreview.pagesQueued(), body.get("pagesQueued").asInt());
         assertEquals(26.92, body.get("lat").asDouble(), 0.02);
         assertEquals(1, jdbc.queryForObject("SELECT running FROM google_data_job WHERE id=1", Integer.class));
 
         // Importing it again doesn't pay to find it again.
         before = calls.get();
-        harvester.importCity("Fixture Nagar", null, 4.0, true);
+        harvester.importCity("Fixture Nagar", null, 4.0, true, false, null);
         assertEquals(0, calls.get() - before);
 
         JsonNode cities = json.readTree(mvc.perform(get("/api/admin/google-data/cities").with(authentication(ADMIN)))

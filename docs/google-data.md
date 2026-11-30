@@ -43,9 +43,14 @@ Pondicherry) or any place, like "Sector 29, Gurugram" or "Kasol". Then choose:
   place defaults to 5 km (up to 30).
 - **Then collect Google details and reviews** for the spas there (30 credits a spa).
 
-The page shows how many areas and searches that makes, and roughly what it costs, before you press
-**Import**. A place not on the list is found on Google Maps first, with one search (10 credits),
-and is remembered after that.
+**Preview searches** shows the server's canonical city, actual radius, areas, queued searches and their
+credit cost. Previewing makes no provider calls and writes no data. **Confirm import** applies the
+same plan; if the count changed, preview it again. An unknown place costs one additional lookup
+(10 credits) on confirmation. Later pagination and optional spa details can cost extra.
+
+Only matching grid points, keywords and map zoom are promoted. An ordinary import skips completed
+searches and resumes matching pending pages. **Search again** resets just the matching first pages
+and rediscovers their continuation pages. Searches outside the selected footprint keep their progress.
 
 The city goes to the front of the queue. If the collector is stopped, it runs only the cities you
 imported, collects their spas' details if asked, and stops. If **Search all cities** is running,

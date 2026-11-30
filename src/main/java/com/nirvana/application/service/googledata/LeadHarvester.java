@@ -7,6 +7,7 @@ import com.nirvana.application.service.SpaLeadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,6 +16,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -177,13 +179,15 @@ public class LeadHarvester {
     }
 
     /** Smaller areas are searched with the map zoomed in further, so each search stays inside its area. */
-    static Integer zoomFor(double stepKm) {
-        return stepKm <= 2.5 ? 15 : null;
+    static int zoomFor(double stepKm) {
+        return stepKm <= 2.5 ? 15 : ZOOM;
     }
 
     private static final String INSERT_PAGE = """
-            INSERT IGNORE INTO lead_harvest_page (city, keyword, latitude, longitude, page_start, priority, zoom, status, attempts, created_at)
+            INSERT INTO lead_harvest_page (city, keyword, latitude, longitude, page_start, priority, zoom, status, attempts, created_at)
             VALUES (?,?,?,?,?,?,?, 'PENDING', 0, ?)""";
+
+    private static final String INSERT_IF_MISSING = INSERT_PAGE.replace("INSERT INTO", "INSERT IGNORE INTO");
 
     /** Lists every city's first pages for the all-cities run; pages already listed are left as they are. */
     public int plan() {
@@ -201,13 +205,13 @@ public class LeadHarvester {
     private int insertPages(List<Object[]> rows) {
         String count = "SELECT COUNT(*) FROM lead_harvest_page";
         Integer before = jdbc.queryForObject(count, Integer.class);
-        jdbc.batchUpdate(INSERT_PAGE, rows);
+        jdbc.batchUpdate(INSERT_IF_MISSING, rows);
         Integer after = jdbc.queryForObject(count, Integer.class);
         return (after == null ? 0 : after) - (before == null ? 0 : before);
     }
 
     private int addPage(String city, String keyword, double lat, double lng, int start, int priority, Integer zoom) {
-        return jdbc.update(INSERT_PAGE, city, keyword, coord(lat), coord(lng), start, priority, zoom, now());
+        return jdbc.update(INSERT_IF_MISSING, city, keyword, coord(lat), coord(lng), start, priority, zoom, now());
     }
 
     /** A city or place an admin chose to import, and how it was divided. */
@@ -221,50 +225,85 @@ public class LeadHarvester {
         return CITIES.stream().filter(c -> c.name().equalsIgnoreCase(canonical)).findFirst();
     }
 
-    /**
-     * Puts one city or place at the front of the queue: divides it into areas {@code areaKm} across,
-     * lists a "spa" and a "massage" search for each area, and moves any of its pages still waiting
-     * ahead of the all-cities run. A place not on the list is found on Google Maps first (one call).
-     */
-    public Imported importCity(String name, Double radiusKm, Double areaKm, boolean details) {
+    /** Only queued work is charged. Later pagination and optional spa details are additional. */
+    public record Preview(String name, double radiusKm, double areaKm, int areas, int pagesQueued, boolean needsLookup) {}
+
+    private record Search(BigDecimal latitude, BigDecimal longitude, String keyword) {}
+    private record Plan(City city, boolean listed, boolean needsLookup, double area, int areas,
+                        List<Search> missing, List<Long> waiting, List<Long> oldContinuations) {
+        int queued() { return missing.size() + waiting.size(); }
+    }
+
+    public Preview preview(String name, Double radiusKm, Double areaKm, boolean again) {
+        Plan plan = prepare(name, radiusKm, areaKm, again, false);
+        return new Preview(plan.city().name(), plan.city().radiusKm(), plan.area(), plan.areas(), plan.queued(), plan.needsLookup());
+    }
+
+    private Plan prepare(String name, Double radiusKm, Double areaKm, boolean again, boolean apply) {
         String typed = clean(name);
         if (typed.isEmpty() || typed.length() > 100) throw new IllegalArgumentException("Enter a city or area, up to 100 letters.");
         double area = areaKm == null ? STEP_KM : areaKm;
         if (!AREA_SIZES.contains(area)) throw new IllegalArgumentException("Area size must be 2, 3 or 4 km.");
-        if (radiusKm != null && (radiusKm < 1 || radiusKm > MAX_RADIUS_KM)) throw new IllegalArgumentException("Search between 1 and 30 km out.");
+        if (radiusKm != null && (!Double.isFinite(radiusKm) || radiusKm < 1 || radiusKm > MAX_RADIUS_KM))
+            throw new IllegalArgumentException("Search between 1 and 30 km out.");
 
-        City city = listed(typed).orElse(null);
-        boolean onList = city != null;
-        if (city == null) city = known(typed).orElse(null);
-        if (city == null) city = locate(typed);
+        Optional<City> preset = listed(typed);
+        City city = preset.or(() -> known(typed)).orElse(null);
+        boolean needsLookup = city == null;
+        // A new place has no saved grid. Its preview needs only the radius to count search points.
+        if (needsLookup) city = apply ? locate(typed) : new City(typed, 0, 0, 0, DEFAULT_PLACE_RADIUS_KM);
         if (radiusKm != null) city = new City(city.name(), city.tier(), city.lat(), city.lng(), radiusKm);
 
+        var points = grid(city, area);
+        var footprint = new LinkedHashSet<Search>();
+        for (double[] point : points) {
+            for (String keyword : KEYWORDS) footprint.add(new Search(coord(point[0]), coord(point[1]), keyword));
+        }
+        var missing = new LinkedHashSet<>(footprint);
+        List<Long> waiting = new ArrayList<>(), oldContinuations = new ArrayList<>();
+        if (apply || !needsLookup) {
+            String sql = """
+                    SELECT id, latitude, longitude, keyword, page_start, status, attempts
+                      FROM lead_harvest_page WHERE city=? AND effective_zoom=?
+                    """ + (apply ? " FOR UPDATE" : "");
+            jdbc.query(sql, (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                Search key = new Search(rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getString(4));
+                if (!footprint.contains(key)) return;
+                boolean first = rs.getInt(5) == 0;
+                if (first) missing.remove(key);
+                if (again && !first) oldContinuations.add(rs.getLong(1));
+                else if (again || ("PENDING".equals(rs.getString(6)) && rs.getInt(7) < MAX_ATTEMPTS)) waiting.add(rs.getLong(1));
+            }, city.name(), zoomFor(area));
+        }
+        return new Plan(city, preset.isPresent(), needsLookup, area, points.size(), List.copyOf(missing), waiting, oldContinuations);
+    }
+
+    @Transactional
+    public Imported importCity(String name, Double radiusKm, Double areaKm, boolean details, boolean again, Integer expectedPages) {
+        // Serialize import priorities and the job update made by the caller in this transaction.
+        jdbc.queryForObject("SELECT id FROM google_data_job WHERE id=1 FOR UPDATE", Long.class);
+        Plan plan = prepare(name, radiusKm, areaKm, again, true);
+        if (expectedPages != null && expectedPages != plan.queued())
+            throw new IllegalStateException("The queue has changed. Preview this import again.");
+        City city = plan.city();
         Integer last = jdbc.queryForObject("SELECT MAX(priority) FROM lead_harvest_city", Integer.class);
         int priority = (last == null ? 0 : last) + 1;
+        LocalDateTime at = now();
         jdbc.update("""
                 INSERT INTO lead_harvest_city (name, latitude, longitude, radius_km, area_km, priority, details, requested_at)
                 VALUES (?,?,?,?,?,?,?,?)
                 ON DUPLICATE KEY UPDATE latitude=VALUES(latitude), longitude=VALUES(longitude), radius_km=VALUES(radius_km),
                        area_km=VALUES(area_km), priority=VALUES(priority), details=VALUES(details), requested_at=VALUES(requested_at)""",
-                city.name(), coord(city.lat()), coord(city.lng()), city.radiusKm(), area, priority, details, now());
-
-        List<double[]> points = grid(city, area);
-        Integer zoom = zoomFor(area);
-        List<Object[]> rows = new ArrayList<>();
-        LocalDateTime at = now();
-        for (double[] p : points) {
-            for (String k : KEYWORDS) rows.add(new Object[]{city.name(), k, coord(p[0]), coord(p[1]), 0, priority, zoom, at});
-        }
-        int added = insertPages(rows);
-        int queued = jdbc.update("UPDATE lead_harvest_page SET priority=? WHERE city=? AND status='PENDING'", priority, city.name());
-        return new Imported(city.name(), onList, city.lat(), city.lng(), city.radiusKm(), area, points.size(), added, queued, priority);
-    }
-
-    /** Searches a city's areas again (new spas open all the time): its fetched first pages are fetched afresh. */
-    public int searchAgain(String name) {
-        String city = listed(name).map(City::name).orElse(clean(name));
-        jdbc.update("DELETE FROM lead_harvest_page WHERE city=? AND page_start > 0", city);
-        return jdbc.update("UPDATE lead_harvest_page SET status='PENDING', attempts=0, last_error=NULL WHERE city=?", city);
+                city.name(), coord(city.lat()), coord(city.lng()), city.radiusKm(), plan.area(), priority, details, at);
+        jdbc.batchUpdate("DELETE FROM lead_harvest_page WHERE id=?", plan.oldContinuations().stream().map(id -> new Object[]{id}).toList());
+        String update = again ? "SET priority=?, status='PENDING', attempts=0, last_error=NULL" : "SET priority=?";
+        jdbc.batchUpdate("UPDATE lead_harvest_page " + update + " WHERE id=?",
+                plan.waiting().stream().map(id -> new Object[]{priority, id}).toList());
+        // A concurrent duplicate or a bad row must roll the transaction back, not change the approved count.
+        jdbc.batchUpdate(INSERT_PAGE, plan.missing().stream().map(k -> new Object[]{
+                city.name(), k.keyword(), k.latitude(), k.longitude(), 0, priority, zoomFor(plan.area()), at}).toList());
+        return new Imported(city.name(), plan.listed(), city.lat(), city.lng(), city.radiusKm(), plan.area(), plan.areas(),
+                plan.missing().size(), plan.queued(), priority);
     }
 
     /** A place imported before, so it isn't looked up (and paid for) again. */

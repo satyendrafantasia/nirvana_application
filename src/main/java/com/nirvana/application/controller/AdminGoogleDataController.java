@@ -63,13 +63,22 @@ public class AdminGoogleDataController {
      * reviews there afterwards; {@code again}: search a city already done once more.
      */
     public record ImportRequest(@NotBlank @Size(max = 100) String city, Double radiusKm, Double areaKm, Boolean details, Boolean again,
-                                @Min(0) @Max(10_000_000) Integer creditFloor, Boolean autoOnboard) {}
+                                @Min(0) @Max(10_000_000) Integer creditFloor, Boolean autoOnboard, @Min(0) Integer expectedPages) {}
+
+    @PostMapping("/preview")
+    public LeadHarvester.Preview preview(@RequestBody @Valid ImportRequest body) {
+        try {
+            return job.preview(body.city(), body.radiusKm(), body.areaKm(), Boolean.TRUE.equals(body.again()));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
 
     @PostMapping("/import")
     public LeadHarvester.Imported importCity(@RequestBody @Valid ImportRequest body) {
         try {
             return job.importCity(body.city(), body.radiusKm(), body.areaKm(), !Boolean.FALSE.equals(body.details()),
-                    Boolean.TRUE.equals(body.again()), body.creditFloor(), body.autoOnboard());
+                    Boolean.TRUE.equals(body.again()), body.creditFloor(), body.autoOnboard(), body.expectedPages());
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (IllegalStateException e) {

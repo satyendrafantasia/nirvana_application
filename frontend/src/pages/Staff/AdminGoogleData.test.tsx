@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '../../contexts/AuthContext';
-import AdminGoogleData, { areaCount, type CityProgress, type GoogleDataStatus } from './AdminGoogleData';
+import AdminGoogleData, { type CityProgress, type GoogleDataStatus } from './AdminGoogleData';
 
 const status: GoogleDataStatus = {
   configured: true, running: false, scope: 'ALL', autoOnboard: true, creditFloor: 10000, credits: 200000, stoppedReason: null,
@@ -35,12 +35,6 @@ function render(roles: string[], cities: CityProgress[] = []) {
 }
 
 describe('Google data admin', () => {
-  it('divides a city into the same areas as the server', () => {
-    expect(areaCount(10, 4)).toBe(29);
-    expect(areaCount(10, 2)).toBe(97);
-    expect(areaCount(5, 4)).toBe(9);
-  });
-
   it('is for admins only', () => {
     expect(render(['ROLE_SPA_OWNER'])).toContain('Admin access required');
   });
@@ -54,6 +48,8 @@ describe('Google data admin', () => {
     expect(html).toContain('Import a city or area');
     expect(html).toContain('2 km areas (crowded centres, finds more)');
     expect(html).toContain('Search all cities');
+    expect(html).toContain('Preview searches');
+    expect(html).not.toContain('Confirm import');
     expect(html).toContain('aria-label="Import Gurugram"');
     expect(html).toContain('Not started');
     // A finished city can be searched again; one being imported has no button.

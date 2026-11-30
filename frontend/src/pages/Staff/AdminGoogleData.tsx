@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
@@ -24,15 +24,8 @@ type Imported = { name: string; listed: boolean; radiusKm: number; areaKm: numbe
 const n = (v: number) => new Intl.NumberFormat('en-IN').format(v);
 const pct = (part: number, whole: number) => (whole ? Math.min(100, Math.round((part / whole) * 100)) : 0);
 
-/** How many areas a city is divided into: the same grid the server lays out. */
-export function areaCount(radiusKm: number, areaKm: number) {
-  const steps = Math.ceil(radiusKm / areaKm);
-  let count = 0;
-  for (let i = -steps; i <= steps; i++) {
-    for (let j = -steps; j <= steps; j++) if (Math.hypot(i * areaKm, j * areaKm) <= radiusKm + areaKm / 2) count++;
-  }
-  return count;
-}
+type PlanRequest = { city: string; radiusKm?: number; areaKm: number; again: boolean };
+type Preview = { name: string; radiusKm: number; areaKm: number; areas: number; pagesQueued: number; needsLookup: boolean };
 
 const AREA_SIZES = [
   { km: 4, label: '4 km areas (most cities)' },
@@ -76,6 +69,9 @@ export default function AdminGoogleData() {
   const [radius, setRadius] = useState('');
   const [details, setDetails] = useState(true);
   const [filter, setFilter] = useState('');
+  const previewForm = useRef<HTMLFormElement>(null);
+  const [rescan, setRescan] = useState(false);
+  const [request, setRequest] = useState<PlanRequest | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const status = useQuery({
@@ -99,26 +95,36 @@ export default function AdminGoogleData() {
         : undefined)).data,
     onSuccess: refresh
   });
-  const importCity = useMutation({
-    mutationFn: async ({ city, again }: { city: string; again?: boolean }) => (await client.post<Imported>('/api/admin/google-data/import', {
-      city, areaKm, details, again: again || undefined,
-      radiusKm: radius.trim() ? Number(radius) : undefined,
-      creditFloor: floor.trim() ? Number(floor) : undefined,
-      autoOnboard: autoOnboard ?? undefined
-    })).data,
-    onSuccess: (r) => {
-      setDone(`${r.name}: divided into ${n(r.areas)} areas of ${r.areaKm} km out to ${r.radiusKm} km · `
-        + `${n(r.pagesAdded)} new searches listed${r.pagesQueued > r.pagesAdded ? `, ${n(r.pagesQueued)} waiting searches moved to the front` : ''}.`);
-      setPlace('');
-      refresh();
-    }
+  const preview = useQuery({
+    queryKey: ['google-data', 'import-preview', request],
+    enabled: allowed && request !== null,
+    queryFn: async () => (await client.post<Preview>('/api/admin/google-data/preview', request)).data,
+    retry: false
   });
-
+  const importCity = useMutation({
+    mutationFn: async (plan: PlanRequest & { expectedPages: number }) =>
+      (await client.post<Imported>('/api/admin/google-data/import', {
+        ...plan, details,
+        creditFloor: floor.trim() ? Number(floor) : undefined,
+        autoOnboard: autoOnboard ?? undefined
+      })).data,
+    onSuccess: (r) => {
+      setDone(`${r.name} · ${n(r.pagesQueued)} searches queued for this import.`);
+      setRequest(null);
+      setPlace('');
+      setRescan(false);
+      refresh();
+    },
+    onError: () => { setRequest(null); }
+  });
+  function showPreview(city: string, again = false) {
+    importCity.reset();
+    setDone(null);
+    setPlace(city);
+    setRescan(again);
+    setRequest({ city, again, areaKm, radiusKm: radius.trim() ? Number(radius) : undefined });
+  }
   const list = useMemo(() => cities.data ?? [], [cities.data]);
-  const match = useMemo(() => {
-    const key = place.trim().toLowerCase();
-    return key ? list.find((c) => c.name.toLowerCase() === key) : undefined;
-  }, [list, place]);
   const shown = useMemo(() => {
     const key = filter.trim().toLowerCase();
     return key ? list.filter((c) => c.name.toLowerCase().includes(key)) : list;
@@ -127,9 +133,6 @@ export default function AdminGoogleData() {
   if (!allowed) return <div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-bold">Admin access required</h1></div>;
   const s = status.data;
   const spasLeft = s ? s.spasWithListing - s.spasDone - s.spasNotFound - s.spasFailed : 0;
-  const radiusKm = radius.trim() ? Number(radius) : match?.radiusKm ?? 5;
-  const estimate = radiusKm >= 1 && radiusKm <= 30 ? areaCount(radiusKm, areaKm) : 0;
-
   return (
     <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
       <div>
@@ -175,27 +178,27 @@ export default function AdminGoogleData() {
 
           <section className="card space-y-4 p-5">
             <h2 className="text-lg font-semibold">Import a city or area</h2>
-            <form className="grid gap-3 md:grid-cols-[2fr_1.4fr_1fr_auto] md:items-end"
-              onSubmit={(e) => { e.preventDefault(); if (place.trim()) importCity.mutate({ city: place.trim() }); }}>
+            <form ref={previewForm} className="grid gap-3 md:grid-cols-[2fr_1.4fr_1fr_auto] md:items-end"
+              onSubmit={(e) => { e.preventDefault(); if (place.trim()) showPreview(place.trim(), rescan); }}>
               <label className="text-sm">
                 <span className="block text-slate-600">City or area</span>
                 <input list="google-data-cities" className="w-full rounded-xl border px-3 py-2" placeholder="Rishikesh, or Sector 29, Gurugram"
-                  value={place} onChange={(e) => setPlace(e.target.value)} maxLength={100} />
+                  value={place} onChange={(e) => { setPlace(e.target.value); setRescan(false); setRequest(null); }} maxLength={100} />
                 <datalist id="google-data-cities">{list.map((c) => <option key={c.name} value={c.name} />)}</datalist>
               </label>
               <label className="text-sm">
                 <span className="block text-slate-600">Divide into</span>
-                <select className="w-full rounded-xl border px-3 py-2" value={areaKm} onChange={(e) => setAreaKm(Number(e.target.value))}>
+                <select className="w-full rounded-xl border px-3 py-2" value={areaKm} onChange={(e) => { setAreaKm(Number(e.target.value)); setRequest(null); }}>
                   {AREA_SIZES.map((a) => <option key={a.km} value={a.km}>{a.label}</option>)}
                 </select>
               </label>
               <label className="text-sm">
                 <span className="block text-slate-600">Search out to (km)</span>
                 <input type="number" min={1} max={30} className="w-full rounded-xl border px-3 py-2" value={radius}
-                  placeholder={String(match?.radiusKm ?? 5)} onChange={(e) => setRadius(e.target.value)} />
+                  placeholder="City default" onChange={(e) => { setRadius(e.target.value); setRequest(null); }} />
               </label>
               <Button type="submit" disabled={importCity.isPending || !s.configured || !place.trim()}>
-                {importCity.isPending ? 'Importing…' : 'Import'}
+                Preview searches
               </Button>
             </form>
             <div className="flex flex-wrap gap-x-6 gap-y-2">
@@ -208,12 +211,21 @@ export default function AdminGoogleData() {
                 Then collect Google details and reviews for the spas there (30 credits a spa)
               </label>
             </div>
-            {place.trim() && estimate > 0 && (
-              <p className="text-sm text-slate-600">
-                {match ? match.name : `"${place.trim()}"`}: {n(estimate)} areas of {areaKm} km out to {radiusKm} km, so {n(estimate * 2)} searches
-                to start (about {n(estimate * 20)} credits), plus more pages where an area has over 20 spas.
-                {!match && ' A place not on the list is found on Google Maps first (10 credits).'}
-              </p>
+            {request && preview.isFetching && <p role="status">Checking the search queue…</p>}
+            {request && preview.isError && <p role="alert">{errorMessage(preview.error)}</p>}
+            {request && preview.isSuccess && !preview.isFetching && (
+              <div className="space-y-2">
+                <p role="status">
+                  {preview.data.name} · {n(preview.data.areas)} areas of {preview.data.areaKm} km out to {preview.data.radiusKm} km.
+                  {' '}{n(preview.data.pagesQueued)} searches to queue · {n(preview.data.pagesQueued * 10)} search credits.
+                  {preview.data.needsLookup && ' Locating this place adds 10 credits when you import.'}
+                  {' '}Additional result pages{details ? ' and spa details' : ''} can use more credits.
+                </p>
+                <Button type="button" disabled={importCity.isPending || !s.configured}
+                  onClick={() => importCity.mutate({ ...request, expectedPages: preview.data.pagesQueued })}>
+                  {importCity.isPending ? 'Importing…' : request.again ? 'Confirm search again' : 'Confirm import'}
+                </Button>
+              </div>
             )}
             {importCity.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(importCity.error)}</p>}
             {done && !importCity.isError && <p role="status" className="text-sm text-emerald-800">{done}</p>}
@@ -271,7 +283,7 @@ export default function AdminGoogleData() {
                           {!(c.pagesPending > 0 && c.priority > 0) && (
                             <Button variant="secondary" size="sm" disabled={importCity.isPending || !s.configured}
                               aria-label={`${finished ? 'Search again' : 'Import'} ${c.name}`}
-                              onClick={() => importCity.mutate({ city: c.name, again: finished })}>
+                              onClick={() => { showPreview(c.name, finished); previewForm.current?.querySelector('input')?.focus(); }}>
                               {finished ? 'Search again' : 'Import'}
                             </Button>
                           )}
@@ -283,7 +295,7 @@ export default function AdminGoogleData() {
               </table>
             </div>
             <p className="text-xs text-slate-500">
-              Import on a row uses the area size and options above. Search again looks through a finished city afresh for spas opened since.
+              Select a city to preview its searches. Search again checks the chosen area for newly opened spas.
             </p>
           </section>
         </>
