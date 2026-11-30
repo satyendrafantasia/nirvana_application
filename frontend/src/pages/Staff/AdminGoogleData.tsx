@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
@@ -6,14 +6,46 @@ import { useAuth } from '../../hooks/useAuth';
 import { isAdmin } from '../../auth/roles';
 
 export type GoogleDataStatus = {
-  configured: boolean; running: boolean; autoOnboard: boolean; creditFloor: number; credits?: number | null; stoppedReason?: string | null;
+  configured: boolean; running: boolean; scope?: 'ALL' | 'SELECTED'; autoOnboard: boolean; creditFloor: number;
+  credits?: number | null; stoppedReason?: string | null;
   workers: number; busyWorkers: number; spasOnboarded: number;
   spasWithListing: number; spasDone: number; spasNotFound: number; spasFailed: number; reviewsStored: number;
   pagesPlanned: number; pagesDone: number; pagesFailed: number; leadsCreated: number; leadsTotal: number;
 };
 
+export type CityProgress = {
+  name: string; tier: number; lat: number; lng: number; radiusKm: number; areaKm: number; custom: boolean;
+  pagesPlanned: number; pagesDone: number; pagesFailed: number; pagesPending: number;
+  leadsCreated: number; spasOnboarded: number; spasListed: number; priority: number; details: boolean;
+};
+
+type Imported = { name: string; listed: boolean; radiusKm: number; areaKm: number; areas: number; pagesAdded: number; pagesQueued: number };
+
 const n = (v: number) => new Intl.NumberFormat('en-IN').format(v);
 const pct = (part: number, whole: number) => (whole ? Math.min(100, Math.round((part / whole) * 100)) : 0);
+
+/** How many areas a city is divided into: the same grid the server lays out. */
+export function areaCount(radiusKm: number, areaKm: number) {
+  const steps = Math.ceil(radiusKm / areaKm);
+  let count = 0;
+  for (let i = -steps; i <= steps; i++) {
+    for (let j = -steps; j <= steps; j++) if (Math.hypot(i * areaKm, j * areaKm) <= radiusKm + areaKm / 2) count++;
+  }
+  return count;
+}
+
+const AREA_SIZES = [
+  { km: 4, label: '4 km areas (most cities)' },
+  { km: 3, label: '3 km areas' },
+  { km: 2, label: '2 km areas (crowded centres, finds more)' }
+];
+const TIERS: Record<number, string> = { 0: 'Your place', 1: 'Tier 1', 2: 'Tier 2', 3: 'Holiday town' };
+
+function cityState(c: CityProgress): { label: string; tone: string } {
+  if (!c.pagesPlanned) return { label: 'Not started', tone: 'text-slate-500' };
+  if (c.pagesPending > 0) return c.priority > 0 ? { label: 'Importing', tone: 'text-primary-700' } : { label: 'In the all-cities run', tone: 'text-slate-600' };
+  return { label: 'Done', tone: 'text-emerald-700' };
+}
 
 function Progress({ label, part, whole, detail }: { label: string; part: number; whole: number; detail: string }) {
   const value = pct(part, whole);
@@ -32,38 +64,80 @@ function Progress({ label, part, whole, detail }: { label: string; part: number;
   );
 }
 
-/** Admin › Google data: collect listed spas' reviews and details, then new spa leads by city, through scrape.do. */
+/** Admin › Google data: import spas city by city (or everywhere at once) through scrape.do, then their Google details. */
 export default function AdminGoogleData() {
   const { user } = useAuth();
   const allowed = isAdmin(user?.roles);
   const qc = useQueryClient();
   const [floor, setFloor] = useState('');
   const [autoOnboard, setAutoOnboard] = useState<boolean | null>(null);
+  const [place, setPlace] = useState('');
+  const [areaKm, setAreaKm] = useState(4);
+  const [radius, setRadius] = useState('');
+  const [details, setDetails] = useState(true);
+  const [filter, setFilter] = useState('');
+  const [done, setDone] = useState<string | null>(null);
+
   const status = useQuery({
     queryKey: ['google-data'],
     enabled: allowed,
     queryFn: async () => (await client.get<GoogleDataStatus>('/api/admin/google-data')).data,
     refetchInterval: (q) => (q.state.data?.running ? 5_000 : false)
   });
+  const running = !!status.data?.running;
+  const cities = useQuery({
+    queryKey: ['google-data', 'cities'],
+    enabled: allowed,
+    queryFn: async () => (await client.get<CityProgress[]>('/api/admin/google-data/cities')).data,
+    refetchInterval: running ? 10_000 : false
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['google-data'] });
   const act = useMutation({
     mutationFn: async (what: 'start' | 'pause' | 'retry-failed') =>
       (await client.post('/api/admin/google-data/' + what, what === 'start'
         ? { creditFloor: floor.trim() ? Number(floor) : undefined, autoOnboard: autoOnboard ?? undefined }
         : undefined)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['google-data'] })
+    onSuccess: refresh
   });
+  const importCity = useMutation({
+    mutationFn: async ({ city, again }: { city: string; again?: boolean }) => (await client.post<Imported>('/api/admin/google-data/import', {
+      city, areaKm, details, again: again || undefined,
+      radiusKm: radius.trim() ? Number(radius) : undefined,
+      creditFloor: floor.trim() ? Number(floor) : undefined,
+      autoOnboard: autoOnboard ?? undefined
+    })).data,
+    onSuccess: (r) => {
+      setDone(`${r.name}: divided into ${n(r.areas)} areas of ${r.areaKm} km out to ${r.radiusKm} km · `
+        + `${n(r.pagesAdded)} new searches listed${r.pagesQueued > r.pagesAdded ? `, ${n(r.pagesQueued)} waiting searches moved to the front` : ''}.`);
+      setPlace('');
+      refresh();
+    }
+  });
+
+  const list = useMemo(() => cities.data ?? [], [cities.data]);
+  const match = useMemo(() => {
+    const key = place.trim().toLowerCase();
+    return key ? list.find((c) => c.name.toLowerCase() === key) : undefined;
+  }, [list, place]);
+  const shown = useMemo(() => {
+    const key = filter.trim().toLowerCase();
+    return key ? list.filter((c) => c.name.toLowerCase().includes(key)) : list;
+  }, [list, filter]);
+
   if (!allowed) return <div className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-bold">Admin access required</h1></div>;
   const s = status.data;
   const spasLeft = s ? s.spasWithListing - s.spasDone - s.spasNotFound - s.spasFailed : 0;
+  const radiusKm = radius.trim() ? Number(radius) : match?.radiusKm ?? 5;
+  const estimate = radiusKm >= 1 && radiusKm <= 30 ? areaCount(radiusKm, areaKm) : 0;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 p-4 md:p-8">
+    <div className="mx-auto max-w-5xl space-y-5 p-4 md:p-8">
       <div>
         <h1 className="text-3xl font-bold">Google data</h1>
         <p className="text-slate-600">
-          Finds new spas first: searches 63 tier 1 and tier 2 cities on Google Maps and lists each spa that isn't on
-          Nirvana yet. Then fills in every listed spa's Google details and 40 newest reviews, which spa pages show
-          instead of asking Google every time. Up to 10 requests run at once; each costs 10 scrape.do credits.
+          Finds spas on Google Maps and lists the ones that aren't on Nirvana yet. Import a city or area of your choice: it is divided
+          into small areas and each area is searched for spas and massage places. Or search all {list.length || 150} cities at once.
+          Up to 10 requests run at once; each costs 10 scrape.do credits.
         </p>
       </div>
       {status.isError && <p role="alert">{errorMessage(status.error)}</p>}
@@ -76,47 +150,142 @@ export default function AdminGoogleData() {
         <>
           <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
             <div>
-              <p className="font-semibold">{s.running ? `Collecting… (${s.busyWorkers} of ${s.workers} requests running)` : 'Stopped'}</p>
+              <p className="font-semibold">
+                {s.running
+                  ? `${s.scope === 'SELECTED' ? 'Importing the cities you chose' : 'Searching all cities'}… (${s.busyWorkers} of ${s.workers} requests running)`
+                  : 'Stopped'}
+              </p>
               <p className="text-sm text-slate-600">
                 {s.credits != null ? `${n(s.credits)} credits left this month` : 'Credits unknown'} · stops by itself at {n(s.creditFloor)}
               </p>
               {!s.running && s.stoppedReason && <p className="text-sm text-slate-600">{s.stoppedReason}</p>}
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              {!s.running && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={autoOnboard ?? s.autoOnboard} onChange={(e) => setAutoOnboard(e.target.checked)} />
-                  List new spas straight away
-                </label>
-              )}
-              {!s.running && (
-                <label className="text-sm">
-                  <span className="block text-slate-600">Stop at credits</span>
-                  <input type="number" min={0} step={1000} className="w-32 rounded-xl border px-3 py-2" placeholder={String(s.creditFloor)}
-                    value={floor} onChange={(e) => setFloor(e.target.value)} />
-                </label>
-              )}
+              <label className="text-sm">
+                <span className="block text-slate-600">Stop at credits</span>
+                <input type="number" min={0} step={1000} className="w-32 rounded-xl border px-3 py-2" placeholder={String(s.creditFloor)}
+                  value={floor} onChange={(e) => setFloor(e.target.value)} disabled={s.running} />
+              </label>
               {s.running
                 ? <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate('pause')}>Pause</Button>
-                : <Button disabled={act.isPending || !s.configured} onClick={() => act.mutate('start')}>Start collecting</Button>}
+                : <Button variant="secondary" disabled={act.isPending || !s.configured} onClick={() => act.mutate('start')}>Search all cities</Button>}
             </div>
           </section>
           {act.isError && <p role="alert">{errorMessage(act.error)}</p>}
 
-          <Progress label="1. New spas by city" part={s.pagesDone + s.pagesFailed} whole={s.pagesPlanned}
+          <section className="card space-y-4 p-5">
+            <h2 className="text-lg font-semibold">Import a city or area</h2>
+            <form className="grid gap-3 md:grid-cols-[2fr_1.4fr_1fr_auto] md:items-end"
+              onSubmit={(e) => { e.preventDefault(); if (place.trim()) importCity.mutate({ city: place.trim() }); }}>
+              <label className="text-sm">
+                <span className="block text-slate-600">City or area</span>
+                <input list="google-data-cities" className="w-full rounded-xl border px-3 py-2" placeholder="Rishikesh, or Sector 29, Gurugram"
+                  value={place} onChange={(e) => setPlace(e.target.value)} maxLength={100} />
+                <datalist id="google-data-cities">{list.map((c) => <option key={c.name} value={c.name} />)}</datalist>
+              </label>
+              <label className="text-sm">
+                <span className="block text-slate-600">Divide into</span>
+                <select className="w-full rounded-xl border px-3 py-2" value={areaKm} onChange={(e) => setAreaKm(Number(e.target.value))}>
+                  {AREA_SIZES.map((a) => <option key={a.km} value={a.km}>{a.label}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">
+                <span className="block text-slate-600">Search out to (km)</span>
+                <input type="number" min={1} max={30} className="w-full rounded-xl border px-3 py-2" value={radius}
+                  placeholder={String(match?.radiusKm ?? 5)} onChange={(e) => setRadius(e.target.value)} />
+              </label>
+              <Button type="submit" disabled={importCity.isPending || !s.configured || !place.trim()}>
+                {importCity.isPending ? 'Importing…' : 'Import'}
+              </Button>
+            </form>
+            <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={autoOnboard ?? s.autoOnboard} onChange={(e) => setAutoOnboard(e.target.checked)} />
+                List new spas straight away
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />
+                Then collect Google details and reviews for the spas there (30 credits a spa)
+              </label>
+            </div>
+            {place.trim() && estimate > 0 && (
+              <p className="text-sm text-slate-600">
+                {match ? match.name : `"${place.trim()}"`}: {n(estimate)} areas of {areaKm} km out to {radiusKm} km, so {n(estimate * 2)} searches
+                to start (about {n(estimate * 20)} credits), plus more pages where an area has over 20 spas.
+                {!match && ' A place not on the list is found on Google Maps first (10 credits).'}
+              </p>
+            )}
+            {importCity.isError && <p role="alert" className="text-sm text-red-700">{errorMessage(importCity.error)}</p>}
+            {done && !importCity.isError && <p role="status" className="text-sm text-emerald-800">{done}</p>}
+          </section>
+
+          <Progress label="New spas found" part={s.pagesDone + s.pagesFailed} whole={s.pagesPlanned}
             detail={s.pagesPlanned
-              ? `${n(s.pagesDone)} of ${n(s.pagesPlanned)} search pages fetched · ${n(s.leadsCreated)} new spas found, ${n(s.spasOnboarded)} listed`
-                + ` (${n(s.leadsTotal)} leads in all)` + (s.pagesFailed ? ` · ${n(s.pagesFailed)} pages failed` : '')
-              : 'Planned when you press Start.'} />
-          <Progress label="2. Listed spas: details and reviews" part={s.spasDone + s.spasNotFound + s.spasFailed} whole={s.spasWithListing}
+              ? `${n(s.pagesDone)} of ${n(s.pagesPlanned)} searches done · ${n(s.leadsCreated)} new spas found, ${n(s.spasOnboarded)} listed`
+                + ` (${n(s.leadsTotal)} leads in all)` + (s.pagesFailed ? ` · ${n(s.pagesFailed)} searches failed` : '')
+              : 'Nothing searched yet.'} />
+          <Progress label="Listed spas: details and reviews" part={s.spasDone + s.spasNotFound + s.spasFailed} whole={s.spasWithListing}
             detail={`${n(s.spasDone)} of ${n(s.spasWithListing)} spas done · ${n(s.reviewsStored)} reviews stored`
               + (s.spasNotFound ? ` · ${n(s.spasNotFound)} not on Google any more` : '')
               + (s.spasFailed ? ` · ${n(s.spasFailed)} failed` : '')
               + (spasLeft > 0 ? ` · about ${n(spasLeft * 30)} credits to finish` : '')
-              + ' · starts once every city page is done'} />
+              + ' · starts once the searches are done'} />
           {(s.spasFailed > 0 || s.pagesFailed > 0) && (
             <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate('retry-failed')}>Try failed ones again</Button>
           )}
+
+          <section className="card space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">Cities</h2>
+              <input type="search" aria-label="Filter cities" placeholder="Filter cities" className="rounded-xl border px-3 py-2 text-sm"
+                value={filter} onChange={(e) => setFilter(e.target.value)} />
+            </div>
+            {cities.isError && <p role="alert">{errorMessage(cities.error)}</p>}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="text-slate-600">
+                  <tr>
+                    <th className="py-2 pr-3 font-medium">City</th>
+                    <th className="py-2 pr-3 font-medium">Spas on Nirvana</th>
+                    <th className="py-2 pr-3 font-medium">Searches</th>
+                    <th className="py-2 pr-3 font-medium">New spas</th>
+                    <th className="py-2 pr-3 font-medium">Status</th>
+                    <th className="py-2 font-medium"><span className="sr-only">Action</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((c) => {
+                    const st = cityState(c);
+                    const finished = c.pagesPlanned > 0 && c.pagesPending === 0;
+                    return (
+                      <tr key={c.name} className="border-t">
+                        <td className="py-2 pr-3">
+                          <span className="font-medium">{c.name}</span>
+                          <span className="block text-xs text-slate-500">{TIERS[c.tier] ?? ''} · out to {c.radiusKm} km</span>
+                        </td>
+                        <td className="py-2 pr-3">{n(c.spasListed)}</td>
+                        <td className="py-2 pr-3">{c.pagesPlanned ? `${n(c.pagesDone)} of ${n(c.pagesPlanned)}` : '–'}</td>
+                        <td className="py-2 pr-3">{c.pagesPlanned ? `${n(c.leadsCreated)} found, ${n(c.spasOnboarded)} listed` : '–'}</td>
+                        <td className={`py-2 pr-3 ${st.tone}`}>{st.label}</td>
+                        <td className="py-2 text-right">
+                          {!(c.pagesPending > 0 && c.priority > 0) && (
+                            <Button variant="secondary" size="sm" disabled={importCity.isPending || !s.configured}
+                              aria-label={`${finished ? 'Search again' : 'Import'} ${c.name}`}
+                              onClick={() => importCity.mutate({ city: c.name, again: finished })}>
+                              {finished ? 'Search again' : 'Import'}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-slate-500">
+              Import on a row uses the area size and options above. Search again looks through a finished city afresh for spas opened since.
+            </p>
+          </section>
         </>
       )}
     </div>

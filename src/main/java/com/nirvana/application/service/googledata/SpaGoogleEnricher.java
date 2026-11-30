@@ -43,6 +43,28 @@ public class SpaGoogleEnricher {
                  ORDER BY s.rating_count DESC, s.id LIMIT ?""", Long.class, MAX_ATTEMPTS, limit);
     }
 
+    /** Like {@link #pending(int)}, but only spas within these cities (the ones an admin imported). */
+    public java.util.List<Long> pendingNear(java.util.List<LeadHarvester.City> areas, int limit) {
+        if (areas.isEmpty()) return java.util.List.of();
+        StringBuilder where = new StringBuilder();
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        for (LeadHarvester.City c : areas) {
+            double r = c.radiusKm() + LeadHarvester.STEP_KM / 2;
+            double dLat = r / 111.0, dLng = r / (111.0 * Math.cos(Math.toRadians(c.lat())));
+            where.append(where.length() == 0 ? "" : " OR ").append("(s.latitude BETWEEN ? AND ? AND s.longitude BETWEEN ? AND ?)");
+            args.addAll(java.util.List.of(c.lat() - dLat, c.lat() + dLat, c.lng() - dLng, c.lng() + dLng));
+        }
+        args.add(MAX_ATTEMPTS);
+        args.add(limit);
+        return jdbc.queryForList("""
+                SELECT s.id FROM spa s LEFT JOIN spa_google_profile p ON p.spa_id = s.id
+                 WHERE s.google_place_id IS NOT NULL AND s.google_place_id <> '' AND s.is_active = 1
+                   AND (""" + where + """
+                )
+                   AND (p.spa_id IS NULL OR (p.status = 'PENDING' AND p.attempts < ?))
+                 ORDER BY s.rating_count DESC, s.id LIMIT ?""", Long.class, args.toArray());
+    }
+
     /** Collects one spa. Errors are recorded on its profile; running out of credits is passed on. */
     public void enrich(long spaId) {
         String placeId = jdbc.query("SELECT google_place_id FROM spa WHERE id=?", rs -> rs.next() ? rs.getString(1) : null, spaId);

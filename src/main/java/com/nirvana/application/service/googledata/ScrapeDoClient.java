@@ -95,6 +95,15 @@ public class ScrapeDoClient {
         return get("search", p);
     }
 
+    /** A Google Maps search with no map position: Google picks the place the words name. */
+    public JsonNode search(String query) {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("q", query);
+        p.put("gl", "in");
+        p.put("hl", "en");
+        return get("search", p);
+    }
+
     /** A listing's details by Place ID. */
     public JsonNode place(String placeId) {
         Map<String, String> p = new LinkedHashMap<>();

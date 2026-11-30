@@ -41,8 +41,6 @@ public class GoogleDataJob implements DisposableBean {
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
     private final AtomicInteger active = new AtomicInteger();
     private final AtomicBoolean dispatching = new AtomicBoolean();
-    /** Set once all city pages are planned this run, so planning isn't repeated every few seconds. */
-    private volatile boolean planned;
 
     public GoogleDataJob(ScrapeDoClient scrapeDo, SpaGoogleEnricher enricher, LeadHarvester harvester, JdbcTemplate jdbc,
                          @Value("${scrapedo.workers:10}") int workers) {
@@ -58,13 +56,14 @@ public class GoogleDataJob implements DisposableBean {
         });
     }
 
-    public record Status(boolean configured, boolean running, boolean autoOnboard, int creditFloor, Integer credits,
+    /** {@code scope}: ALL (every city, then every listed spa) or SELECTED (only the cities admins imported). */
+    public record Status(boolean configured, boolean running, String scope, boolean autoOnboard, int creditFloor, Integer credits,
                          String stoppedReason, int workers, int busyWorkers,
                          long spasWithListing, long spasDone, long spasNotFound, long spasFailed, long reviewsStored,
                          long pagesPlanned, long pagesDone, long pagesFailed, long leadsCreated, long spasOnboarded, long leadsTotal) {}
 
     public Status status(boolean askCredits) {
-        Map<String, Object> job = jdbc.queryForMap("SELECT running, auto_onboard, credit_floor, last_credits, stopped_reason FROM google_data_job WHERE id=1");
+        Map<String, Object> job = jdbc.queryForMap("SELECT running, scope, auto_onboard, credit_floor, last_credits, stopped_reason FROM google_data_job WHERE id=1");
         Integer credits = askCredits ? scrapeDo.fetchRemainingCredits() : scrapeDo.remainingCredits();
         if (credits == null && job.get("last_credits") != null) credits = ((Number) job.get("last_credits")).intValue();
         Map<String, Object> spas = jdbc.queryForMap("""
@@ -75,7 +74,7 @@ public class GoogleDataJob implements DisposableBean {
         Map<String, Object> pages = jdbc.queryForMap("""
                 SELECT COUNT(*) AS planned, SUM(status='DONE') AS done, SUM(status='FAILED') AS failed,
                        COALESCE(SUM(leads_created),0) AS leads, COALESCE(SUM(spas_onboarded),0) AS listed FROM lead_harvest_page""");
-        return new Status(scrapeDo.configured(), bool(job.get("running")), bool(job.get("auto_onboard")),
+        return new Status(scrapeDo.configured(), bool(job.get("running")), (String) job.get("scope"), bool(job.get("auto_onboard")),
                 num(job.get("credit_floor")).intValue(), credits, (String) job.get("stopped_reason"), workers, active.get(),
                 num(spas.get("listed")).longValue(), num(spas.get("done")).longValue(), num(spas.get("nf")).longValue(),
                 num(spas.get("failed")).longValue(),
@@ -85,12 +84,34 @@ public class GoogleDataJob implements DisposableBean {
                 jdbc.queryForObject("SELECT COUNT(*) FROM spa_lead", Long.class));
     }
 
+    /** The all-cities run: every city on the list, then every listed spa's details and reviews. */
     public void start(Integer creditFloor, Boolean autoOnboard) {
         if (!scrapeDo.configured()) throw new IllegalStateException("Set SCRAPEDO_TOKEN on the server first.");
-        planned = false;
+        harvester.plan();
         jdbc.update("""
-                UPDATE google_data_job SET running=1, stopped_reason=NULL, credit_floor=COALESCE(?,credit_floor),
+                UPDATE google_data_job SET running=1, scope='ALL', stopped_reason=NULL, credit_floor=COALESCE(?,credit_floor),
                        auto_onboard=COALESCE(?,auto_onboard), updated_at=? WHERE id=1""", creditFloor, autoOnboard, now());
+    }
+
+    /**
+     * Imports one city or place ahead of everything else. If the collector is stopped it starts on
+     * just the cities asked for, and stops once they are done; if the all-cities run is going, the
+     * city jumps the queue. {@code again} searches a city already done once more, for spas opened since.
+     */
+    public LeadHarvester.Imported importCity(String name, Double radiusKm, Double areaKm, boolean details, boolean again,
+                                             Integer creditFloor, Boolean autoOnboard) {
+        if (!scrapeDo.configured()) throw new IllegalStateException("Set SCRAPEDO_TOKEN on the server first.");
+        if (again) harvester.searchAgain(name);
+        LeadHarvester.Imported imported = harvester.importCity(name, radiusKm, areaKm, details);
+        jdbc.update("""
+                UPDATE google_data_job SET scope = CASE WHEN running=1 THEN scope ELSE 'SELECTED' END, running=1, stopped_reason=NULL,
+                       credit_floor=COALESCE(?,credit_floor), auto_onboard=COALESCE(?,auto_onboard), updated_at=? WHERE id=1""",
+                creditFloor, autoOnboard, now());
+        return imported;
+    }
+
+    public java.util.List<LeadHarvester.CityProgress> cities() {
+        return harvester.cities();
     }
 
     public void pause() {
@@ -113,7 +134,7 @@ public class GoogleDataJob implements DisposableBean {
     public void dispatch() {
         if (!dispatching.compareAndSet(false, true)) return;
         try {
-            Map<String, Object> job = jdbc.queryForMap("SELECT running, auto_onboard, credit_floor FROM google_data_job WHERE id=1");
+            Map<String, Object> job = jdbc.queryForMap("SELECT running, scope, auto_onboard, credit_floor FROM google_data_job WHERE id=1");
             if (!bool(job.get("running"))) return;
             if (!scrapeDo.configured()) { stop("SCRAPEDO_TOKEN is not set on the server."); return; }
             int floor = num(job.get("credit_floor")).intValue();
@@ -121,30 +142,37 @@ public class GoogleDataJob implements DisposableBean {
             if (credits == null) credits = scrapeDo.fetchRemainingCredits();
             if (credits != null && credits <= floor) { stop("Stopped at the credit floor (" + credits + " credits left)."); return; }
             boolean onboard = bool(job.get("auto_onboard"));
+            boolean selected = "SELECTED".equals(job.get("scope"));
 
             int free = workers - active.get();
             if (free <= 0) return;
-            // New spas first: city search pages.
-            if (!planned) { harvester.plan(); planned = true; }
-            for (var page : harvester.pending(free + inFlight.size())) {
+            // New spas first: city search pages, the cities admins imported ahead of the rest.
+            for (var page : harvester.pending(free + inFlight.size(), selected)) {
                 if (free <= 0) break;
                 if (submit("page:" + page.id(), () -> harvester.fetch(page, onboard))) free--;
             }
             // Then fill in listed spas' details and reviews, only once no city page is left.
-            if (free > 0 && harvester.pending(1).isEmpty() && noPagesInFlight()) {
-                for (Long spaId : enricher.pending(free + inFlight.size())) {
+            boolean pagesLeft = !harvester.pending(1, selected).isEmpty() || !noPagesInFlight();
+            if (free > 0 && !pagesLeft) {
+                for (Long spaId : spasToDetail(selected, free + inFlight.size())) {
                     if (free <= 0) break;
                     if (submit("spa:" + spaId, () -> enricher.enrich(spaId))) free--;
                 }
             }
-            if (active.get() == 0 && inFlight.isEmpty() && harvester.pending(1).isEmpty() && enricher.pending(1).isEmpty()) {
-                stop("Finished: every planned city page and every listed spa is done.");
+            if (active.get() == 0 && inFlight.isEmpty() && !pagesLeft && spasToDetail(selected, 1).isEmpty()) {
+                harvester.detailsDone();
+                stop(selected ? "Finished the cities you imported." : "Finished: every planned city page and every listed spa is done.");
             }
         } catch (RuntimeException e) {
             log.warn("Google data dispatch failed", e);
         } finally {
             dispatching.set(false);
         }
+    }
+
+    /** Spas still to collect: every listed spa, or in a SELECTED run only those in the imported cities. */
+    private java.util.List<Long> spasToDetail(boolean selected, int limit) {
+        return selected ? enricher.pendingNear(harvester.detailAreas(), limit) : enricher.pending(limit);
     }
 
     private boolean noPagesInFlight() {

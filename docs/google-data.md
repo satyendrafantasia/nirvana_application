@@ -3,7 +3,7 @@
 Collects Google Maps data through scrape.do and keeps it in Nirvana's own tables, so spa pages
 stop calling Google Places for every visitor.
 
-1. **New spas first.** About 63 tier 1 and tier 2 cities are covered by a grid of map points 4 km
+1. **New spas first.** 150 cities are covered: 12 tier 1, 106 tier 2 and 32 holiday and wellness towns (Rishikesh, Manali, Munnar, North and South Goa and the like). Each is covered by a grid of map points 4 km
    apart. At each point it searches "spa" and "massage", and fetches a further page only while
    pages come back full. Results that aren't spas (salons, gyms, clinics) are dropped. The rest
    go through the normal lead import, which skips spas already known. With **List new spas
@@ -27,9 +27,34 @@ as it finishes one.
 
 2. Restart the app (`docker compose up -d app`).
 3. Sign in as an admin and open **Admin › Google data collector** (`/admin/google-data`).
-4. Choose whether to **List new spas straight away**, optionally set **Stop at credits**, then press
-   **Start collecting**. The page refreshes every 5 seconds while the collector runs. **Pause** stops it once the requests in flight finish.
-   Restarting the app keeps its place.
+4. Import a city or area (below), or press **Search all cities** for the whole list. The page
+   refreshes while the collector runs. **Pause** stops it once the requests in flight finish.
+   Restarting the app keeps its place. Cities added to the list in a new version are planned the
+   next time **Search all cities** is pressed; pages already fetched are never fetched again.
+
+## Importing one city or area
+
+Under **Import a city or area**, type a city on the list (other names work too: Gurgaon, Bangalore,
+Pondicherry) or any place, like "Sector 29, Gurugram" or "Kasol". Then choose:
+
+- **Divide into:** 4 km areas suit most cities. 2 km areas search a crowded centre more closely, with
+  the map zoomed in, and find spas that a 4 km search would push off its 20 results.
+- **Search out to:** how far from the centre. Cities on the list have their own distance; any other
+  place defaults to 5 km (up to 30).
+- **Then collect Google details and reviews** for the spas there (30 credits a spa).
+
+The page shows how many areas and searches that makes, and roughly what it costs, before you press
+**Import**. A place not on the list is found on Google Maps first, with one search (10 credits),
+and is remembered after that.
+
+The city goes to the front of the queue. If the collector is stopped, it runs only the cities you
+imported, collects their spas' details if asked, and stops. If **Search all cities** is running,
+the city jumps ahead and the all-cities run carries on afterwards. Import several cities and they
+run in the order you asked.
+
+The **Cities** table lists every city and place with the spas Nirvana already lists there, the
+searches done and the new spas found. **Import** on a row uses the options above. **Search again**
+on a finished city searches it afresh for spas opened since.
 
 The integrations page shows whether the token is set. The token is never shown or logged.
 
@@ -41,7 +66,7 @@ Each successful call costs 10 credits; failed calls cost nothing.
 |---|---|---|
 | One listed spa | 3 | 30 |
 | ~4,800 listed spas | ~14,400 | ~144,000 |
-| First search page at every city point (2,414 pages) | 2,414 | ~24,000 |
+| First search page at every city point (3,836 pages) | 3,836 | ~38,000 |
 | Further pages where the first was full | varies | budget ~30,000–60,000 more |
 
 The collector stops by itself when credits left fall to the floor (10,000 by default), so a
@@ -62,6 +87,8 @@ carry on where it stopped.
   (`PENDING`, `DONE`, `NOT_FOUND`, `FAILED` after 3 tries).
 - `spa_google_review`: the reviews, unique per spa and Google review id.
 - `lead_harvest_page`: every city search page, planned or fetched, so no page is paid for twice.
+  `priority` puts imported cities first, in the order asked.
+- `lead_harvest_city`: each city or place an admin imported, with its centre, distance and area size.
 - `google_data_job`: on/off switch, credit floor and why the collector last stopped.
 
 **Try failed ones again** on the admin page re-queues spas and pages that failed.

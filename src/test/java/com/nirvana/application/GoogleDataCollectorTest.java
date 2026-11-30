@@ -106,9 +106,10 @@ class GoogleDataCollectorTest {
     static final String SEARCH = """
             {"local_results": [
               {"title": "Fixture Harvest Spa One", "place_id": "ChIJharvest1", "data_cid": "990000000001", "type": "Massage spa",
-               "address": "Sector 1, Fixtureville, Rajasthan 302001", "rating": 4.5, "reviews": 10},
+               "address": "Sector 1, Fixtureville, Rajasthan 302001", "rating": 4.5, "reviews": 10,
+               "gps_coordinates": {"latitude": 26.91, "longitude": 75.81}},
               {"title": "Fixture Ayurveda", "place_id": "ChIJharvest2", "data_cid": "990000000002", "type": "Ayurvedic clinic",
-               "address": "Sector 2, Fixtureville, Rajasthan 302001"},
+               "address": "Sector 2, Fixtureville, Rajasthan 302001", "gps_coordinates": {"latitude": 26.93, "longitude": 75.83}},
               {"title": "Fixture Hair Studio", "place_id": "ChIJharvest3", "data_cid": "990000000003", "type": "Hair salon",
                "address": "Sector 3, Fixtureville, Rajasthan 302001"}]}""";
 
@@ -222,11 +223,71 @@ class GoogleDataCollectorTest {
                 .with(authentication(new UsernamePasswordAuthenticationToken(guest, null, guest.getAuthorities())))).andReturn().getResponse().getStatus());
     }
 
+    @Test void aCityChosenByAnotherNameIsDividedIntoAreasAndGoesFirst() {
+        harvester.plan();
+        var imported = harvester.importCity("  gurgaon ", null, 2.0, true);
+        assertEquals("Gurugram", imported.name());
+        assertTrue(imported.listed());
+        assertTrue(imported.areas() > 60, "2 km areas over Gurugram: " + imported.areas());
+        // Where a 2 km area's centre is a 4 km one's, that page is already listed and is only moved up.
+        assertTrue(imported.pagesAdded() > imported.areas());
+        assertEquals(imported.pagesAdded(), jdbc.queryForObject(
+                "SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND zoom=15 AND priority=?", Integer.class, imported.priority()));
+        // Its all-cities pages still waiting are moved up too.
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM lead_harvest_page WHERE city='Gurugram' AND status='PENDING' AND priority=0", Integer.class));
+        var next = harvester.pending(30, false);
+        assertTrue(next.stream().allMatch(p -> p.city().equals("Gurugram")), "the chosen city is searched before the rest");
+        assertTrue(harvester.pending(100000, true).stream().allMatch(p -> p.priority() > 0), "a city-only run leaves the rest out");
+
+        assertThrows(IllegalArgumentException.class, () -> harvester.importCity("Gurugram", null, 5.0, true));
+        assertThrows(IllegalArgumentException.class, () -> harvester.importCity("Gurugram", 80.0, 4.0, true));
+    }
+
+    @Test void anyPlaceCanBeImportedAndIsFoundOnTheMapOnce() throws Exception {
+        jdbc.update("DELETE FROM lead_harvest_city WHERE name='Fixture Nagar'");
+        int before = calls.get();
+        var res = mvc.perform(post("/api/admin/google-data/import").with(authentication(ADMIN)).contentType("application/json")
+                .content("{\"city\": \"Fixture Nagar\", \"radiusKm\": 3, \"areaKm\": 3}")).andReturn().getResponse();
+        assertEquals(200, res.getStatus(), res.getContentAsString());
+        assertEquals(1, calls.get() - before, "one search finds where the place is");
+        JsonNode body = json.readTree(res.getContentAsString());
+        assertFalse(body.get("listed").asBoolean());
+        assertEquals(26.92, body.get("lat").asDouble(), 0.02);
+        assertEquals(1, jdbc.queryForObject("SELECT running FROM google_data_job WHERE id=1", Integer.class));
+
+        // Importing it again doesn't pay to find it again.
+        before = calls.get();
+        harvester.importCity("Fixture Nagar", null, 4.0, true);
+        assertEquals(0, calls.get() - before);
+
+        JsonNode cities = json.readTree(mvc.perform(get("/api/admin/google-data/cities").with(authentication(ADMIN)))
+                .andReturn().getResponse().getContentAsString());
+        JsonNode nagar = null;
+        for (JsonNode c : cities) if (c.get("name").asText().equals("Fixture Nagar")) nagar = c;
+        assertNotNull(nagar);
+        assertTrue(nagar.get("custom").asBoolean());
+        assertTrue(nagar.get("pagesPending").asInt() > 0);
+        assertTrue(cities.size() >= LeadHarvester.CITIES.size());
+
+        // Its spas' details are collected afterwards.
+        jdbc.update("UPDATE spa SET google_place_id=NULL WHERE google_place_id='ChIJnagar'");
+        jdbc.update("UPDATE spa SET is_active=1, google_place_id='ChIJnagar', latitude=26.92, longitude=75.82 WHERE id=1");
+        jdbc.update("DELETE FROM spa_google_profile WHERE spa_id=1");
+        assertTrue(enricher.pendingNear(harvester.detailAreas(), 100).contains(1L));
+        jdbc.update("UPDATE spa SET latitude=12.97, longitude=77.59 WHERE id=1");
+        assertFalse(enricher.pendingNear(harvester.detailAreas(), 100).contains(1L), "spas elsewhere wait for the all-cities run");
+
+        assertEquals(400, mvc.perform(post("/api/admin/google-data/import").with(authentication(ADMIN)).contentType("application/json")
+                .content("{\"city\": \"\"}")).andReturn().getResponse().getStatus());
+    }
+
     @Test void citiesAreCoveredByAGridAndOnlySpasCount() {
         var delhi = LeadHarvester.CITIES.stream().filter(c -> c.name().equals("Delhi")).findFirst().orElseThrow();
         int points = 0;
         for (var c : LeadHarvester.CITIES) points += harvesterGrid(c);
         assertTrue(harvesterGrid(delhi) > 40, "a tier 1 city gets many points");
+        assertEquals(LeadHarvester.CITIES.size(), LeadHarvester.CITIES.stream().map(LeadHarvester.City::name).distinct().count(),
+                "each city is listed once");
         // Two keywords per point: the first pages alone must fit well inside one month's credits.
         assertTrue(points * 2 < 8000, "first pages planned: " + points * 2);
     }

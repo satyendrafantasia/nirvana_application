@@ -10,6 +10,13 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.nirvana.application.service.googledata.LeadHarvester;
+import com.nirvana.application.service.googledata.ScrapeDoClient;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,6 +48,35 @@ public class AdminGoogleDataController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         }
         return job.status(false);
+    }
+
+    /** Every city on the list and every place imported, with how far each has got. */
+    @GetMapping("/cities")
+    public List<LeadHarvester.CityProgress> cities() {
+        return job.cities();
+    }
+
+    /**
+     * Import one city or place: {@code city} is a city on the list (or another name for it) or any
+     * place, like "Sector 29, Gurugram". {@code radiusKm}: how far out to search; {@code areaKm}: the
+     * size of each area searched (2, 3 or 4 km); {@code details}: collect the spas' Google details and
+     * reviews there afterwards; {@code again}: search a city already done once more.
+     */
+    public record ImportRequest(@NotBlank @Size(max = 100) String city, Double radiusKm, Double areaKm, Boolean details, Boolean again,
+                                @Min(0) @Max(10_000_000) Integer creditFloor, Boolean autoOnboard) {}
+
+    @PostMapping("/import")
+    public LeadHarvester.Imported importCity(@RequestBody @Valid ImportRequest body) {
+        try {
+            return job.importCity(body.city(), body.radiusKm(), body.areaKm(), !Boolean.FALSE.equals(body.details()),
+                    Boolean.TRUE.equals(body.again()), body.creditFloor(), body.autoOnboard());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (IllegalStateException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
+        } catch (ScrapeDoClient.ScrapeDoException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "The Google Maps search failed: " + e.getMessage());
+        }
     }
 
     @PostMapping("/pause")
