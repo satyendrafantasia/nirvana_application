@@ -1,4 +1,4 @@
-# Continuous integration. Nothing here deploys: on main the images are only published to GHCR.
+# EC2 promotes tested images after this entire main push workflow succeeds (deploy/ec2).
 name: CI
 
 on:
@@ -110,6 +110,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Test EC2 release and rollback
+        run: python3 -m unittest discover -s deploy/ec2
       - run: shellcheck --severity=warning scripts/*.sh
       - run: for script in scripts/*.sh; do bash -n "$script"; done
 

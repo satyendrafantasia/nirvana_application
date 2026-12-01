@@ -1,0 +1,13 @@
+[Unit]
+Description=Deploy successful Nirvana main builds to production
+Wants=network-online.target
+After=network-online.target docker.service nginx.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+StateDirectory=nirvana-deploy
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/flock -n -E 0 /run/lock/nirvana-production-cutover /usr/bin/python3 -Bu /usr/local/lib/nirvana-deploy/release.py
+TimeoutStartSec=20min
