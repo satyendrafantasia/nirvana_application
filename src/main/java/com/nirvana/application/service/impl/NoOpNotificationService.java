@@ -76,6 +76,11 @@ public class NoOpNotificationService implements NotificationService {
     }
 
     @Override
+    public void notifyCustomerTherapistChanged(Booking booking, String therapist) {
+        send(booking, booking.getUser(), customerDestination(booking), BookingEmailContent.customerTherapistChanged(booking, therapist));
+    }
+
+    @Override
     public void notifySpaOwnerBookingRescheduled(Booking booking) {
         send(booking, null, spaDestination(booking), BookingEmailContent.ownerRescheduled(booking));
     }

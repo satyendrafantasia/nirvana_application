@@ -19,6 +19,9 @@ public interface NotificationService {
 
     default void notifySpaOwnerBookingRescheduled(Booking booking) {}
 
+    /** The spa gave the appointment to another therapist; the time and treatment are unchanged. */
+    default void notifyCustomerTherapistChanged(Booking booking, String therapist) {}
+
     default void notifyCustomerBookingReminder(Booking booking) {}
     /** Asks the guest to rate a finished visit; {@code link} opens the review form. */
     default void notifyCustomerReviewRequest(Booking booking, String link) {}

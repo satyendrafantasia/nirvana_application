@@ -66,6 +66,11 @@ public class SendGridNotificationService implements NotificationService {
     }
 
     @Override
+    public void notifyCustomerTherapistChanged(Booking booking, String therapist) {
+        toCustomer(booking, BookingEmailContent.customerTherapistChanged(booking, therapist));
+    }
+
+    @Override
     public void notifySpaOwnerBookingRescheduled(Booking booking) {
         toSpa(booking, BookingEmailContent.ownerRescheduled(booking));
     }

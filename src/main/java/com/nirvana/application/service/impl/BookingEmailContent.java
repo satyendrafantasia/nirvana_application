@@ -74,6 +74,16 @@ public final class BookingEmailContent {
                 greeting(b) + "<p>Your booking was moved. The new details are below.</p>" + summary(b, false));
     }
 
+    /** therapist is what the guest is shown (name and/or type), or null when the spa doesn't show it. */
+    public static Email customerTherapistChanged(Booking b, String therapist) {
+        String who = therapist == null || therapist.isBlank()
+                ? "<p>The spa has assigned a different therapist to your appointment. The time and treatment are unchanged.</p>"
+                : "<p>The spa has assigned " + esc(therapist) + " to your appointment. The time and treatment are unchanged.</p>";
+        return new Email("BOOKING_THERAPIST_CHANGED", "Your therapist has changed - " + b.getBookingReference(),
+                greeting(b) + who + summary(b, false)
+                        + "<p>If this doesn't suit you, you can reschedule or cancel from My bookings.</p>");
+    }
+
     public static Email ownerRescheduled(Booking b) {
         return new Email("BOOKING_RESCHEDULED_SPA", "Booking moved - " + b.getBookingReference(),
                 "<p>Hello,</p><p>The appointment time changed. Review the new time in your Nirvana owner dashboard.</p>" + summary(b, true));

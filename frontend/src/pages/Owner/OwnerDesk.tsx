@@ -6,6 +6,7 @@ import { getSlots } from '../../api/bookingApi';
 import { bookingActions, canSpaCancel } from './bookingActions';
 import HealthFormPanel from './HealthFormPanel';
 import OwnerRefund, { REFUNDABLE_STATES } from './OwnerRefund';
+import TherapistPicker, { canChangeTherapist, therapistChoiceReady, type SwapCandidate } from './TherapistPicker';
 import { BookedAddOn } from '../../api/addOnApi';
 import { DeskGroupBadge } from './GroupLinks';
 
@@ -1009,6 +1010,8 @@ function Appointment({
   const [reason, setReason] = useState('');
   const [day, setDay] = useState('');
   const [slot, setSlot] = useState('');
+  const [therapist, setTherapist] = useState('');
+  const [typeAgreed, setTypeAgreed] = useState(false);
   const [method, setMethod] = useState('CASH');
   // A desk payment: the amount (a part payment is fine), a tip, and a key so a retry lands once.
   const [amount, setAmount] = useState('');
@@ -1046,6 +1049,12 @@ function Appointment({
           slotId: Number(slot),
           reason
         });
+      else if (mode === 'therapist')
+        await client.post(prefix + '/desk/bookings/' + b.id + '/therapist', {
+          therapistId: Number(therapist),
+          reason: reason.trim() || undefined,
+          differentTypeAgreed: typeAgreed
+        });
       else if (mode === 'collect')
         await client.post(prefix + '/desk/bookings/' + b.id + '/collect', {
           method,
@@ -1080,6 +1089,7 @@ function Appointment({
     );
   if (b.status === 'CONFIRMED' && Date.parse(b.startUtc) > Date.now())
     actions.push({ path: 'move', label: 'Reschedule' });
+  if (canChangeTherapist(b)) actions.push({ path: 'therapist', label: 'Change therapist' });
   if (canSpaCancel(shape)) actions.push({ path: 'cancel', label: 'Cancel booking' });
   const tookMoney = !!b.deskPaid && !b.deskReturned;
   if (owner && tookMoney && b.status === 'CANCELLED')
@@ -1159,6 +1169,8 @@ function Appointment({
               setMode(a.path);
               setReason('');
               setSlot('');
+              setTherapist('');
+              setTypeAgreed(false);
               if (a.path === 'collect') {
                 setAmount((b.payable / 100).toFixed(2));
                 setTip('');
@@ -1243,6 +1255,17 @@ function Appointment({
               {slots.isSuccess && !chosen.length && <p>No matching times on this date.</p>}
             </div>
           )}
+          {mode === 'therapist' && (
+            <TherapistPicker
+              spa={spa}
+              booking={b.id}
+              value={therapist}
+              agreed={typeAgreed}
+              onChange={setTherapist}
+              onAgree={setTypeAgreed}
+              inputClass={input}
+            />
+          )}
           {mode === 'collect' && (
             <div className="flex flex-wrap gap-2">
               <label className="grid">
@@ -1310,7 +1333,7 @@ function Appointment({
               customer.
             </p>
           )}
-          {['cancel', 'decline', 'collect', 'move', 'void'].includes(mode) && (
+          {['cancel', 'decline', 'collect', 'move', 'void', 'therapist'].includes(mode) && (
             <label className="grid">
               {mode === 'collect' ? 'Receipt reference (optional)' : 'Reason'}
               <input
@@ -1329,6 +1352,12 @@ function Appointment({
               disabled={
                 action.isPending ||
                 (mode === 'move' && !slot) ||
+                (mode === 'therapist' &&
+                  !therapistChoiceReady(
+                    qc.getQueryData<SwapCandidate[]>(['desk', spa, 'swap-candidates', b.id]),
+                    therapist,
+                    typeAgreed
+                  )) ||
                 (mode === 'collect' && !amountOk) ||
                 ((mode === 'cancel' || mode === 'decline' || mode === 'void') && !reason.trim())
               }
