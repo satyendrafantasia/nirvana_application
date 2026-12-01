@@ -65,7 +65,7 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string; ne
   {
     group: 'Tools',
     items: [
-      { to: '/admin/users', label: 'User accounts', need: 'support' },
+      { to: '/admin/users', label: 'Users', need: 'support' },
       { to: '/admin/audit', label: 'Audit log' },
       { to: '/admin/deployment-status', label: 'Deployment status', need: 'admin' },
       { to: '/admin/integrations', label: 'Integrations' },

@@ -34,6 +34,7 @@ const SpaBookingReply = lazy(() => import('../pages/SpaBookingReply/SpaBookingRe
 const GiftCards = lazy(() => import('../pages/GiftCards/GiftCards'));
 const GiftCardsAdmin = lazy(() => import('../pages/Staff/GiftCardsAdmin'));
 const UserAccounts = lazy(() => import('../pages/Staff/UserAccounts'));
+const UserAccountDetail = lazy(() => import('../pages/Staff/UserAccountDetail'));
 const AdminBookings = lazy(() => import('../pages/Staff/AdminBookings'));
 const AdminDashboard = lazy(() => import('../pages/Staff/AdminDashboard'));
 const AdminReviews = lazy(() => import('../pages/Staff/AdminReviews'));
@@ -177,6 +178,14 @@ function PageRoutes({ location }: { location: Location }) {
         element={
           <RequireAuth allowed={isSupport}>
             <UserAccounts />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/admin/users/:id"
+        element={
+          <RequireAuth allowed={isSupport}>
+            <UserAccountDetail />
           </RequireAuth>
         }
       />

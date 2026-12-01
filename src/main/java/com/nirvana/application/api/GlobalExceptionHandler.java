@@ -151,6 +151,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatusCode()).body(base(HttpStatus.valueOf(ex.getStatusCode().value()), ex.getReason(), route(request), null).build());
     }
 
+    /** A query or path value of the wrong shape (a date like 2026-13-01, a word where a number goes). */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> badParameter(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex,
+                                                         HttpServletRequest request) {
+        var field = ApiErrorResponse.FieldErrorDetails.builder().field(ex.getName()).message("has an invalid value").build();
+        return ResponseEntity.badRequest().body(base(HttpStatus.BAD_REQUEST, "Invalid value for " + ex.getName(), route(request), null)
+                .fieldErrors(List.of(field)).build());
+    }
+
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> unreadable(Exception ex, HttpServletRequest request) {
         return ResponseEntity.badRequest().body(base(HttpStatus.BAD_REQUEST, "Invalid request body", route(request), null).build());

@@ -6,7 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, Long> {
+public interface UserRepository extends JpaRepository<User, Long>,
+        org.springframework.data.jpa.repository.JpaSpecificationExecutor<User> {
 
     User findByUsername(String username);
 
@@ -44,21 +45,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     int addLoyaltyPoints(@org.springframework.data.repository.query.Param("userId") Long userId,
                          @org.springframework.data.repository.query.Param("points") int points);
 
-    /** Admin account search: a name, email or username fragment (lower case, with %), or phone digits. */
-    @org.springframework.data.jpa.repository.Query("""
-            select u from User u
-            where (:text is null or lower(u.email) like :text or lower(u.username) like :text
-                   or lower(u.name) like :text or lower(u.displayName) like :text or u.phone like :phone)
-              and (:role is null or :role member of u.roles)
-            order by u.id desc""")
-    org.springframework.data.domain.Page<User> adminSearch(
-            @org.springframework.data.repository.query.Param("text") String text,
-            @org.springframework.data.repository.query.Param("phone") String phone,
-            @org.springframework.data.repository.query.Param("role") String role,
-            org.springframework.data.domain.Pageable page);
-
     @org.springframework.data.jpa.repository.Query("""
             select count(distinct u) from User u join u.roles r
             where r in :roles and u.isActive = true and u.dataErasedAt is null""")
     long countActiveWithAnyRole(@org.springframework.data.repository.query.Param("roles") java.util.Collection<String> roles);
+
+    /**
+     * Locks the active admin accounts for the rest of the transaction, so two admins removing each other
+     * at the same moment can't both pass the "another admin is left" check.
+     */
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT DISTINCT u.id FROM app_user u JOIN user_roles r ON r.user_id = u.id
+            WHERE r.role IN (:roles) AND u.is_active = 1 AND u.data_erased_at IS NULL
+            FOR UPDATE""", nativeQuery = true)
+    java.util.List<Long> lockActiveWithAnyRole(@org.springframework.data.repository.query.Param("roles") java.util.Collection<String> roles);
 }

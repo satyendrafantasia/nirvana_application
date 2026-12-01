@@ -11,13 +11,22 @@ import com.nirvana.application.security.UserDetailsServiceImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,22 +55,160 @@ public class AdminUserService {
     private final PasswordEncoder passwords;
     private final RefreshTokenService sessions;
     private final AuditTrailService audit;
+    private final NamedParameterJdbcTemplate db;
 
     public record AdminUserView(Long id, String username, String name, String email, Boolean emailVerified,
                                 String phone, Boolean phoneVerified, List<String> roles, boolean active,
                                 boolean mfaRequired, OffsetDateTime lastLoginAt, OffsetDateTime createdAt,
                                 boolean erased) {}
 
+    /** How the users list can be ordered. The key is what the API takes; the value is the entity field. */
+    public static final Map<String, String> SORTS = Map.of(
+            "createdAt", "createdAt", "lastLoginAt", "lastLoginAt", "name", "name", "email", "email", "id", "id");
+    public static final List<String> STATUSES = List.of("active", "suspended", "erased");
+    /** Sign-up date filters are whole days in India time, both ends included. */
+    static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
+
+    /** What the users list can be narrowed to. */
+    public record Filter(String query, String role, String status, LocalDate joinedFrom, LocalDate joinedTo) {}
+
     @Transactional(readOnly = true)
-    public Page<AdminUserView> search(String query, String role, int page, int size) {
-        String q = query == null ? "" : query.strip();
-        String text = q.isEmpty() ? null : "%" + q.toLowerCase(Locale.ROOT).replace("%", "").replace("_", "\\_") + "%";
+    public Page<AdminUserView> search(Filter filter, String sort, Sort.Direction direction, int page, int size) {
+        String field = SORTS.get(sort == null || sort.isBlank() ? "createdAt" : sort.strip());
+        if (field == null) bad("Sort by one of " + new TreeSet<>(SORTS.keySet()) + ".");
+        if (filter.joinedFrom() != null && filter.joinedTo() != null && filter.joinedFrom().isAfter(filter.joinedTo()))
+            bad("The sign-up 'from' date must be on or before the 'to' date.");
+        Sort.Direction dir = direction == null ? Sort.Direction.DESC : direction;
+        // Ties (same sign-up instant, same name, no sign-in yet) are broken by id so pages never repeat or skip a row.
+        Sort order = field.equals("id") ? Sort.by(dir, "id")
+                : Sort.by(new Sort.Order(dir, field), new Sort.Order(dir, "id"));
+        return users.findAll(matching(filter), PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), order))
+                .map(AdminUserService::view);
+    }
+
+    static Specification<User> matching(Filter f) {
+        String q = f.query() == null ? "" : f.query().strip();
+        String text = q.isEmpty() ? null
+                : "%" + q.toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
         String digits = q.replaceAll("\\D", "");
         // Phones are stored as +91XXXXXXXXXX: match on the digits typed, ignoring spaces and the +.
         String phone = digits.length() >= 4 ? "%" + digits.substring(digits.length() >= 10 ? digits.length() - 10 : 0) + "%" : null;
-        String r = role == null || role.isBlank() ? null : role.strip();
-        return users.adminSearch(text, phone, r, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100)))
-                .map(AdminUserService::view);
+        Long exactId = q.matches("\\d{1,18}") ? Long.parseLong(q) : null;
+        String role = f.role() == null || f.role().isBlank() ? null : roleName(f.role());
+        if (role != null && !ASSIGNABLE_ROLES.contains(role)) bad("Unknown role: " + f.role());
+        String status = f.status() == null || f.status().isBlank() ? null : f.status().strip().toLowerCase(Locale.ROOT);
+        if (status != null && !STATUSES.contains(status)) bad("Status must be one of " + STATUSES + ".");
+        return (root, cq, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            if (text != null) {
+                List<Predicate> any = new ArrayList<>();
+                for (String col : List.of("email", "username", "name", "displayName", "lastName"))
+                    any.add(cb.like(cb.lower(root.get(col)), text, '!'));
+                if (phone != null) any.add(cb.like(root.get("phone"), phone));
+                if (exactId != null) any.add(cb.equal(root.get("id"), exactId));
+                where.add(cb.or(any.toArray(Predicate[]::new)));
+            }
+            if (role != null) where.add(cb.isMember(role, root.<java.util.Collection<String>>get("roles")));
+            if ("active".equals(status))
+                where.add(cb.and(cb.isTrue(root.get("isActive")), cb.isNull(root.get("dataErasedAt"))));
+            else if ("suspended".equals(status))
+                where.add(cb.and(cb.isFalse(root.get("isActive")), cb.isNull(root.get("dataErasedAt"))));
+            else if ("erased".equals(status))
+                where.add(cb.isNotNull(root.get("dataErasedAt")));
+            if (f.joinedFrom() != null)
+                where.add(cb.greaterThanOrEqualTo(root.get("createdAt"),
+                        f.joinedFrom().atStartOfDay(BUSINESS_ZONE).toOffsetDateTime()));
+            if (f.joinedTo() != null)
+                where.add(cb.lessThan(root.get("createdAt"),
+                        f.joinedTo().plusDays(1).atStartOfDay(BUSINESS_ZONE).toOffsetDateTime()));
+            return cb.and(where.toArray(Predicate[]::new));
+        };
+    }
+
+    /** A spa the person runs: as its owner/manager, or on its front desk. */
+    public record UserSpa(Long id, String name, String city, boolean active, String relation) {}
+
+    /** A package the person bought: a platform package or one spa's membership plan. */
+    public record UserPackage(Long id, String kind, String name, String spaName, String status, String paymentStatus,
+                              Integer remainingSessions, Integer totalSessions, OffsetDateTime purchasedAt,
+                              OffsetDateTime expiresAt) {}
+
+    /** One online payment for one of the person's bookings. Card and bank details are left out. */
+    public record UserPayment(Long id, Long bookingId, String bookingReference, String status, int amountCents,
+                              int refundedCents, String currency, String method, OffsetDateTime createdAt) {}
+
+    /** What the person holds beyond the profile: signed-in devices, spas, packages and payments. */
+    public record UserActivity(int activeSessions, OffsetDateTime sessionsEndedAt, List<UserSpa> spas,
+                               List<UserPackage> packages, List<UserPayment> payments) {}
+
+    /** One admin change to the account. Before and after are the stored JSON, already redacted. */
+    public record UserAuditEntry(Long id, OffsetDateTime at, String action, String type, Long actorId, String actor,
+                                 String reason, String before, String after) {}
+
+    @Transactional(readOnly = true)
+    public UserActivity activity(Long id) {
+        User user = load(id);
+        var args = new MapSqlParameterSource("u", id);
+        Integer live = db.queryForObject("""
+                SELECT COUNT(*) FROM refresh_token
+                 WHERE user_id = :u AND revoked_at IS NULL AND expires_at > UTC_TIMESTAMP(6)""", args, Integer.class);
+        List<UserSpa> spas = db.query("""
+                SELECT s.id, s.name, s.city, s.is_active AS active, 'OWNER' AS relation
+                  FROM spa s JOIN spa_manager m ON m.id = s.spa_manager_id WHERE m.user_id = :u
+                UNION ALL
+                SELECT s.id, s.name, s.city, s.is_active, 'FRONT_DESK'
+                  FROM spa s JOIN spa_desk_staff d ON d.spa_id = s.id WHERE d.user_id = :u
+                ORDER BY 2 LIMIT 100""", args, (rs, n) -> new UserSpa(rs.getLong("id"), rs.getString("name"),
+                rs.getString("city"), rs.getBoolean("active"), rs.getString("relation")));
+        List<UserPackage> packages = db.query("""
+                SELECT * FROM (
+                  SELECT s.id, 'PLATFORM' AS kind, p.package_type AS name, NULL AS spaName, s.status,
+                         s.payment_status AS paymentStatus, s.remaining_sessions AS remaining, p.session_count AS total,
+                         s.purchase_date AS purchased, s.expiry_date AS expires
+                    FROM user_package_subscription s JOIN packages p ON p.id = s.package_id WHERE s.user_id = :u
+                  UNION ALL
+                  SELECT s.id, 'SPA', COALESCE(NULLIF(TRIM(sp.title), ''), s.level), spa.name, s.status, s.payment_status,
+                         s.remaining_sessions, s.total_sessions, s.purchase_date, s.expiry_date
+                    FROM user_spa_package_subscription s JOIN spa_packages sp ON sp.id = s.spa_package_id
+                    JOIN spa ON spa.id = s.spa_id WHERE s.user_id = :u
+                ) x ORDER BY purchased DESC LIMIT 50""", args, (rs, n) -> new UserPackage(rs.getLong("id"),
+                rs.getString("kind"), rs.getString("name"), rs.getString("spaName"), rs.getString("status"),
+                rs.getString("paymentStatus"), rs.getObject("remaining", Integer.class), rs.getObject("total", Integer.class),
+                at(rs.getTimestamp("purchased")), at(rs.getTimestamp("expires"))));
+        List<UserPayment> payments = db.query("""
+                SELECT p.id, b.id AS bookingId, b.booking_reference AS reference, p.payment_status AS status,
+                       p.amount_cents AS amount, COALESCE(p.refunded_cents, 0) AS refunded, p.currency,
+                       p.payment_method AS method, p.created_at AS createdAt
+                  FROM payment p JOIN booking b ON b.id = p.booking_id
+                 WHERE b.user_id = :u ORDER BY p.id DESC LIMIT 50""", args, (rs, n) -> new UserPayment(rs.getLong("id"),
+                rs.getLong("bookingId"), rs.getString("reference"), rs.getString("status"), rs.getInt("amount"),
+                rs.getInt("refunded"), rs.getString("currency"), rs.getString("method"), at(rs.getTimestamp("createdAt"))));
+        return new UserActivity(live == null ? 0 : live, user.getCredentialsChangedAt(), spas, packages, payments);
+    }
+
+    /** Every admin change to this account, newest first, so whoever looks next can see who did what and why. */
+    @Transactional(readOnly = true)
+    public List<UserAuditEntry> history(Long id) {
+        load(id);
+        return db.query("""
+                SELECT h.id, h.created_at, h.action_type, h.actor_user_id,
+                       COALESCE(NULLIF(TRIM(a.name), ''), a.username) AS actor, h.reason, h.before_state, h.after_state,
+                       JSON_UNQUOTE(JSON_EXTRACT(h.after_state, '$.action')) AS action
+                  FROM admin_action_log h LEFT JOIN app_user a ON a.id = h.actor_user_id
+                 WHERE h.entity_type = 'USER' AND h.entity_id = :u ORDER BY h.id DESC LIMIT 100""",
+                new MapSqlParameterSource("u", id), (rs, n) -> new UserAuditEntry(rs.getLong("id"),
+                        at(rs.getTimestamp("created_at")), rs.getString("action"), rs.getString("action_type"),
+                        rs.getObject("actor_user_id", Long.class), rs.getString("actor"), rs.getString("reason"),
+                        rs.getString("before_state"), rs.getString("after_state")));
+    }
+
+    private static OffsetDateTime at(java.sql.Timestamp ts) {
+        return ts == null ? null : ts.toInstant().atOffset(ZoneOffset.UTC);
+    }
+
+    private static String roleName(String r) {
+        String role = r.strip().toUpperCase(Locale.ROOT);
+        return role.startsWith("ROLE_") ? role : "ROLE_" + role;
     }
 
     @Transactional(readOnly = true)
@@ -89,7 +236,7 @@ public class AdminUserService {
                         other.setEmailVerified(false);
                         users.saveAndFlush(other);
                         audit.record(AdminActionType.UPDATE, "USER", other.getId(), SecurityUtils.getCurrentUserId(),
-                                null, Map.of("emailRemoved", true, "movedToAccount", user.getId()), reason);
+                                null, Map.of("action", "CONTACT_MOVED", "emailRemoved", true, "movedToAccount", user.getId()), reason);
                     });
                     user.setEmail(e);
                     user.setEmailVerified(false);
@@ -110,7 +257,7 @@ public class AdminUserService {
                         other.setPhoneVerified(false);
                         users.saveAndFlush(other);
                         audit.record(AdminActionType.UPDATE, "USER", other.getId(), SecurityUtils.getCurrentUserId(),
-                                null, Map.of("phoneRemoved", true, "movedToAccount", user.getId()), reason);
+                                null, Map.of("action", "CONTACT_MOVED", "phoneRemoved", true, "movedToAccount", user.getId()), reason);
                     });
                     user.setPhone(p);
                     user.setPhoneVerified(false);
@@ -124,7 +271,7 @@ public class AdminUserService {
         if (Boolean.FALSE.equals(phoneVerified)) user.setPhoneVerified(false);
         users.saveAndFlush(user);
         audit.record(AdminActionType.UPDATE, "USER", user.getId(), SecurityUtils.getCurrentUserId(), before,
-                Map.of("emailChanged", email != null, "phoneChanged", phone != null,
+                Map.of("action", "CONTACT_CHANGED", "emailChanged", email != null, "phoneChanged", phone != null,
                         "emailVerified", user.getEmailVerified(), "phoneVerified", user.getPhoneVerified()), reason);
         return view(user);
     }
@@ -134,9 +281,8 @@ public class AdminUserService {
         User user = editable(id);
         Set<String> next = new TreeSet<>();
         for (String r : wanted == null ? List.<String>of() : wanted) {
-            if (r == null) continue;
-            String role = r.strip().toUpperCase(Locale.ROOT);
-            if (!role.startsWith("ROLE_")) role = "ROLE_" + role;
+            if (r == null || r.isBlank()) continue;
+            String role = roleName(r);
             if (!ASSIGNABLE_ROLES.contains(role)) bad("Unknown role: " + r);
             next.add(role);
         }
@@ -154,7 +300,8 @@ public class AdminUserService {
         user.setRole(roles.findByRoleType(staysAdmin ? RoleType.ADMIN
                 : next.contains("ROLE_SPA_OWNER") || next.contains("ROLE_SPA_MANAGER") ? RoleType.Spa_MANAGER : RoleType.CUSTOMER));
         endSessions(user);
-        audit.record(AdminActionType.UPDATE, "USER", user.getId(), SecurityUtils.getCurrentUserId(), before, state(user), reason);
+        audit.record(AdminActionType.UPDATE, "USER", user.getId(), SecurityUtils.getCurrentUserId(), before,
+                state(user, "ROLES_CHANGED"), reason);
         return view(user);
     }
 
@@ -172,7 +319,8 @@ public class AdminUserService {
         user.setActive(active);
         if (!active) endSessions(user);
         else users.saveAndFlush(user);
-        audit.record(AdminActionType.STATUS_CHANGE, "USER", user.getId(), SecurityUtils.getCurrentUserId(), before, state(user), reason);
+        audit.record(AdminActionType.STATUS_CHANGE, "USER", user.getId(), SecurityUtils.getCurrentUserId(), before,
+                state(user, active ? "REACTIVATED" : "SUSPENDED"), reason);
         return view(user);
     }
 
@@ -186,7 +334,7 @@ public class AdminUserService {
         user.setPassword(passwords.encode(newPassword));
         endSessions(user);
         audit.record(AdminActionType.UPDATE, "USER", user.getId(), SecurityUtils.getCurrentUserId(), null,
-                Map.of("passwordSet", true), reason);
+                Map.of("action", "PASSWORD_SET", "passwordSet", true), reason);
         return view(user);
     }
 
@@ -195,7 +343,7 @@ public class AdminUserService {
         User user = load(id);
         endSessions(user);
         audit.record(AdminActionType.OTHER, "USER", user.getId(), SecurityUtils.getCurrentUserId(), null,
-                Map.of("sessionsEnded", true), reason);
+                Map.of("action", "SIGNED_OUT_EVERYWHERE", "sessionsEnded", true), reason);
         return view(user);
     }
 
@@ -206,7 +354,7 @@ public class AdminUserService {
     }
 
     private void ensureAnotherActiveAdmin() {
-        if (users.countActiveWithAnyRole(ADMIN_ROLES) <= 1) conflict("This is the last active admin account. Make another admin first.");
+        if (users.lockActiveWithAnyRole(ADMIN_ROLES).size() <= 1) conflict("This is the last active admin account. Make another admin first.");
     }
 
     private User load(Long id) {
@@ -225,7 +373,12 @@ public class AdminUserService {
 
     /** For the audit log. Contact details are left out (the log redacts them anyway). */
     private static Map<String, Object> state(User user) {
+        return state(user, null);
+    }
+
+    private static Map<String, Object> state(User user, String action) {
         Map<String, Object> s = new LinkedHashMap<>();
+        if (action != null) s.put("action", action);
         s.put("roles", user.getRoles() == null ? List.of() : new TreeSet<>(user.getRoles()));
         s.put("active", Boolean.TRUE.equals(user.getIsActive()));
         return s;
