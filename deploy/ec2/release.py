@@ -213,7 +213,8 @@ def rollout(previous, candidate, attempt):
         canary(candidate)
         require(head() == revision(candidate), 'main advanced during staging')
         configs(candidate, True)
-        webcheck(ORIGIN, candidate)
+        # nginx reload returns before the old workers finish draining.
+        retry(lambda: webcheck(ORIGIN, candidate), 30)
         stable(candidate)
         configs(candidate, False)
         # A draining nginx worker can still use the canary. Verify HTTPS with that upstream stopped.

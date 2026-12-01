@@ -58,6 +58,13 @@ class ReleaseTests(unittest.TestCase):
         self.activate.assert_called_once_with(self.old)
         self.assertEqual(json.loads(release.FAILED.read_text())['attempt'], '64/1')
 
+    def test_preview_waits_for_public_nginx_to_serve_the_new_bundle(self):
+        self.webcheck.side_effect = [RuntimeError('wrong frontend'), None, None]
+        with patch('release.time.sleep'):
+            release.rollout(self.old, self.new, '64/1')
+        self.activate.assert_called_once_with(self.new)
+        self.assertEqual(self.webcheck.call_count, 3)
+
     def test_final_public_failure_restores_and_verifies_old_release(self):
         self.webcheck.side_effect = [None, RuntimeError('frontend mismatch'), None]
         with patch.object(release, 'retry', lambda check, _: check()):
