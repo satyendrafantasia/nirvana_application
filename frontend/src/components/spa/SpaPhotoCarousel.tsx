@@ -157,7 +157,7 @@ export default function SpaPhotoCarousel({ spaId, name, cover, images, googleLin
   const ownCount = slides.filter(s => s.kind === 'own').length;
   const plan = carouselPlan({
     current, reached, ownCount, ownKnown, googleLinked: linked,
-    googleDone: !!google.data || google.isError, touched: touched || swiped, swiped
+    googleDone: !!google.data, touched: touched || swiped, swiped
   });
   const total = slides.length + (plan.placeholder ? 1 : 0);
 
@@ -165,7 +165,7 @@ export default function SpaPhotoCarousel({ spaId, name, cover, images, googleLin
     if (plan.fetchOwn && !details.isFetching) void details.refetch();
   }, [plan.fetchOwn]);
   useEffect(() => {
-    if (plan.fetchGoogle && !google.isFetching) void google.refetch();
+    if (plan.fetchGoogle && !google.isFetching && !google.isError) void google.refetch();
   }, [plan.fetchGoogle]);
   // Nothing more came: step back from the loading slide onto the last photo.
   useEffect(() => {
@@ -249,7 +249,13 @@ export default function SpaPhotoCarousel({ spaId, name, cover, images, googleLin
         })}
         {plan.placeholder && (
           <div className="flex h-full w-full shrink-0 snap-start snap-always items-center justify-center bg-primary-50 text-sm text-slate-600" data-slide="loading">
-            Loading more photos…
+            {google.isError && !google.isFetching ? (
+              <div className="space-y-2 text-center">
+                <p role="alert">Google photos could not be loaded.</p>
+                <button type="button" className="rounded-lg border border-primary-300 px-3 py-2 font-medium"
+                  onClick={() => void google.refetch()}>Retry photos</button>
+              </div>
+            ) : 'Loading more photos…'}
           </div>
         )}
       </div>

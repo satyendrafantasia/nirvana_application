@@ -52,12 +52,12 @@ for (const storefront of [false, true]) {
       return route.fulfill({ json: [] });
     });
     await page.goto(storefront ? '/s/7/orchid-spa' : '/spas/7');
-    const gallery = page.getByRole('region', { name: 'Spa photos' });
+    const gallery = page.getByRole('region', { name: 'Photos of ' + name });
     const next = gallery.getByRole('button', { name: 'Next photo' });
     const previous = gallery.getByRole('button', { name: 'Previous photo' });
     const loadReviews = page.locator('#reviews').getByRole('button', { name: 'Load Google reviews' });
     await expect(next).toBeVisible();
-    await expect(previous).toBeDisabled();
+    await expect(previous).toHaveCount(0);
     await expect(loadReviews).toHaveCount(1);
     expect([details, reviews, photos.length]).toEqual([0, 0, 0]);
     if (storefront) {
@@ -68,19 +68,29 @@ for (const storefront of [false, true]) {
     await next.click();
     if (storefront) {
       await expect(gallery.getByRole('alert')).toBeVisible();
-      await next.click();
+      await gallery.getByRole('button', { name: 'Retry photos' }).click();
     }
-    await expect(gallery.locator('figcaption:visible')).toHaveText('one');
-    expect(photos).toEqual(['one']);
+    const slides = gallery.locator('[aria-roledescription="slide"]');
+    const track = gallery.getByTestId('photo-track');
+    const expectSlide = (index: number) =>
+      expect.poll(() => track.evaluate(el => el.scrollLeft / el.clientWidth)).toBeCloseTo(index, 1);
+    const first = slides.nth(1);
+    const second = slides.nth(2);
+    await expectSlide(1);
+    await expect(first.locator('figcaption')).toContainText('one');
+    await expect.poll(() => photos.includes('one')).toBe(true);
     expect(reviews).toBe(storefront ? 1 : 0);
     await next.click();
-    await expect(gallery.locator('figcaption:visible')).toHaveText('two');
-    await expect(next).toBeDisabled();
+    await expectSlide(2);
+    await expect(second.locator('figcaption')).toContainText('two');
+    await expect(next).toHaveCount(0);
     await previous.click();
+    await expectSlide(1);
     await previous.click();
-    await expect(gallery.getByText('Cover photo')).toBeVisible();
+    await expectSlide(0);
+    await expect(previous).toHaveCount(0);
     await next.click();
-    await expect(gallery.locator('figcaption:visible')).toHaveText('one');
+    await expectSlide(1);
     if (!storefront) await loadReviews.click();
     await expect(page.locator('#reviews').getByText('Mira', { exact: true })).toBeVisible();
     expect(details).toBe(storefront ? 2 : 1);
