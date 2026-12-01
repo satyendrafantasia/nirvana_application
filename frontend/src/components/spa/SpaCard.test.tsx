@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SpaCard, { bookLabel, locationLine } from './SpaCard';
 import { Spa } from '../../types/spa';
 
@@ -10,7 +11,7 @@ const spa: Spa = {
   startingPriceCents: 129900, bookingMode: 'INSTANT'
 };
 const render = (s: Spa, showAction?: boolean) =>
-  renderToStaticMarkup(<StaticRouter location="/spas"><SpaCard spa={s} showAction={showAction} /></StaticRouter>);
+  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><StaticRouter location="/spas"><SpaCard spa={s} showAction={showAction} /></StaticRouter></QueryClientProvider>);
 
 describe('spa search card', () => {
   it('offers Book now with the starting price, instead of an "Instant booking" note', () => {

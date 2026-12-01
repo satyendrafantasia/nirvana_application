@@ -14,6 +14,7 @@ interface SpaWire {
   ratingCount?: number;
   thumbnailImageUrl?: string;
   heroImageUrl?: string;
+  images?: string[];
   distanceKm?: number;
   description?: string;
   openTimeLocal?: string;

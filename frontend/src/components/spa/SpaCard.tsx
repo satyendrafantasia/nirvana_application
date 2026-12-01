@@ -3,7 +3,7 @@ import { Spa } from '../../types/spa';
 import RatingBadge from './RatingBadge';
 import LocationChip from './LocationChip';
 import Button from '../common/Button';
-import SpaPhoto from './SpaPhoto';
+import SpaPhotoCarousel from './SpaPhotoCarousel';
 
 interface SpaCardProps {
   spa: Spa;
@@ -35,8 +35,10 @@ function Pin() {
   );
 }
 
-export function SpaCardLayout({ cover, name, href, linkState, location, fullAddress, address, rating, count, children }: {
+export function SpaCardLayout({ cover, coverLinked = true, name, href, linkState, location, fullAddress, address, rating, count, children }: {
   cover: React.ReactNode;
+  /** False when the cover carries its own links (the photo carousel). */
+  coverLinked?: boolean;
   name: string;
   /** Where the name and photo lead. */
   href?: string;
@@ -56,7 +58,7 @@ export function SpaCardLayout({ cover, name, href, linkState, location, fullAddr
   return (
     <article className="card spa-card flex min-w-0 flex-col overflow-hidden">
       <div className="relative h-52 w-full overflow-hidden">
-        {href ? <Link to={href} state={linkState} tabIndex={-1} aria-hidden="true" className="block h-full">{cover}</Link> : cover}
+        {href && coverLinked ? <Link to={href} state={linkState} tabIndex={-1} aria-hidden="true" className="block h-full">{cover}</Link> : cover}
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-3">
@@ -86,12 +88,10 @@ const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) 
   return (
     // No reviews yet: show no stars rather than "0.0".
     <SpaCardLayout name={spa.name} href={page} linkState={state} location={locationLine(spa.area, spa.city)} fullAddress={spa.address}
-      rating={spa.reviewCount ? spa.rating : undefined} count={spa.reviewCount}
-      cover={<SpaPhoto src={spa.coverImage}
-          sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 400px"
-          loading="lazy" decoding="async" width={800} height={480} alt={spa.coverImage ? spa.name : ''}
-          className="h-full w-full object-cover"
-        />}>
+      rating={spa.reviewCount ? spa.rating : undefined} count={spa.reviewCount} coverLinked={false}
+      // Swipe for more photos; they load only as the guest swipes.
+      cover={<SpaPhotoCarousel spaId={spa.id} name={spa.name} cover={spa.coverImage} href={page} linkState={state} className="h-full"
+          sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 400px" />}>
         {(spa.categories?.length || spa.distanceKm) ? (
           <div className="flex flex-wrap gap-2 text-xs text-slate-600">
             {spa.categories?.map((category) => (

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
+import SpaPhotoCarousel from '../../components/spa/SpaPhotoCarousel';
 import { savedIdsKey } from '../../components/spa/SaveSpaButton';
 import { savedTherapistIdsKey } from '../../components/spa/SaveTherapistButton';
 
@@ -36,7 +37,7 @@ export default function SavedSpas() {
         {saved.data?.map((s) => (
           <li key={s.spaId} className="card overflow-hidden">
             {s.photo && (
-              <img src={s.photo} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-40 w-full object-cover" />
+              <SpaPhotoCarousel spaId={String(s.spaId)} name={s.name} cover={s.photo} href={`/spas/${s.spaId}`} className="h-40" />
             )}
             <div className="space-y-2 p-4">
               <Link to={`/spas/${s.spaId}`} className="block text-lg font-semibold hover:underline">{s.name}</Link>

@@ -8,10 +8,10 @@ import client from '../../api/client';
 import { getSpaDetails } from '../../api/spaApi';
 import Spinner from '../../components/common/Spinner';
 import SpaInformation from '../../components/spa/SpaInformation';
-import SpaPhoto from '../../components/spa/SpaPhoto';
 import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfile';
 import { Spa } from '../../types/spa';
-import { GoogleListingReviews, ListingCarousel } from './GoogleListingMedia';
+import { GoogleListingReviews } from './GoogleListingMedia';
+import SpaPhotoCarousel from '../../components/spa/SpaPhotoCarousel';
 import SaveSpaButton from '../../components/spa/SaveSpaButton';
 import ReportReview from '../../components/reviews/ReportReview';
 
@@ -91,9 +91,6 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
     );
   }
 
-  const cover = <SpaPhoto src={spa.data.coverImage} sizes="(min-width:768px) 560px, 100vw"
-    width={1200} height={720} alt={spa.data.coverImage ? spa.data.name : ''}
-    className="h-72 w-full rounded-2xl object-cover sm:h-96" />;
   return (
     <SpaProfile
       {...spaProfile(spa.data)}
@@ -108,9 +105,9 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
         </>}
       </>}
       additionalReviews={spa.data.googleListingLinked && <GoogleListingReviews key={spaId} spaId={spaId} />}
-      media={spa.data.googleListingLinked
-        ? <ListingCarousel key={spaId} spaId={spaId} name={spa.data.name} cover={cover} />
-        : cover}
+      media={<SpaPhotoCarousel key={spaId} spaId={spaId} name={spa.data.name} cover={spa.data.coverImage}
+        images={spa.data.images || []} googleLinked={!!spa.data.googleListingLinked} eager arrowsVisible
+        sizes="(min-width:768px) 560px, 100vw" className="h-72 rounded-2xl sm:h-96" />}
       reviewsTitle="Guest reviews"
       reviewsState={reviews.isLoading ? 'loading' : reviews.isError ? 'error' : undefined}
       reviews={reviews.data?.map((r) => ({

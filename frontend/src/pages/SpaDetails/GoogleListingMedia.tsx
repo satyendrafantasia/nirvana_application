@@ -1,13 +1,12 @@
-import { type ReactNode, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import Button from '../../components/common/Button';
 import { ReviewCards } from '../../components/spa/SpaProfile';
 import type { GooglePlace } from '../Discovery/Discovery';
-import { Attribution, SpaPhoto } from '../Discovery/PlaceMedia';
+import { Attribution } from '../Discovery/PlaceMedia';
 import { placeProfile } from '../Discovery/PlacePage';
 
-function useGoogleListing(spaId: string, resource: 'google-photos' | 'google-reviews') {
+function useGoogleListing(spaId: string, resource: 'google-reviews') {
   return useQuery({
     queryKey: [resource, spaId],
     queryFn: async ({ signal }) =>
@@ -16,44 +15,6 @@ function useGoogleListing(spaId: string, resource: 'google-photos' | 'google-rev
     gcTime: 0,
     retry: false
   });
-}
-
-export function ListingCarousel({ spaId, name, cover }: { spaId: string; name: string; cover: ReactNode }) {
-  const photos = useGoogleListing(spaId, 'google-photos');
-  const [slide, setSlide] = useState(0);
-  const [lastVisited, setLastVisited] = useState(0);
-  const items = photos.data?.photos || [];
-
-  async function next() {
-    const listing = photos.data || (await photos.refetch({ cancelRefetch: false })).data;
-    if (listing?.photos && slide < listing.photos.length) {
-      setSlide(slide + 1);
-      setLastVisited(last => Math.max(last, slide + 1));
-    }
-  }
-
-  return (
-    <div role="region" aria-label="Spa photos" aria-roledescription="carousel">
-      <div hidden={slide !== 0}>{cover}</div>
-      {photos.data && items.slice(0, lastVisited).map((photo, index) => (
-        <div key={photo.name} hidden={slide !== index + 1}
-          className="overflow-hidden rounded-2xl [&_figure_img]:h-72 [&_figure_img]:max-h-none [&_figure_img]:object-cover sm:[&_figure_img]:h-96">
-          <SpaPhoto photo={photo} place={{ ...photos.data!, displayName: { text: name } }}
-            imagePath={photoId => '/api/spas/' + encodeURIComponent(spaId) + '/google-photos/' + encodeURIComponent(photoId) + '/image'} />
-        </div>
-      ))}
-      {slide > 0 && photos.data && <Attribution place={photos.data} />}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <Button size="sm" variant="secondary" disabled={!slide} onClick={() => setSlide(slide - 1)}>Previous photo</Button>
-        <span className="text-sm" aria-live="polite">{photos.isFetching ? 'Loading photos…' : slide === 0 ? 'Cover photo' : (slide + 1) + ' / ' + (items.length + 1)}</span>
-        <Button size="sm" variant="secondary" disabled={photos.isFetching || (!!photos.data && slide >= items.length)} onClick={() => void next()}>
-          Next photo
-        </Button>
-      </div>
-      {photos.isError && <p role="alert">Google photos could not be loaded. Select Next photo to try again.</p>}
-      {photos.data && !items.length && <p role="status">No additional photos are available from Google.</p>}
-    </div>
-  );
 }
 
 export function GoogleListingReviews({ spaId }: { spaId: string }) {

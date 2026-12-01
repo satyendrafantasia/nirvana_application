@@ -18,6 +18,8 @@ export interface Spa {
   rating?: number;
   reviewCount?: number;
   coverImage?: string;
+  /** The spa's own photos, cover first (spa page only). */
+  images?: string[];
   distanceKm?: number;
   categories?: string[];
   phone?: string;

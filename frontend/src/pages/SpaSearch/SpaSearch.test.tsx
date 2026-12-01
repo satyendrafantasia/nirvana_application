@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import routes from '../../routes/AppRouter.tsx?raw';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SpaCard from '../../components/spa/SpaCard';
 import { PAGE_SIZE, resultsSummary } from './SpaSearch';
 
@@ -20,9 +21,9 @@ describe('spa search', () => {
   it('shows no stars for a spa without reviews', () => {
     const card = (rating: number, reviewCount: number) =>
       renderToStaticMarkup(
-        <StaticRouter location="/spas">
+        <QueryClientProvider client={new QueryClient()}><StaticRouter location="/spas">
           <SpaCard spa={{ id: '1', name: 'New Spa', address: 'Gurugram', rating, reviewCount } as never} />
-        </StaticRouter>
+        </StaticRouter></QueryClientProvider>
       );
     expect(card(0, 0)).not.toContain('0.0');
     expect(card(4.8, 8)).toContain('4.8');
