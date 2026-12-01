@@ -5,7 +5,7 @@ import Button from '../../components/common/Button';
 import { getSpaServices } from '../../api/spaApi';
 import { getTherapistDirectory } from '../../api/bookingApi';
 import { payWithRazorpay } from '../../api/paymentApi';
-import client, { errorMessage } from '../../api/client';
+import { errorMessage } from '../../api/client';
 import {
   createGroup,
   getGroup,
@@ -17,7 +17,7 @@ import {
   readyForTimes
 } from '../../api/groupApi';
 import { therapistLabel } from './therapistLabel';
-import { PaymentChoice } from './Payment';
+import { NO_WAY_TO_PAY, PaymentChoice, chooseMethod, paymentOptionsQuery } from './Payment';
 import GroupConfirmation from './GroupConfirmation';
 import { Service } from '../../types/spa';
 
@@ -168,11 +168,8 @@ export default function GroupBooking({
     queryFn: () => getGroupTimes(spaId, date, guests),
     refetchInterval: 15000
   });
-  const options = useQuery({
-    queryKey: ['payment-options'],
-    queryFn: async () => (await client.get<{ online: boolean }>('/api/bookings/payment-options')).data
-  });
-  const method = options.data?.online ? mode : 'OFFLINE';
+  const options = useQuery(paymentOptionsQuery(spaId));
+  const method = chooseMethod(options.data, mode);
 
   const reserve = useMutation({
     mutationFn: (time: string) => holdGroup(spaId, time, guests),
@@ -187,6 +184,7 @@ export default function GroupBooking({
   const book = useMutation({
     mutationFn: async () => {
       if (!start) throw new Error('Choose a time for your group.');
+      if (!method) throw new Error(NO_WAY_TO_PAY);
       setProgress('Confirming your group…');
       let group =
         result ||
@@ -291,7 +289,8 @@ export default function GroupBooking({
             {hold && <p className="mt-2 text-sm">Held for your group until {new Date(hold.expiresAt).toLocaleTimeString()}.</p>}
           </div>
           <fieldset disabled={book.isPending || !!result}>
-            <PaymentChoice value={method} online={options.data?.online} onChange={setMode} />
+            <PaymentChoice value={method} online={options.data?.online} offline={options.data?.offline !== false}
+              spaMode={options.data?.mode} onChange={setMode} />
           </fieldset>
           <fieldset disabled={book.isPending || !!result} className="space-y-3">
             <p className="text-sm text-slate-600">

@@ -22,6 +22,8 @@ import Media from '../Staff/Media';
 import FrontDeskTeam from './FrontDeskTeam';
 import Payouts from './Payouts';
 import OwnerReviews from './OwnerReviews';
+import OwnerCoupons from './OwnerCoupons';
+import PaymentModeSetting from './PaymentModeSetting';
 type Spa = {
   id: number;
   name: string;
@@ -51,6 +53,7 @@ export const ownerTabs: { label: string; to: string; sections: string[]; pages?:
     ]
   },
   { label: 'Packages', to: '/owner/packages', sections: ['packages'] },
+  { label: 'Discount codes', to: '/owner/offers', sections: ['offers'] },
   {
     label: 'Settings',
     to: '/owner/settings',
@@ -221,6 +224,8 @@ function Portal() {
               {section==='bookings' && <div key={id}><AppointmentForm spa={id} desk/><Requests spa={id}/></div>}
               {section==='settings' && full && <StorefrontSettings key={'storefront-'+id} spa={id}/>}
               {section==='settings' && <BookingPolicy key={id} spa={id}/>}
+              {section==='settings' && full && <PaymentModeSetting key={'payment-modes-'+id} spa={id}/>}
+              {section==='offers' && full && <OwnerCoupons key={'coupons-'+id} spa={id}/>}
               {section==='payments' && <FinancialReports key={id} spa={id} owner={full} finance={isAdmin(user?.roles)}/>}
               {section==='payments' && full && <GstDocuments key={'gst-'+id} spa={id}/>}
               {section==='payments' && full && <GiftCardReport key={'gift'+id} spa={id}/>}

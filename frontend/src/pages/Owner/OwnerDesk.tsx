@@ -5,6 +5,7 @@ import client, { errorMessage } from '../../api/client';
 import { getSlots } from '../../api/bookingApi';
 import { bookingActions, canSpaCancel } from './bookingActions';
 import HealthFormPanel from './HealthFormPanel';
+import OwnerRefund, { REFUNDABLE_STATES } from './OwnerRefund';
 import { BookedAddOn } from '../../api/addOnApi';
 import { DeskGroupBadge } from './GroupLinks';
 
@@ -1171,6 +1172,9 @@ function Appointment({
       </div>
       <DeskGroupBadge spa={spa} booking={b.id} />
       <HealthFormPanel spa={spa} booking={b.id} />
+      {owner && !!b.gatewayStatus && REFUNDABLE_STATES.includes(b.gatewayStatus) && (
+        <OwnerRefund spa={spa} booking={b.id} />
+      )}
       <details onToggle={(e) => setShowHistory(e.currentTarget.open)}>
         <summary className="text-sm text-primary-700">Appointment history</summary>
         {history.isError ? (

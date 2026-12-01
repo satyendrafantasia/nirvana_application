@@ -19,4 +19,6 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
     Optional<Coupon> findByCodeForUpdate(@Param("code") String code);
 
     boolean existsByCodeIgnoreCase(String code);
+
+    java.util.List<Coupon> findBySpa_IdOrderByIdDesc(Long spaId);
 }

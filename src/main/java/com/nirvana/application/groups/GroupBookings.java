@@ -67,6 +67,7 @@ public class GroupBookings {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final SpaRepository spas;
+    private final com.nirvana.application.service.SpaPaymentModes paymentModes;
     private final com.nirvana.application.repository.ServiceRepository services;
     private final SlotRepository slots;
     private final UserRepository users;
@@ -231,6 +232,10 @@ public class GroupBookings {
         int giftCardCents = giftCard == null ? 0 : loyalty.giftCardShare(giftCard, spa, groupTotal);
         int[] giftShares = GroupPlanner.proRata(giftCardCents, totals);
         int payable = groupTotal - giftCardCents;
+        if (payable > 0) {
+            if (mode == PaymentMode.ONLINE) paymentModes.requireOnline(spa.getId());
+            else paymentModes.requireAtSpa(spa.getId());
+        }
         BookingStatus status = mode == PaymentMode.OFFLINE || payable == 0 ? BookingStatus.CONFIRMED : BookingStatus.PENDING_PAYMENT;
 
         long groupId = insertGroup(spa, userId, size, request.startTs(), currency, payable, mode, key, fingerprint);

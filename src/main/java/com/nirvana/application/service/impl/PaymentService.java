@@ -87,6 +87,16 @@ public class PaymentService {
     @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy
     private com.nirvana.application.groups.GroupCheckout groupCheckout;
 
+    /** Whether this spa takes online payment, payment at the spa, or both. Absent in narrow unit tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.nirvana.application.service.SpaPaymentModes paymentModes;
+
+    private void requireSpaAllows(Booking booking, boolean online) {
+        if (paymentModes == null || booking.getSpa() == null) return;
+        if (online) paymentModes.requireOnline(booking.getSpa().getId());
+        else paymentModes.requireAtSpa(booking.getSpa().getId());
+    }
+
     private Long groupOf(Long bookingId) {
         return groupCheckout == null ? null : groupCheckout.groupOf(bookingId);
     }
@@ -103,6 +113,7 @@ public class PaymentService {
     @Transactional
     public CheckoutState payAtSpa(Long bookingId) {
         Booking booking = ownedBooking(bookingId);
+        if (booking.getStatus() != BookingStatus.CONFIRMED) requireSpaAllows(booking, false);
         Long group = groupOf(bookingId);
         if (group != null) return groupCheckout.payAtSpa(group);
         if (booking.getStatus() == BookingStatus.CONFIRMED)
@@ -170,6 +181,7 @@ public class PaymentService {
         paymentMfaVerifier.verifyPaymentChallenge();
 
         Booking booking = ownedBooking(bookingId);
+        requireSpaAllows(booking, true);
         Long group = groupOf(bookingId);
         if (group != null) return groupCheckout.initiate(group); // one order for the whole group
 
@@ -474,6 +486,7 @@ public class PaymentService {
         razorpayProps.requireCheckout();
         ensureRazorpayEnabled();
         Booking booking = ownedBooking(bookingId);
+        requireSpaAllows(booking, true);
         if (booking.getStatus() != BookingStatus.PENDING_PAYMENT || booking.getPaymentMode() != PaymentMode.ONLINE)
             throw new IllegalStateException("Only pending online bookings can start payment");
         Payment payment = paymentRepository.findByBookingIdAndGateway(bookingId, GATEWAY_RAZORPAY).orElseThrow(() -> new EntityNotFoundException("Payment order not found"));

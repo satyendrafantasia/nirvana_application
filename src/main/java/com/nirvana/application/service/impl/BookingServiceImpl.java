@@ -91,6 +91,7 @@ public class BookingServiceImpl implements BookingService {
     private final PackageSubscriptionService packageSubscriptionService;
     private final com.nirvana.application.service.SpaPackageUsageService spaPackageUsageService;
     private final com.nirvana.application.service.addons.BookingAddOns addOns;
+    private final com.nirvana.application.service.SpaPaymentModes paymentModes;
 
     @Override
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -308,6 +309,11 @@ public class BookingServiceImpl implements BookingService {
         booking.setTherapistType(requestedTherapistType);
         booking.setBookingSource(bookingSource);
 
+        // The spa decides how its customers pay. Bookings the spa makes itself and package sessions are exempt.
+        if (!desk && !payWithPackage && payableCents > 0) {
+            if (paymentMode == PaymentMode.ONLINE) paymentModes.requireOnline(spa.getId());
+            else paymentModes.requireAtSpa(spa.getId());
+        }
         if (paymentMode == PaymentMode.OFFLINE || payableCents == 0) {
             booking.setStatus(BookingStatus.CONFIRMED);
         } else {

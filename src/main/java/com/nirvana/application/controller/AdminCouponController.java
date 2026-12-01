@@ -5,6 +5,7 @@ import com.nirvana.application.model.enums.DiscountType;
 import com.nirvana.application.repository.BookingRepository;
 import com.nirvana.application.repository.CouponRepository;
 import com.nirvana.application.repository.SpaRepository;
+import com.nirvana.application.service.CouponTerms;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -74,7 +75,7 @@ public class AdminCouponController {
     @PostMapping
     @Transactional
     public CouponView create(@Valid @RequestBody CouponInput input) {
-        String code = input.code().trim().toUpperCase();
+        String code = CouponTerms.normaliseCode(input.code());
         if (coupons.existsByCodeIgnoreCase(code)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A coupon with this code already exists.");
         }
@@ -97,24 +98,9 @@ public class AdminCouponController {
     }
 
     private void apply(Coupon coupon, CouponInput input) {
-        if (!input.validTo().isAfter(input.validFrom())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "validTo must be after validFrom.");
-        }
-        Integer value = input.discountType() == DiscountType.PERCENTAGE ? input.percentOff() : input.amountOffCents();
-        if (value == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, input.discountType() == DiscountType.PERCENTAGE
-                    ? "percentOff is required for a percentage coupon."
-                    : "amountOffCents is required for a flat coupon.");
-        }
-        coupon.setDiscountType(input.discountType());
-        coupon.setDiscountValue(value);
-        coupon.setMaxDiscountCents(input.maxDiscountCents());
-        coupon.setMinOrderCents(input.minOrderCents());
-        coupon.setValidFrom(input.validFrom());
-        coupon.setValidTo(input.validTo());
-        coupon.setMaxUsesPerUser(input.maxUsesPerUser());
-        coupon.setMaxUsesGlobal(input.maxUsesGlobal());
-        coupon.setActive(input.active() == null || input.active());
+        CouponTerms.apply(coupon, new CouponTerms.Terms(input.discountType(), input.percentOff(), input.amountOffCents(),
+                input.maxDiscountCents(), input.minOrderCents(), input.validFrom(), input.validTo(),
+                input.maxUsesPerUser(), input.maxUsesGlobal(), input.active()));
         coupon.setSpa(input.spaId() == null ? null
                 : spas.findById(input.spaId()).orElseThrow(() -> new EntityNotFoundException("Spa not found: " + input.spaId())));
     }

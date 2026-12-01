@@ -14,6 +14,29 @@ import { BookingSummary } from '../../types/booking';
 
 type Mode = 'ONLINE' | 'OFFLINE';
 
+/** What one spa lets customers do at checkout. `offline` and `mode` are absent from older servers. */
+export type PaymentOptions = { online: boolean; offline?: boolean; mode?: 'BOTH' | 'ONLINE' | 'AT_SPA' };
+
+export const paymentOptionsQuery = (spaId?: number | string) => ({
+  queryKey: ['payment-options', spaId == null ? null : Number(spaId)],
+  queryFn: async () =>
+    (await client.get<PaymentOptions>('/api/bookings/payment-options', { params: spaId == null ? undefined : { spaId } })).data
+});
+
+export const NO_WAY_TO_PAY = 'This spa takes online payment only, and online payment is unavailable right now. Please try again shortly.';
+
+/**
+ * The way this booking will be paid: what the guest chose when the spa allows both, otherwise the one way the
+ * spa allows. Null when neither is possible (an online-only spa while online payment is down).
+ */
+export function chooseMethod(options: PaymentOptions | undefined, wanted: Mode): Mode | null {
+  if (!options) return 'OFFLINE';
+  const offline = options.offline !== false;
+  if (options.online && offline) return wanted;
+  if (options.online) return 'ONLINE';
+  return offline ? 'OFFLINE' : null;
+}
+
 /**
  * Two buttons: pay now with Razorpay, or pay at the spa. Razorpay is always shown; when the
  * backend has no Razorpay keys it is shown as unavailable rather than failing at checkout.
@@ -21,12 +44,18 @@ type Mode = 'ONLINE' | 'OFFLINE';
 export function PaymentChoice({
   value,
   online,
+  offline = true,
+  spaMode,
   byPackage = false,
   onChange
 }: {
-  value: Mode;
-  /** Whether Razorpay is ready on the backend; undefined while that is still loading. */
+  value: Mode | null;
+  /** Whether online payment can be used here; undefined while that is still loading. */
   online?: boolean;
+  /** Whether this spa lets guests pay when they visit. */
+  offline?: boolean;
+  /** How the spa chose to take payment, to explain a missing option. */
+  spaMode?: PaymentOptions['mode'];
   byPackage?: boolean;
   onChange: (mode: Mode) => void;
 }) {
@@ -35,16 +64,20 @@ export function PaymentChoice({
       mode: 'ONLINE',
       title: 'Pay now with Razorpay',
       note:
-        online === false
-          ? 'Online payment isn’t available yet. Please pay at the spa.'
-          : 'UPI, cards, netbanking and wallets. Your slot is confirmed once paid.',
+        spaMode === 'AT_SPA'
+          ? 'This spa takes payment at the spa.'
+          : online === false
+            ? offline
+              ? 'Online payment isn’t available yet. Please pay at the spa.'
+              : 'Online payment is unavailable right now. Please try again shortly.'
+            : 'UPI, cards, netbanking and wallets. Your slot is confirmed once paid.',
       available: online === true
     },
     {
       mode: 'OFFLINE',
       title: 'Pay at spa',
-      note: 'Book now and pay the spa when you visit.',
-      available: true
+      note: offline ? 'Book now and pay the spa when you visit.' : 'This spa takes online payment only.',
+      available: offline
     }
   ];
   return (
@@ -117,12 +150,9 @@ export default function Payment({
   const [applied, setApplied] = useState({ coupon: '', giftCard: '' });
   const [usePackage, setUsePackage] = useState(false);
   const [useSpaPackage, setUseSpaPackage] = useState(false);
-  const options = useQuery({
-    queryKey: ['payment-options'],
-    queryFn: async () => (await client.get<{online: boolean}>('/api/bookings/payment-options')).data
-  });
-  // Razorpay first when it's switched on; pay at spa when it isn't, or when the guest chose it.
-  const method = options.data?.online ? (state.paymentMode ?? 'ONLINE') : 'OFFLINE';
+  const options = useQuery({ ...paymentOptionsQuery(state.spaId), enabled: !!state.spaId });
+  // Razorpay first when it's switched on and the spa takes it; pay at spa when it isn't, or when the guest chose it.
+  const method = chooseMethod(options.data, state.paymentMode ?? 'ONLINE');
   const byPackage = usePackage || useSpaPackage;
   const addOnIds = (state.addOns ?? []).map((a) => a.id);
   // A package session pays for the treatment only, so add-ons are paid another way.
@@ -158,7 +188,8 @@ export default function Payment({
   });
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!state.spaId || !state.service || !state.selectedSlot || !method)
+      if (!method) throw new Error(NO_WAY_TO_PAY);
+      if (!state.spaId || !state.service || !state.selectedSlot)
         throw new Error('Select a service and available appointment time.');
       setProgress('Confirming booking…');
       if (!created) track('booking_submitted');
@@ -246,6 +277,8 @@ export default function Payment({
         <PaymentChoice
           value={method}
           online={options.data?.online}
+          offline={options.data?.offline !== false}
+          spaMode={options.data?.mode}
           byPackage={usePackage || useSpaPackage}
           onChange={setPaymentMode}
         />
