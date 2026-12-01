@@ -118,6 +118,84 @@ describe('browsing packages without an account', () => {
       </QueryClientProvider>
     );
     expect(html).toMatch(/gold package/i);
-    expect(html).toContain('Buy package');
+    expect(html).toContain('Buy for ₹5,000');
+  });
+});
+
+describe('the Nirvana packages page', () => {
+  const renderPage = async (packages: CatalogPackage[]) => {
+    const { default: Packages } = await import('./Packages');
+    const { AuthContext } = await import('../../contexts/AuthContext');
+    const qc = new QueryClient();
+    qc.setQueryData(['packages'], packages);
+    const guest = { user: null, token: null, isLoading: false } as unknown as React.ContextType<typeof AuthContext>;
+    return renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <AuthContext.Provider value={guest}>
+          <StaticRouter location="/packages">
+            <Packages />
+          </StaticRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    );
+  };
+  const cards = (html: string) =>
+    [...html.matchAll(/<article aria-label="([^"]*)"[\s\S]*?<\/article>/g)].map((m) => ({
+      name: m[1],
+      html: m[0],
+      text: m[0].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    }));
+  const catalog: CatalogPackage[] = [
+    { ...pkg(3, 'GOLD', 40), amountCents: 1000000, sessions: 10, validityDays: 365 },
+    { ...pkg(2, 'SILVER', 12), amountCents: 500000, sessions: 4, validityDays: 90, description: 'For a monthly visit' },
+    { ...pkg(4, 'PLATINUM', 0), amountCents: 1500000, sessions: 12, validityDays: null }
+  ];
+
+  it("shows each package's real price, sessions and validity as plan cards, cheapest first", async () => {
+    const [silver, gold, platinum] = cards(await renderPage(catalog));
+    expect([silver.name, gold.name, platinum.name]).toEqual(['Silver package', 'Gold package', 'Platinum package']);
+    expect(silver.html).toContain('aria-label="₹5,000"');
+    expect(silver.text).toContain('3 months · 4 sessions');
+    expect(silver.text).toContain('about ₹1,250 a session');
+    expect(silver.text).toContain('For a monthly visit');
+    expect(silver.text).toContain('Available at 12 spas');
+    expect(silver.text).toContain('The full price, nothing added');
+    expect(gold.html).toContain('aria-label="₹10,000"');
+    expect(gold.text).toContain('Valid for 1 year');
+    expect(platinum.text).toContain('No expiry date');
+    // A package no spa takes yet cannot be bought.
+    expect(platinum.html).toMatch(/<button type="button" disabled=""[^>]*>Buy for ₹15,000/);
+  });
+
+  it('marks the lowest price per session as the best value, and offers it in the phone bar', async () => {
+    const html = await renderPage(catalog);
+    const [silver, gold] = cards(html);
+    // Gold is ₹1,000 a session, against ₹1,250 for Silver and ₹1,250 for Platinum.
+    expect(gold.html).toContain('data-highlighted="true"');
+    expect(gold.text).toContain('Best value');
+    expect(silver.html).not.toContain('data-highlighted');
+    expect(html).toContain('Buy Gold package');
+  });
+
+  it('marks no best value when two packages tie on price per session', async () => {
+    const html = await renderPage([pkg(1, 'SILVER'), { ...pkg(2, 'GOLD'), amountCents: 1000000, sessions: 10 }]);
+    expect(html).not.toContain('data-highlighted');
+    expect(html).not.toContain('Best value');
+  });
+
+  it('lays plans out two to a row on phones and three on desktop, with terms, benefits, steps and questions', async () => {
+    const html = await renderPage(catalog);
+    expect(html).toMatch(/id="package-plans" class="[^"]*grid-cols-2[^"]*lg:grid-cols-3/);
+    expect(html).toContain('Good to know');
+    expect(html).toContain('You can hold one active package at a time.');
+    expect(html).toContain('href="#package-faq"');
+    expect(html).toContain('Why buy a Nirvana package?');
+    expect(html).toContain('40 spas to choose from');
+    expect(html).toContain('How does it work?');
+    expect(html).toContain('Book at any spa');
+    expect(html).toContain('Packages, answered');
+    expect(html).toContain('Silver package: 3 months');
+    expect(html).toContain('Gold package: 1 year');
+    expect(html).toContain('Is your spa included?');
   });
 });
