@@ -16,10 +16,14 @@ Install or update these host-owned files from a reviewed checkout on EC2:
 
 ```sh
 sudo install -d -m 0755 /usr/local/lib/nirvana-deploy
-sudo install -m 0644 deploy/ec2/{release,stage}.py /usr/local/lib/nirvana-deploy/
+sudo install -m 0644 deploy/ec2/{release,stage,status}.py /usr/local/lib/nirvana-deploy/
 sudo install -m 0644 deploy/ec2/nirvana-deploy.{service,timer} /etc/systemd/system/
+sudo install -m 0644 deploy/ec2/nirvana-deployment-status.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
+sudo systemctl enable --now nirvana-deployment-status.timer
 sudo systemctl enable --now nirvana-deploy.timer
 ```
 
 The host runs the installed deployer. Changes to the deployer itself take effect after reinstalling it. Its regression tests run with `python3 -m unittest discover -s deploy/ec2`.
+
+The admin dashboard links to **Deployment status**. Its read-only snapshot refreshes about every 20 seconds from the verified release link and system journal. The API container mounts only the snapshot directory. Times in the dashboard are in India Standard Time.

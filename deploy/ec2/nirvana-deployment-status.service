@@ -1,0 +1,11 @@
+[Unit]
+Description=Export Nirvana deployment status for the admin dashboard
+
+[Service]
+Type=oneshot
+StateDirectory=nirvana-deployment-status
+StateDirectoryMode=0755
+ExecStart=/usr/bin/python3 -Bu /usr/local/lib/nirvana-deploy/status.py
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true

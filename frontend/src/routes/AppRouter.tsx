@@ -38,6 +38,7 @@ const AdminBookings = lazy(() => import('../pages/Staff/AdminBookings'));
 const AdminDashboard = lazy(() => import('../pages/Staff/AdminDashboard'));
 const AdminReviews = lazy(() => import('../pages/Staff/AdminReviews'));
 const AdminAudit = lazy(() => import('../pages/Staff/AdminAudit'));
+const AdminDeploymentStatus = lazy(() => import('../pages/Staff/AdminDeploymentStatus'));
 const AdminIntegrations = lazy(() => import('../pages/Staff/AdminIntegrations'));
 const AdminGoogleData = lazy(() => import('../pages/Staff/AdminGoogleData'));
 const AdminBroadcasts = lazy(() => import('../pages/Staff/AdminBroadcasts'));
@@ -143,6 +144,7 @@ function PageRoutes({ location }: { location: Location }) {
       <Route path="/admin/featured-spas" element={<RequireAuth allowed={isAdmin}><AdminFeaturedSpas /></RequireAuth>} />
       <Route path="/admin/reviews" element={<RequireAuth allowed={isSupport}><AdminReviews /></RequireAuth>} />
       <Route path="/admin/audit" element={<RequireAuth allowed={isAdmin}><AdminAudit /></RequireAuth>} />
+      <Route path="/admin/deployment-status" element={<RequireAuth allowed={isAdmin}><AdminDeploymentStatus /></RequireAuth>} />
       <Route path="/admin/integrations" element={<RequireAuth allowed={isAdmin}><AdminIntegrations /></RequireAuth>} />
       <Route path="/admin/google-data" element={<RequireAuth allowed={isAdmin}><AdminGoogleData /></RequireAuth>} />
       <Route path="/admin/broadcasts" element={<RequireAuth allowed={isAdmin}><AdminBroadcasts /></RequireAuth>} />

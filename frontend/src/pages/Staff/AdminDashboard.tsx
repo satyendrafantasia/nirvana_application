@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
-import { isOps } from '../../auth/roles';
+import { isAdmin, isOps } from '../../auth/roles';
 import Exports from '../../components/admin/Exports';
 
 type Metric = { key: string; label: string; unit: 'COUNT' | 'MONEY' | 'PERCENT'; value: number; previous: number };
@@ -162,6 +162,7 @@ export default function AdminDashboard() {
             {d && `Updated ${new Date(d.generatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}, ${d.range.zone} days.`}
           </p>
         </div>
+        {isAdmin(user?.roles) && <Link className="rounded-xl border bg-white px-4 py-2" to="/admin/deployment-status">Deployment status</Link>}
         <nav aria-label="Period" className="flex flex-wrap gap-2">
           {PERIODS.map(([p, text]) => (
             <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}

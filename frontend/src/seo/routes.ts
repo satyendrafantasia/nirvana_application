@@ -15,6 +15,7 @@ const paths = new Set([
   '/admin/reviews',
   '/admin/audit',
   '/admin/integrations',
+  '/admin/deployment-status',
   '/admin/broadcasts',
   '/me/saved',
   '/staff/media',

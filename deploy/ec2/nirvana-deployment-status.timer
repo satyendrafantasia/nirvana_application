@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh the Nirvana deployment status snapshot
+
+[Timer]
+OnBootSec=10s
+OnUnitInactiveSec=20s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

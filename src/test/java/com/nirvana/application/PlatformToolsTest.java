@@ -60,6 +60,31 @@ class PlatformToolsTest {
         return call(req, who, body).status();
     }
 
+    @Test void deploymentEndpointIsRestrictedToPlatformAdmins() throws Exception {
+        String endpoint = "/api/admin/deployment-status";
+        for (var user : List.of(SUPPORT, FINANCE, OWNER, GUEST)) {
+            assertEquals(403, status(get(endpoint), user, null));
+        }
+        assertTrue(List.of(401, 403).contains(status(get(endpoint), null, null)));
+        // The test application has no EC2 snapshot mounted. Both admin roles reach the handler.
+        for (var user : List.of(ADMIN, as(1, "ROLE_ADMIN"))) {
+            assertEquals(503, status(get(endpoint), user, null));
+        }
+    }
+
+    @Test void readsOnlyTypedDeploymentMetadata(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+        var file = dir.resolve("status.json");
+        String sha = "a".repeat(40);
+        String time = "2026-12-01T18:21:21.123456+00:00";
+        java.nio.file.Files.writeString(file, json.writeValueAsString(Map.of("liveCommit", sha, "deployedAt", time,
+                "observedAt", time, "lastDeployment", Map.of("outcome", "ROLLED_BACK", "commit", sha, "at", time))));
+        var controller = new com.nirvana.application.controller.AdminDeploymentController(json, file.toString());
+        var response = controller.status();
+        assertEquals("no-store", response.getHeaders().getCacheControl());
+        assertEquals(sha, response.getBody().liveCommit());
+        assertEquals("ROLLED_BACK", response.getBody().lastDeployment().outcome().name());
+    }
+
     private long insertFeaturedFixture(String city, boolean featured) {
         jdbc.update("""
                 INSERT INTO spa (created_at,updated_at,version,name,city,commission_pct,default_currency,
@@ -186,7 +211,7 @@ class PlatformToolsTest {
         assertEquals(400, bookings.status(), "more than a year");
         bookings = call(get("/api/admin/exports/bookings.csv").param("from", today.minusMonths(6).toString()).param("to", today.plusMonths(6).toString()), SUPPORT, null);
         assertEquals(200, bookings.status(), bookings.text());
-        assertTrue(bookings.text().startsWith("﻿Booking,Reference,Appointment,Status"), bookings.text());
+        assertTrue(bookings.text().startsWith("ï»¿Booking,Reference,Appointment,Status"), bookings.text());
         assertEquals(200, status(get("/api/admin/exports/payouts.csv").param("from", "2026-01-01").param("to", "2026-12-31"), FINANCE, null));
         assertEquals(400, status(get("/api/admin/exports/refunds.csv").param("from", "2026-02-01").param("to", "2026-01-01"), FINANCE, null));
         String row = com.nirvana.application.controller.AdminExportController.row(new StringBuilder(), "=HYPERLINK(\"x\")", "a,b", 5).toString();

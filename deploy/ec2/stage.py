@@ -166,6 +166,11 @@ def prepare(sha):
             (stage / name).chmod(0o644)
         shutil.copyfile(ACTIVE / "compose.yaml", stage / "compose.yaml")
         compose = (stage / "compose.yaml").read_text()
+        mount = "    - /var/lib/nirvana-deployment-status:/run/nirvana/deployment-status:ro"
+        if mount not in compose.splitlines():
+            anchor = "    - ./migrations:/run/nirvana/migrations:ro"
+            check(compose.splitlines().count(anchor) == 1, "Unexpected shared API volume configuration")
+            (stage / "compose.yaml").write_text(compose.replace(anchor, anchor + "\n" + mount))
         check("/app/app.jar" not in compose, "Backend image is overridden")
         for expected in ("./migrations:", "./web.conf.template:", str(BACKEND), "${APP_IMAGE",
                          "${WEB_IMAGE", "${BACKUP_IMAGE"):

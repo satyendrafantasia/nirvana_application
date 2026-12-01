@@ -252,13 +252,17 @@ def main():
     if not attempt or (FAILED.exists() and json.loads(FAILED.read_text())['attempt'] == attempt):
         return
     candidate = ROOT / 'releases' / sha
-    if not candidate.exists():
-        stage.prepare(sha)
-    require(revision(candidate) == sha, 'Staged release differs from requested commit')
-    archive_assets("nirvana-production-web-1")
-    for name in SITES:
-        source = Path('/etc/nginx/sites-available') / name
-        write(candidate / (name + '.original'), source.read_bytes())
+    try:
+        if not candidate.exists():
+            stage.prepare(sha)
+        require(revision(candidate) == sha, 'Staged release differs from requested commit')
+        archive_assets("nirvana-production-web-1")
+        for name in SITES:
+            source = Path('/etc/nginx/sites-available') / name
+            write(candidate / (name + '.original'), source.read_bytes())
+    except Exception:
+        print('Deployment staging failed:', sha, 'CI', attempt, flush=True)
+        raise
     rollout(previous, candidate, attempt)
 
 
