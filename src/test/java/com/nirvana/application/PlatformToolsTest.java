@@ -211,7 +211,7 @@ class PlatformToolsTest {
         assertEquals(400, bookings.status(), "more than a year");
         bookings = call(get("/api/admin/exports/bookings.csv").param("from", today.minusMonths(6).toString()).param("to", today.plusMonths(6).toString()), SUPPORT, null);
         assertEquals(200, bookings.status(), bookings.text());
-        assertTrue(bookings.text().startsWith("ï»¿Booking,Reference,Appointment,Status"), bookings.text());
+        assertTrue(bookings.text().startsWith("﻿Booking,Reference,Appointment,Status"), bookings.text());
         assertEquals(200, status(get("/api/admin/exports/payouts.csv").param("from", "2026-01-01").param("to", "2026-12-31"), FINANCE, null));
         assertEquals(400, status(get("/api/admin/exports/refunds.csv").param("from", "2026-02-01").param("to", "2026-01-01"), FINANCE, null));
         String row = com.nirvana.application.controller.AdminExportController.row(new StringBuilder(), "=HYPERLINK(\"x\")", "a,b", 5).toString();
