@@ -40,7 +40,11 @@ class ReleaseTests(unittest.TestCase):
         self.head.return_value = self.new.name
 
     def test_success_promotes_only_after_public_checks(self):
-        self.webcheck.side_effect = lambda *_: self.activate.assert_not_called()
+        def check(*_):
+            self.activate.assert_not_called()
+            if self.webcheck.call_count == 2:
+                self.clear_preview.assert_called_once_with(self.new)
+        self.webcheck.side_effect = check
         release.rollout(self.old, self.new, '64/1')
         self.activate.assert_called_once_with(self.new)
         self.stable.assert_called_once_with(self.new)

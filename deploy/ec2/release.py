@@ -216,6 +216,8 @@ def rollout(previous, candidate, attempt):
         webcheck(ORIGIN, candidate)
         stable(candidate)
         configs(candidate, False)
+        # A draining nginx worker can still use the canary. Verify HTTPS with that upstream stopped.
+        clear_preview(candidate)
         retry(lambda: webcheck(ORIGIN, candidate), 30)
         activate(candidate)
     except BaseException:
@@ -224,7 +226,6 @@ def rollout(previous, candidate, attempt):
         clear_preview(candidate)
         PENDING.unlink()
         raise
-    clear_preview(candidate)
     PENDING.unlink()
     print('Production verified:', revision(candidate), 'CI', attempt, flush=True)
 
