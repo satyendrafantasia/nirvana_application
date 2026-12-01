@@ -16,6 +16,7 @@ ORIGIN = stage.ORIGIN
 GITHUB = 'https://api.github.com/repos/satyendrafantasia/nirvana_application'
 ARCHIVE = Path('/var/www/nirvana-release-4a1aacd/assets')
 SITES = ('nirvana-domain', 'nirvana-ip')
+PREVIEW = 'nirvana-auto-preview'
 PENDING = STATE / 'pending.json'
 FAILED = STATE / 'failed.json'
 
@@ -164,9 +165,8 @@ def archive_assets(container):
 
 def clear_preview(rel):
     compose(rel, 'stop', 'canary')
-    name = 'nirvana-auto-preview'
-    if output('docker', 'ps', '-aq', '--filter', 'name=^/' + name + '$'):
-        command('docker', 'rm', '-f', name)
+    if output('docker', 'ps', '-aq', '--filter', 'name=^/' + PREVIEW + '$'):
+        command('docker', 'rm', '-f', PREVIEW)
 
 
 def canary(rel):
@@ -174,12 +174,12 @@ def canary(rel):
     up(rel, 'canary')
     api_check(rel, True)
     env = dict(line.split('=', 1) for line in (rel / '.env').read_text().splitlines())
-    command('docker', 'run', '-d', '--name', 'nirvana-auto-preview', '--pull', 'never', '--network', 'host',
+    command('docker', 'run', '-d', '--name', PREVIEW, '--pull', 'never', '--network', 'host',
             '-e', 'API_UPSTREAM=127.0.0.1:18080', '-v',
             str(rel / 'web-preview.conf.template') + ':/etc/nginx/templates/default.conf.template:ro',
             env['WEB_IMAGE'])
     retry(lambda: webcheck('http://127.0.0.1:18083', rel), 30)
-    archive_assets(name)
+    archive_assets(PREVIEW)
 
 
 def stable(rel):

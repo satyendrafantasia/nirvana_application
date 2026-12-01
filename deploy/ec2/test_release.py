@@ -9,6 +9,20 @@ import release
 import stage
 
 
+class CanaryTests(unittest.TestCase):
+    def test_preview_checks_and_archives_the_same_container(self):
+        with tempfile.TemporaryDirectory() as scratch, ExitStack() as stack:
+            rel = Path(scratch)
+            (rel / '.env').write_text('WEB_IMAGE=web@digest')
+            mocks = {name: stack.enter_context(patch.object(release, name)) for name in
+                     ('clear_preview', 'up', 'api_check', 'command', 'webcheck', 'archive_assets')}
+            release.canary(rel)
+            launch = mocks['command'].call_args.args
+            container = launch[launch.index('--name') + 1]
+            mocks['webcheck'].assert_called_once_with('http://127.0.0.1:18083', rel)
+            mocks['archive_assets'].assert_called_once_with(container)
+
+
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
