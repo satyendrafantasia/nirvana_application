@@ -14,6 +14,11 @@ public class CreateOrUpdateSpaPackageRequest {
     @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(3650) private Integer validityDays;
     @lombok.Getter @lombok.Setter private Boolean archived;
     @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Size(max=500) private java.util.Set<Long> serviceIds;
+    @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Size(max=120) private String tagline;
+    @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Size(max=24) private String tierLabel;
+    @lombok.Getter @lombok.Setter private Boolean highlighted;
+    @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Size(max=12)
+    private java.util.List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=120) String> inclusions;
 
     @NotNull
     private SpaPackageLevel level;

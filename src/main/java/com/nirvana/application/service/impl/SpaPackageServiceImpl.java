@@ -47,6 +47,13 @@ public class SpaPackageServiceImpl implements SpaPackageService {
                 throw new IllegalArgumentException("Choose services from this spa");
             spaPackage.getServiceIds().clear();spaPackage.getServiceIds().addAll(request.getServiceIds());
         }
+        if(request.getTagline()!=null) spaPackage.setTagline(blankToNull(request.getTagline()));
+        if(request.getTierLabel()!=null) spaPackage.setTierLabel(blankToNull(request.getTierLabel()));
+        if(request.getInclusions()!=null){
+            spaPackage.getInclusions().clear();
+            request.getInclusions().stream().map(String::trim).filter(v->!v.isEmpty()).forEach(spaPackage.getInclusions()::add);
+        }
+        if(request.getHighlighted()!=null) spaPackage.setHighlighted(request.getHighlighted());
         spaPackage.setValidityDays(request.getValidityDays());
         if(request.getStatus()==SpaPackageStatus.ACTIVE)spaPackage.setPublishedOnce(true);
         spaPackage.setPrice(request.getPrice());
@@ -54,6 +61,10 @@ public class SpaPackageServiceImpl implements SpaPackageService {
         spaPackage.setStatus(request.getStatus());
 
         SpaPackage saved = spaPackageRepository.save(spaPackage);
+        // Only one plan per spa stands out: highlighting this one clears the others.
+        if(saved.isHighlighted())
+            for(SpaPackage other:spaPackageRepository.findBySpaId(spaId))
+                if(!other.getId().equals(saved.getId()) && other.isHighlighted()){other.setHighlighted(false);spaPackageRepository.save(other);}
         return toResponse(saved);
     }
 
@@ -87,6 +98,11 @@ public class SpaPackageServiceImpl implements SpaPackageService {
         }
     }
 
+    private static String blankToNull(String value) {
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
     private SpaPackageResponse toResponse(SpaPackage spaPackage) {
         SpaPackageResponse response = new SpaPackageResponse();
         response.setTitle(spaPackage.getTitle());
@@ -94,6 +110,10 @@ public class SpaPackageServiceImpl implements SpaPackageService {
         response.setValidityDays(spaPackage.getValidityDays());
         response.setArchived(spaPackage.isArchived());
         response.setServiceIds(java.util.Set.copyOf(spaPackage.getServiceIds()));
+        response.setTagline(spaPackage.getTagline());
+        response.setTierLabel(spaPackage.getTierLabel());
+        response.setHighlighted(spaPackage.isHighlighted());
+        response.setInclusions(List.copyOf(spaPackage.getInclusions()));
         response.setId(spaPackage.getId());
         response.setSpaId(spaPackage.getSpa().getId());
         response.setLevel(spaPackage.getLevel());

@@ -58,6 +58,14 @@ export const searchPackageSpas = async (
 /** A package one spa sells for its own visits. The price is in the spa's own currency. */
 export interface SpaPackage {
   title?:string;description?:string;validityDays?:number;serviceIds?:number[];
+  /** One line under the plan name. */
+  tagline?: string | null;
+  /** The owner's pill on the plan card, e.g. "Best value". Blank shows the level. */
+  tierLabel?: string | null;
+  /** The one plan the spa wants to stand out. */
+  highlighted?: boolean;
+  /** What the plan includes, one short line each, in order. */
+  inclusions?: string[];
   id: number;
   level: string;
   price: number;

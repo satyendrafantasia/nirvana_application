@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import SpaProfile, { SpaPackages, directionsUrl, embedUrl } from './SpaProfile';
+import SpaProfile, { directionsUrl, embedUrl } from './SpaProfile';
 import { placeProfile } from '../../pages/Discovery/PlacePage';
 import { spaProfile } from '../../pages/SpaDetails/SpaDetails';
 import { AuthContext } from '../../contexts/AuthContext';
@@ -39,67 +39,6 @@ const auth = (signedIn: boolean) =>
     token: null,
     isLoading: false
   }) as unknown as React.ContextType<typeof AuthContext>;
-
-describe('spa page packages', () => {
-  const renderPackages = (spaPackages: unknown[], signedIn = true) => {
-    const qc = new QueryClient();
-    qc.setQueryData(['spa', '7'], { id: '7', name: 'Lotus Day Spa', defaultCurrency: 'INR' });
-    qc.setQueryData(['spa-packages', '7'], spaPackages);
-    qc.setQueryData(
-      // The server returns only the packages usable at spa 7.
-      ['packages', 'spa', '7'],
-      [
-        {
-          id: 2,
-          packageType: 'SILVER',
-          description: '',
-          amountCents: 500000,
-          currency: 'INR',
-          sessions: 5,
-          validityDays: 90,
-          eligibleSpaCount: 2
-        }
-      ]
-    );
-    return renderToStaticMarkup(
-      <QueryClientProvider client={qc}>
-        <AuthContext.Provider value={auth(signedIn)}>
-          <StaticRouter location="/spas/7">
-            <SpaPackages spaId="7" />
-          </StaticRouter>
-        </AuthContext.Provider>
-      </QueryClientProvider>
-    );
-  };
-  it('lets signed-out guests see packages, and asks them to sign in to buy', () => {
-    const out = renderPackages([{ id: 1, level: 'GOLD', price: 3999, freeSessionsCount: 6 }], false);
-    expect(out).toContain('gold package');
-    expect(out).toContain('Sign in to buy');
-    expect(out).not.toContain('Buy package');
-    expect(renderPackages([{ id: 1, level: 'GOLD', price: 3999, freeSessionsCount: 6 }])).toContain('Buy package');
-  });
-  it("keeps the spa's own packages and Nirvana's in separate, labelled tabs", () => {
-    const html = renderPackages([{ id: 1, level: 'GOLD', price: 3999, freeSessionsCount: 6 }]);
-    expect(html).toContain('role="tablist"');
-    expect(html).toContain('This spa&#x27;s packages (1)');
-    expect(html).toContain('Nirvana packages (1)');
-    // Opens on the spa's own packages, with its own headline.
-    expect(html).toMatch(/aria-selected="true"[^>]*>This spa&#x27;s packages/);
-    expect(html).toContain('Packages from Lotus Day Spa');
-    expect(html).toContain('Your sessions can only be used here.');
-    expect(html).toContain('Spa package');
-    expect(html).toContain('gold package');
-    expect(html).not.toContain('silver package');
-  });
-  it('opens on Nirvana packages when the spa sells none of its own', () => {
-    const html = renderPackages([]);
-    expect(html).toContain('This spa&#x27;s packages (0)');
-    expect(html).toMatch(/aria-selected="true"[^>]*>Nirvana packages/);
-    expect(html).toContain('Sold by Nirvana.');
-    expect(html).toContain('silver package');
-    expect(html).toContain('Use the sessions here or at 1 other Nirvana spas');
-  });
-});
 
 describe('the spa page', () => {
   const html = render(

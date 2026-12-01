@@ -140,6 +140,8 @@ export default function OwnerCatalog({
         if (editing && !sameLevel)
           throw new Error('A package tier is fixed. Create a new tier instead.');
         if (body.archived) body.status = 'INACTIVE';
+        if (Array.isArray(body.inclusions))
+          body.inclusions = (body.inclusions as string[]).map((v) => v.trim()).filter(Boolean);
       }
       return (
         await client.request({
@@ -169,8 +171,8 @@ export default function OwnerCatalog({
         <h2 className="text-2xl font-bold capitalize">{kind}</h2>
         {kind === 'packages' && (
           <p>
-            Each level has one offer per spa. Editing that level updates its price, sessions and
-            sale status.
+            Each level has one offer per spa. Editing that level updates its price, sessions, sale
+            status and how its card looks on your spa page.
           </p>
         )}
         {kind === 'services' && <HealthTerms spaId={spaId} />}
@@ -327,6 +329,43 @@ export default function OwnerCatalog({
                 />
               </label>
             ))}
+            <label className="grid">
+              Tagline (one line under the plan name)
+              <input
+                className="border rounded-xl p-2"
+                maxLength={120}
+                value={String(value.tagline || '')}
+                onChange={(e) => setValue({ ...value, tagline: e.target.value })}
+              />
+            </label>
+            <label className="grid">
+              Card label (for example Popular or Best value; blank shows the level)
+              <input
+                className="border rounded-xl p-2"
+                maxLength={24}
+                value={String(value.tierLabel || '')}
+                onChange={(e) => setValue({ ...value, tierLabel: e.target.value })}
+              />
+            </label>
+            <label className="grid">
+              What the plan includes (one per line, up to 12)
+              <textarea
+                className="border rounded-xl p-2"
+                rows={4}
+                value={((value.inclusions || []) as string[]).join('\n')}
+                onChange={(e) =>
+                  setValue({ ...value, inclusions: e.target.value.split('\n').slice(0, 12) })
+                }
+              />
+            </label>
+            <label className="block">
+              <input
+                type="checkbox"
+                checked={Boolean(value.highlighted)}
+                onChange={(e) => setValue({ ...value, highlighted: e.target.checked })}
+              />{' '}
+              Highlight this plan on the spa page (only one plan is highlighted)
+            </label>
             <label className="grid">
               Validity in days (blank for no expiry)
               <input

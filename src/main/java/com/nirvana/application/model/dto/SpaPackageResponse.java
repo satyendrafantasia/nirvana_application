@@ -11,6 +11,10 @@ public class SpaPackageResponse {
     @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(3650) private Integer validityDays;
     @lombok.Getter @lombok.Setter private Boolean archived;
     @lombok.Getter @lombok.Setter @jakarta.validation.constraints.Size(max=500) private java.util.Set<Long> serviceIds;
+    @lombok.Getter @lombok.Setter private String tagline;
+    @lombok.Getter @lombok.Setter private String tierLabel;
+    @lombok.Getter @lombok.Setter private boolean highlighted;
+    @lombok.Getter @lombok.Setter private java.util.List<String> inclusions;
 
     private Long id;
     private Long spaId;

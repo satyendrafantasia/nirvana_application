@@ -2,17 +2,9 @@ import { AppointmentForm, usePolicy, modeText } from '../../pages/Owner/Appointm
 import { type MouseEvent, ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorMessage } from '../../api/client';
-import { getSpaDetails, getSpaServices } from '../../api/spaApi';
-import {
-  listPackages,
-  listSpaPackages,
-  packagePrice,
-  payForPackage,
-  startPackage,
-  startSpaPackage
-} from '../../api/packageApi';
+import { useQuery } from '@tanstack/react-query';
+import { getSpaServices } from '../../api/spaApi';
+import { SpaPackages } from './SpaPackages';
 import { useBookingFlow } from '../../hooks/useBookingFlow';
 import { track } from '../../telemetry';
 import { Service } from '../../types/spa';
@@ -184,192 +176,7 @@ function SpaServices({ spaId, spaName, canBook }: {
   );
 }
 
-type Offer = {
-  key: string;
-  title: string;
-  price: string;
-  sessions: number;
-  note: string;
-  mine: boolean;
-  start: () => ReturnType<typeof startPackage>;
-};
-const packageName = (type: string) => `${type.toLowerCase().replaceAll('_', ' ')} package`;
-/** Who sells the package: the spa itself, or Nirvana across many spas. */
-type PackageTab = 'spa' | 'nirvana';
-
-export function SpaPackages({ spaId }: { spaId: string }) {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const spa = useQuery({
-    queryKey: ['spa', spaId],
-    queryFn: () => getSpaDetails(spaId),
-    staleTime: 60_000
-  });
-  const own = useQuery({
-    queryKey: ['spa-packages', spaId],
-    queryFn: () => listSpaPackages(spaId)
-  });
-  const includedServices=useQuery({queryKey:['spa-services',spaId],enabled:!!own.data?.some(p=>p.serviceIds?.length),queryFn:()=>getSpaServices(spaId)});
-  // Only the Nirvana packages usable here, not the whole catalog with every spa.
-  const catalog = useQuery({
-    queryKey: ['packages', 'spa', spaId],
-    queryFn: () => listPackages(spaId),
-    staleTime: 5 * 60_000
-  });
-  const [bought, setBought] = useState<{ key: string; message: string }>();
-  const buy = useMutation({
-    mutationFn: async (offer: Offer) => payForPackage(await offer.start(), offer.mine),
-    onMutate: () => setBought(undefined),
-    onSuccess: (purchase, offer) =>
-      setBought({ key: offer.key, message: `Your package is ${purchase.status.toLowerCase()}.` }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ['my-packages'] });
-    }
-  });
-  const currency = spa.data?.defaultCurrency || 'INR';
-  const spaName = spa.data?.name || 'this spa';
-  const spaOffers: Offer[] = (own.data || []).map((p) => ({
-    key: `spa-${p.id}`,
-    title: p.title || packageName(p.level),
-    price: packagePrice(Math.round(p.price * 100), currency),
-    sessions: p.freeSessionsCount,
-    note: ['Use the sessions at this spa only',p.description,p.validityDays && 'Valid '+p.validityDays+' days',p.serviceIds?.length && ('Included services: '+p.serviceIds.map(id=>includedServices.data?.find(v=>String(v.id)===String(id))?.name||'Service '+id).join(', '))].filter(Boolean).join(' · '),
-    mine: true,
-    start: () => startSpaPackage(spaId, p.id)
-  }));
-  const nirvanaOffers: Offer[] = (catalog.data || []).map((p) => ({
-      key: `nirvana-${p.id}`,
-      title: packageName(p.packageType),
-      price: packagePrice(p.amountCents, p.currency),
-      sessions: p.sessions,
-      note:
-        `Use the sessions here or at ${Math.max(0, p.eligibleSpaCount - 1)} other Nirvana spas` +
-        (p.validityDays ? ` · valid ${p.validityDays} days` : ''),
-      mine: false,
-      start: () => startPackage(p.id)
-    }));
-  const [chosen, setChosen] = useState<PackageTab>();
-  // Open on the spa's own packages when it sells any; otherwise on Nirvana's.
-  const tab: PackageTab = chosen ?? (spaOffers.length ? 'spa' : 'nirvana');
-  const loading = own.isLoading || catalog.isLoading;
-  const tabs: { id: PackageTab; label: string; count: number }[] = [
-    { id: 'spa', label: "This spa's packages", count: spaOffers.length },
-    { id: 'nirvana', label: 'Nirvana packages', count: nirvanaOffers.length }
-  ];
-  const offers = tab === 'spa' ? spaOffers : nirvanaOffers;
-  const select = (next: PackageTab) => {
-    setChosen(next);
-    document.getElementById(`package-tab-${next}`)?.focus();
-  };
-  return (
-    <>
-      {loading && <p role="status">Loading packages…</p>}
-      {(own.isError || catalog.isError) && (
-        <p role="alert">{errorMessage(own.error || catalog.error)}</p>
-      )}
-      <div
-        role="tablist"
-        aria-label="Who sells the package"
-        className="package-tabs mb-5 flex flex-wrap gap-2"
-      >
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            id={`package-tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`package-panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => setChosen(t.id)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft')
-                select(t.id === 'spa' ? 'nirvana' : 'spa');
-            }}
-            className={`rounded-xl border px-4 py-2 text-sm font-semibold ${
-              tab === t.id
-                ? 'border-primary-700 bg-primary-700 text-white'
-                : 'border-slate-300 bg-white text-slate-700'
-            }`}
-          >
-            {t.label} ({t.count})
-          </button>
-        ))}
-      </div>
-      <div
-        role="tabpanel"
-        id={`package-panel-${tab}`}
-        aria-labelledby={`package-tab-${tab}`}
-        tabIndex={0}
-        className="space-y-4"
-      >
-        <div>
-          <h3 className="text-xl font-semibold text-slate-900">
-            {tab === 'spa' ? `Packages from ${spaName}` : 'Nirvana packages'}
-          </h3>
-          <p className="text-sm text-slate-600">
-            {tab === 'spa'
-              ? 'Sold by this spa. Your sessions can only be used here.'
-              : 'Sold by Nirvana. Your sessions can be used at this spa and at other Nirvana spas.'}
-          </p>
-        </div>
-        {!loading && !offers.length && !own.isError && !catalog.isError && (
-          <p>
-            {tab === 'spa'
-              ? 'This spa doesn’t sell its own packages yet.'
-              : 'No Nirvana packages can be used at this spa yet.'}
-          </p>
-        )}
-        <div className="grid gap-5 md:grid-cols-3">
-          {offers.map((offer) => (
-            <article key={offer.key} className="spa-package">
-              <p
-                className={`text-xs font-semibold uppercase tracking-wide ${offer.mine ? 'text-slate-500' : 'text-primary-700'}`}
-              >
-                {offer.mine ? 'Spa package' : 'Nirvana package'}
-              </p>
-              <h3 className="text-lg font-semibold capitalize text-slate-900">{offer.title}</h3>
-              <p className="text-3xl font-bold text-primary-700">{offer.price}</p>
-              <ul className="space-y-1 text-sm text-slate-600">
-                <li>{offer.sessions} spa sessions</li>
-                <li>{offer.note}</li>
-              </ul>
-              <Button
-                className="mt-auto"
-                disabled={buy.isPending}
-                onClick={() =>
-                  user
-                    ? buy.mutate(offer)
-                    : navigate(
-                        `/auth/login?redirect=${encodeURIComponent(location.pathname + location.search + '#packages')}`
-                      )
-                }
-              >
-                {buy.isPending && buy.variables?.key === offer.key
-                  ? 'Processing…'
-                  : user
-                    ? 'Buy package'
-                    : 'Sign in to buy'}
-              </Button>
-              {buy.isError && buy.variables?.key === offer.key && (
-                <p role="alert" className="text-sm text-rose-700">
-                  {errorMessage(buy.error)}
-                </p>
-              )}
-              {bought?.key === offer.key && (
-                <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm">
-                  {bought.message} Choose it at checkout when you book.
-                </p>
-              )}
-            </article>
-          ))}
-        </div>
-      </div>
-    </>
-  );
-}
+export { SpaPackages };
 
 export function ReviewCards({ reviews }: { reviews?: ProfileReview[] }) {
   return (
@@ -597,7 +404,7 @@ export default function SpaProfile(p: SpaProfileProps) {
         )}
       </Section>
 
-      <Section id="packages" eyebrow="SAVE ON REGULAR VISITS" title="Packages">
+      <Section id="packages" eyebrow="MEMBERSHIPS" title="Packages and memberships">
         {p.spaId && !user ? (
           !isLoading && <Link className="underline" to={signInFor('packages')}>Sign in to check package availability</Link>
         ) : p.spaId && mode==='INSTANT' ? (
@@ -656,3 +463,4 @@ export default function SpaProfile(p: SpaProfileProps) {
     </div>
   );
 }
+
