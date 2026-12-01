@@ -97,7 +97,7 @@ def app_asset(html):
     return match.group(1)
 
 entry = app_asset(get("/"))
-for route in ("/owner", "/gift-cards", "/admin/gift-cards", "/admin/google-data", "/support", "/admin/support"):
+for route in ("/owner", "/gift-cards", "/admin/gift-cards", "/admin/google-data", "/admin/dashboard", "/admin/deployment-status", "/support", "/admin/support"):
     assert app_asset(get(route)) == entry, route
 assert get(entry).strip()
 assert isinstance(json.loads(get("/api/packages/catalog")), list)
