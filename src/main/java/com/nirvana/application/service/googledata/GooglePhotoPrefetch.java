@@ -41,8 +41,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * Runs while switched on from the admin Google data screen or by {@code google-photos.prefetch.cron};
  * stops by itself when done or at the collector's credit floor. Its workers and the collector's
- * together never exceed scrape.do's 10 concurrent requests, and calls are spaced to
- * {@code requests-per-minute}.
+ * together never exceed scrape.do's 10 concurrent requests (by default it uses all 10 that are free).
+ * {@code requests-per-minute} can space calls out further; 0 (the default) means no spacing.
  */
 @Slf4j
 @Service
@@ -75,8 +75,8 @@ public class GooglePhotoPrefetch implements DisposableBean {
 
     public GooglePhotoPrefetch(ScrapeDoClient scrapeDo, GoogleDataJob collector, GooglePhotoMetrics metrics, JdbcTemplate jdbc, ObjectMapper json,
                                @Value("${google-photos.prefetch.cities:" + DEFAULT_CITIES + "}") List<String> cities,
-                               @Value("${google-photos.prefetch.workers:2}") int workers,
-                               @Value("${google-photos.prefetch.requests-per-minute:60}") int requestsPerMinute,
+                               @Value("${google-photos.prefetch.workers:10}") int workers,
+                               @Value("${google-photos.prefetch.requests-per-minute:0}") int requestsPerMinute,
                                @Value("${google-photos.max-photos:60}") int maxPhotos,
                                @Value("${google-photos.prefetch.refresh-days:90}") int refreshDays) {
         this.scrapeDo = scrapeDo;
@@ -88,7 +88,7 @@ public class GooglePhotoPrefetch implements DisposableBean {
         this.workers = Math.max(1, Math.min(workers, SCRAPEDO_CONCURRENCY));
         this.maxPhotos = Math.max(1, Math.min(maxPhotos, MAX_STORED));
         this.refreshDays = Math.max(0, refreshDays);
-        this.spacingMs = 60_000L / Math.max(1, requestsPerMinute);
+        this.spacingMs = requestsPerMinute <= 0 ? 0 : 60_000L / requestsPerMinute;
         this.pool = Executors.newFixedThreadPool(this.workers, r -> {
             Thread t = new Thread(r, "google-photos");
             t.setDaemon(true);
@@ -328,7 +328,7 @@ public class GooglePhotoPrefetch implements DisposableBean {
         return url.replaceFirst("=[a-z]\\d+[^/=]*$", "");
     }
 
-    /** Spaces scrape.do calls from all workers to {@code requests-per-minute}. */
+    /** Spaces scrape.do calls from all workers to {@code requests-per-minute} (no spacing when 0). */
     private void pace() {
         long wait;
         synchronized (this) {

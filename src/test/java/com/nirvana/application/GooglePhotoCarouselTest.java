@@ -240,6 +240,7 @@ class GooglePhotoCarouselTest {
     @Test void theAdminScreenShowsProgressAndWhereRequestsWereServedFrom() {
         var status = prefetch.status();
         assertEquals(List.of("Gurgaon", "Delhi"), status.cities());
+        assertEquals(10, status.workers(), "scrape.do's 10 parallel requests by default");
         assertNotNull(status.serving());
     }
 }
