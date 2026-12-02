@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -16,7 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.Semaphore;
 
 /**
  * scrape.do's Google Maps API: search, place and reviews. Each successful call costs 10 credits;
@@ -34,19 +35,25 @@ public class ScrapeDoClient {
     private final String renderUrl;
     private final ObjectMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
-    /** Credits left, as the last response said. */
-    private final AtomicReference<Integer> remaining = new AtomicReference<>();
+    static final int PLUGIN_COST = 10, GALLERY_COST = 25, MAX_CONCURRENCY = 10;
+    private final Semaphore permits;
+    private final JdbcTemplate jdbc;
+    // Unreserved balance. Older responses must never release another worker's reservation.
+    private Integer remaining;
+    private int reserved;
 
     public ScrapeDoClient(@Value("${scrapedo.token:}") String token,
                           @Value("${scrapedo.base-url:" + BASE + "}") String base,
                           @Value("${scrapedo.info-url:https://api.scrape.do/info}") String infoUrl,
                           @Value("${scrapedo.render-url:https://api.scrape.do/}") String renderUrl,
-                          ObjectMapper json) {
+                          ObjectMapper json, JdbcTemplate jdbc, @Value("${scrapedo.workers:10}") int workers) {
         this.token = token == null ? "" : token.strip();
         this.base = base.endsWith("/") ? base : base + "/";
         this.infoUrl = infoUrl;
         this.renderUrl = renderUrl;
         this.json = json;
+        this.jdbc = jdbc;
+        permits = new Semaphore(Math.max(1, Math.min(workers, MAX_CONCURRENCY)), true);
     }
 
     /** A call that did not give a usable answer. {@code notFound} means Google has no such listing. */
@@ -66,25 +73,47 @@ public class ScrapeDoClient {
         return !token.isEmpty();
     }
 
-    public Integer remainingCredits() {
-        return remaining.get();
+    public synchronized Integer remainingCredits() {
+        return remaining;
     }
 
     /** Asks scrape.do how many credits are left this month (free). */
-    public Integer fetchRemainingCredits() {
-        if (!configured()) return null;
+    public synchronized Integer fetchRemainingCredits() {
+        if (!configured() || reserved > 0) return remaining;
         try {
             HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(infoUrl + "?token=" + enc(token)))
                     .timeout(Duration.ofSeconds(20)).GET().build(), HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() != 200) return remaining.get();
+            if (res.statusCode() != 200) return remaining;
             JsonNode info = json.readTree(res.body());
-            if (info.path("RemainingMonthlyRequest").canConvertToInt()) remaining.set(info.path("RemainingMonthlyRequest").asInt());
+            if (info.path("RemainingMonthlyRequest").canConvertToInt()) remaining = info.path("RemainingMonthlyRequest").asInt();
         } catch (IOException e) {
             log.warn("scrape.do info failed: {}", e.getClass().getSimpleName());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        return remaining.get();
+        return remaining;
+    }
+
+    private synchronized void reserve(int cost) {
+        int floor = Math.max(0, jdbc.queryForObject("SELECT credit_floor FROM google_data_job WHERE id=1", Integer.class));
+        if (remaining == null || (long) remaining - cost < floor) fetchRemainingCredits();
+        if (remaining == null || (long) remaining - cost < floor)
+            throw new ScrapeDoException("Insufficient confirmed credits above the configured floor", false, true);
+        reserved += cost;
+        remaining -= cost;
+    }
+
+    private synchronized void settle(int cost, HttpResponse<String> response) {
+        reserved -= cost;
+        // A timeout could have been billed. Keep its debit until an idle balance check.
+        if (response == null) return;
+        if (response.statusCode() != 200) remaining += cost;
+        response.headers().firstValue("scrape.do-remaining-credits").ifPresent(value -> {
+            try {
+                int reported = Integer.parseInt(value.strip());
+                remaining = Math.min(remaining, Math.max(0, reported - reserved));
+            } catch (NumberFormatException ignored) { /* Keep the conservative local balance. */ }
+        });
     }
 
     /** One page (up to 20 results) of a Maps search around a point. {@code start} is 0, 20, 40... */
@@ -162,7 +191,7 @@ public class ScrapeDoClient {
         p.put("geoCode", "in");
         p.put("timeout", "90000");
         p.put("playWithBrowser", actions.toString());
-        return send(renderUrl, p, Duration.ofSeconds(150));
+        return send(renderUrl, p, Duration.ofSeconds(150), GALLERY_COST);
     }
 
     private String jsonString(String s) {
@@ -174,7 +203,7 @@ public class ScrapeDoClient {
     }
 
     private JsonNode get(String path, Map<String, String> params) {
-        String body = send(base + path, params, Duration.ofSeconds(90));
+        String body = send(base + path, params, Duration.ofSeconds(90), PLUGIN_COST);
         try {
             return json.readTree(body);
         } catch (IOException e) {
@@ -182,7 +211,7 @@ public class ScrapeDoClient {
         }
     }
 
-    private String send(String endpoint, Map<String, String> params, Duration timeout) {
+    private String send(String endpoint, Map<String, String> params, Duration timeout, int cost) {
         if (!configured()) throw new ScrapeDoException("SCRAPEDO_TOKEN is not set.", false, false);
         StringBuilder url = new StringBuilder(endpoint).append("?token=").append(enc(token));
         params.forEach((k, v) -> url.append('&').append(k).append('=').append(enc(v)));
@@ -190,11 +219,8 @@ public class ScrapeDoClient {
         // scrape.do documents transient 502s as worth one retry.
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url.toString()))
-                        .timeout(timeout).GET().build(), HttpResponse.BodyHandlers.ofString());
-                res.headers().firstValue("scrape.do-remaining-credits").ifPresent(v -> {
-                    try { remaining.set(Integer.parseInt(v.strip())); } catch (NumberFormatException ignored) { }
-                });
+                HttpResponse<String> res = paidRequest(HttpRequest.newBuilder(URI.create(url.toString()))
+                        .timeout(timeout).GET().build(), cost);
                 int code = res.statusCode();
                 if (code == 200) return res.body();
                 String message = message(res.body());
@@ -215,6 +241,22 @@ public class ScrapeDoClient {
             try { Thread.sleep(3000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
         throw new ScrapeDoException(last.length() > 300 ? last.substring(0, 300) : last, false, false);
+    }
+
+    private HttpResponse<String> paidRequest(HttpRequest request, int cost) throws IOException, InterruptedException {
+        permits.acquire();
+        try {
+            reserve(cost);
+            HttpResponse<String> response = null;
+            try {
+                response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                return response;
+            } finally {
+                settle(cost, response);
+            }
+        } finally {
+            permits.release();
+        }
     }
 
     private String message(String body) {

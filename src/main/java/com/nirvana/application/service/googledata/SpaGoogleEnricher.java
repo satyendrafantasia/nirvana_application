@@ -33,6 +33,7 @@ public class SpaGoogleEnricher {
     private final ScrapeDoClient scrapeDo;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final ListingPhotoStore photoStore;
 
     /** Spa ids with a Google listing that still need collecting, most-reviewed first. */
     public java.util.List<Long> pending(int limit) {
@@ -89,12 +90,11 @@ public class SpaGoogleEnricher {
             }
             // Added to the photos stored, so the gallery photos the photo collection found are kept. The photo
             // collection still reads this spa's gallery, which the details call does not have.
-            String stored = jdbc.query("SELECT images_json FROM spa_google_profile WHERE spa_id=?", rs -> rs.next() ? rs.getString(1) : null, spaId);
-            ArrayNode imageList = GooglePhotoPrefetch.merge(json, stored, images, GooglePhotoPrefetch.MAX_STORED);
+            if (!images.isEmpty()) photoStore.mergeListing(spaId, images, GooglePhotoPrefetch.MAX_STORED, false);
             jdbc.update("""
-                    UPDATE spa_google_profile SET topics_json=COALESCE(?,topics_json), images_json=?, status='DONE', last_error=NULL,
+                    UPDATE spa_google_profile SET topics_json=COALESCE(?,topics_json), status='DONE', last_error=NULL,
                            reviews_fetched_at=?, updated_at=? WHERE spa_id=?""",
-                    topics == null ? null : topics.toString(), imageList.isEmpty() ? null : imageList.toString(), now(), now(), spaId);
+                    topics == null ? null : topics.toString(), now(), now(), spaId);
         } catch (ScrapeDoClient.ScrapeDoException e) {
             if (e.outOfCredits()) {
                 jdbc.update("UPDATE spa_google_profile SET last_error=?, updated_at=? WHERE spa_id=?", clip(e.getMessage(), 500), now(), spaId);

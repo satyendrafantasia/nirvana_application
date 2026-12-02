@@ -41,6 +41,7 @@ class GooglePhotoCarouselTest {
     static final AtomicInteger reviewCalls = new AtomicInteger();
     static final AtomicInteger galleryCalls = new AtomicInteger();
     static volatile boolean galleryFails;
+    static volatile boolean emptyGallery;
     static volatile String galleryQuery = "";
     /** A rendered "See photos" page: script data escapes its URLs; avatars and review photos are not listing photos. */
     static final String GALLERY = """
@@ -86,7 +87,7 @@ class GooglePhotoCarouselTest {
                 x.getResponseBody().write(b);
                 x.close();
             } else {
-                reply(x, GALLERY);
+                reply(x, emptyGallery ? "<html></html>" : GALLERY);
             }
         });
         fake.createContext("/info", x -> reply(x, "{\"RemainingMonthlyRequest\": 500000}"));
@@ -270,8 +271,28 @@ class GooglePhotoCarouselTest {
             galleryFails = false;
         }
         var p = jdbc.queryForMap("SELECT photos_status, images_json FROM spa_google_profile WHERE spa_id=1");
-        assertEquals("DONE", p.get("photos_status"));
+        assertEquals("PENDING", p.get("photos_status"));
         assertEquals(2, json.readTree((String) p.get("images_json")).size());
+    }
+
+    @Test void aFailedOrEmptyRefreshPreservesEveryPreviousSlideAndItsLastSuccessTime() {
+        stored(6, "DONE");
+        jdbc.update("UPDATE spa_google_profile SET photos_fetched_at='2025-01-01 10:00:00' WHERE spa_id=1");
+        String snapshot = "SELECT images_json, photos_fetched_at FROM spa_google_profile WHERE spa_id=1";
+        var before = jdbc.queryForMap(snapshot);
+        try {
+            galleryFails = true;
+            prefetch.prefetch(1);
+            assertEquals(before, jdbc.queryForMap(snapshot));
+            galleryFails = false;
+            emptyGallery = true;
+            prefetch.prefetch(1);
+            assertEquals(before, jdbc.queryForMap(snapshot));
+            assertEquals(2, jdbc.queryForObject("SELECT photo_attempts FROM spa_google_profile WHERE spa_id=1", Integer.class));
+        } finally {
+            galleryFails = false;
+            emptyGallery = false;
+        }
     }
 
     @Test void aSpaInAConfiguredCityIsFoundByPosition() {

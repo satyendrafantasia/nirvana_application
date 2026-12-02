@@ -123,10 +123,6 @@ public class GoogleDataJob implements DisposableBean {
         stop("Paused by an admin.");
     }
 
-    /** scrape.do calls this collector has in flight now (the photo collection shares the same limit). */
-    public int busyWorkers() {
-        return active.get();
-    }
 
     /** Lets spas and pages that failed earlier be tried again (after a fix or an outage). */
     public int retryFailed() {
@@ -144,13 +140,9 @@ public class GoogleDataJob implements DisposableBean {
     public void dispatch() {
         if (!dispatching.compareAndSet(false, true)) return;
         try {
-            Map<String, Object> job = jdbc.queryForMap("SELECT running, scope, auto_onboard, credit_floor FROM google_data_job WHERE id=1");
+            Map<String, Object> job = jdbc.queryForMap("SELECT running, scope, auto_onboard FROM google_data_job WHERE id=1");
             if (!bool(job.get("running"))) return;
             if (!scrapeDo.configured()) { stop("SCRAPEDO_TOKEN is not set on the server."); return; }
-            int floor = num(job.get("credit_floor")).intValue();
-            Integer credits = scrapeDo.remainingCredits();
-            if (credits == null) credits = scrapeDo.fetchRemainingCredits();
-            if (credits != null && credits <= floor) { stop("Stopped at the credit floor (" + credits + " credits left)."); return; }
             boolean onboard = bool(job.get("auto_onboard"));
             boolean selected = "SELECTED".equals(job.get("scope"));
 

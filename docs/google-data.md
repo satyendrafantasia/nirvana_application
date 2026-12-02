@@ -65,7 +65,11 @@ The integrations page shows whether the token is set. The token is never shown o
 
 ## Credits
 
-Each successful call costs 10 credits; failed calls cost nothing.
+The Maps plugin costs 10 credits per successful call. The optional rendered gallery is budgeted
+at 25 more per spa. Both jobs share one request limit in the running API process
+(`scrapedo.workers`, at most 10). Every paid attempt, including a retry, reserves its cost
+above the current admin credit floor. An unknown balance blocks spending. An ambiguous
+timeout retains its debit until the balance is refreshed.
 
 | Work | Calls | Credits |
 |---|---|---|
@@ -82,9 +86,12 @@ carry on where it stopped.
 
 - **Google reviews** come from `spa_google_review`, newest first, when the spa has been
   collected. Otherwise the page asks Google Places live, as before.
-- **Google photos:** scrape.do's place data doesn't include a listing's photo gallery, only photos
-  attached to reviews. Spas with collected review photos show those. Other spas still load photos
-  live from Google Places.
+- **Google photos:** the carousel starts with the cover. On Next or swipe, a linked spa with no
+  additional stored gallery uses Google Places on demand. Both collectors merge listing photos
+  under a database row lock. An incomplete refresh preserves the previous gallery and its
+  last successful refresh time. On the first attempt, usable listing tiles can be served while
+  the gallery is pending retry. Bulk photo collection has its own pause switch and defaults
+  to an inactive cron.
 
 ## Tables
 

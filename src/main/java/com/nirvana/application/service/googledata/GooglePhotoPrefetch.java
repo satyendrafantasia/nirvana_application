@@ -1,8 +1,6 @@
 package com.nirvana.application.service.googledata;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,12 +8,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +36,7 @@ import java.util.regex.Pattern;
  *
  * Resumable and idempotent: where each spa stands is kept on spa_google_profile (photos_status), a
  * spa whose photos are DONE is not paid for again until {@code refresh-days} have passed, and a
- * spa collected again ends up with the same photos (the listing's current ones replace the stored).
+ * refresh adds new listing photos while retaining the existing gallery.
  *
  * Runs while switched on from the admin Google data screen or by {@code google-photos.prefetch.cron};
  * stops by itself when done or at the collector's credit floor. Its workers and the collector's
@@ -55,19 +50,14 @@ public class GooglePhotoPrefetch implements DisposableBean {
     static final int MAX_ATTEMPTS = 3;
     /** The most photo URLs kept for one spa. */
     static final int MAX_STORED = 200;
-    /** scrape.do's concurrent request limit, shared with the Google data collector. */
-    static final int SCRAPEDO_CONCURRENCY = 10;
-    /** Credits a place call costs, and a rendered gallery page (residential proxy and browser). */
-    private static final int PLACE_CREDITS = 10, GALLERY_CREDITS = 25;
     /** Photos in a listing's gallery: owner photos (/p/) and visitors' listing photos (/gps-cs-s/), not avatars. */
     private static final Pattern GALLERY_PHOTO =
             Pattern.compile("https://lh\\d\\.googleusercontent\\.com/(?:p|gps-cs-s)/[A-Za-z0-9_-]{20,}");
 
     private final ScrapeDoClient scrapeDo;
-    private final GoogleDataJob collector;
+    private final ListingPhotoStore photoStore;
     private final GooglePhotoMetrics metrics;
     private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
     private final List<String> cities;
     private final int workers;
     private final int maxPhotos;
@@ -83,7 +73,7 @@ public class GooglePhotoPrefetch implements DisposableBean {
     private final AtomicBoolean dispatching = new AtomicBoolean();
     private long nextCallAt;
 
-    public GooglePhotoPrefetch(ScrapeDoClient scrapeDo, GoogleDataJob collector, GooglePhotoMetrics metrics, JdbcTemplate jdbc, ObjectMapper json,
+    public GooglePhotoPrefetch(ScrapeDoClient scrapeDo, ListingPhotoStore photoStore, GooglePhotoMetrics metrics, JdbcTemplate jdbc,
                                @Value("${google-photos.prefetch.cities:" + DEFAULT_CITIES + "}") List<String> cities,
                                @Value("${google-photos.prefetch.workers:10}") int workers,
                                @Value("${google-photos.prefetch.requests-per-minute:0}") int requestsPerMinute,
@@ -91,16 +81,15 @@ public class GooglePhotoPrefetch implements DisposableBean {
                                @Value("${google-photos.prefetch.refresh-days:90}") int refreshDays,
                                @Value("${google-photos.prefetch.gallery:true}") boolean gallery) {
         this.scrapeDo = scrapeDo;
-        this.collector = collector;
+        this.photoStore = photoStore;
         this.metrics = metrics;
         this.jdbc = jdbc;
-        this.json = json;
         this.cities = cities.stream().map(String::strip).filter(s -> !s.isEmpty()).distinct().toList();
-        this.workers = Math.max(1, Math.min(workers, SCRAPEDO_CONCURRENCY));
+        this.workers = Math.max(1, Math.min(workers, ScrapeDoClient.MAX_CONCURRENCY));
         this.maxPhotos = Math.max(1, Math.min(maxPhotos, MAX_STORED));
         this.refreshDays = Math.max(0, refreshDays);
         this.gallery = gallery;
-        this.creditsPerSpa = PLACE_CREDITS + (gallery ? GALLERY_CREDITS : 0);
+        this.creditsPerSpa = ScrapeDoClient.PLUGIN_COST + (gallery ? ScrapeDoClient.GALLERY_COST : 0);
         this.spacingMs = requestsPerMinute <= 0 ? 0 : 60_000L / requestsPerMinute;
         this.pool = Executors.newFixedThreadPool(this.workers, r -> {
             Thread t = new Thread(r, "google-photos");
@@ -164,12 +153,7 @@ public class GooglePhotoPrefetch implements DisposableBean {
         try {
             if (!bool(jdbc.queryForObject("SELECT running FROM google_photo_prefetch_job WHERE id=1", Object.class))) return;
             if (!scrapeDo.configured()) { stop("SCRAPEDO_TOKEN is not set on the server."); return; }
-            int floor = creditFloor();
-            Integer credits = scrapeDo.remainingCredits();
-            if (credits == null) credits = scrapeDo.fetchRemainingCredits();
-            if (credits != null && credits <= floor + creditsPerSpa) { stop("Stopped at the credit floor (" + credits + " credits left)."); return; }
-            // The collector's calls count against the same scrape.do concurrency.
-            int free = Math.min(workers - active.get(), SCRAPEDO_CONCURRENCY - collector.busyWorkers() - active.get());
+            int free = workers - active.get();
             if (free > 0) {
                 for (Long spaId : pending(free + inFlight.size())) {
                     if (free <= 0) break;
@@ -281,8 +265,18 @@ public class GooglePhotoPrefetch implements DisposableBean {
             if (place.isMissingNode() || place.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("Empty listing", true, false);
             add(found, place.path("thumbnail"));
             for (JsonNode i : place.path("images")) add(found, i.isTextual() ? i : i.path("thumbnail"));
-            int tiles = found.size(), fromGallery = gallery ? gallery(spaId, placeId, found) : 0;
-            int stored = save(spaId, found);
+            int tiles = found.size(), fromGallery;
+            try {
+                fromGallery = gallery ? gallery(placeId, found) : 0;
+                if (found.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("No usable listing photos", false, false);
+            } catch (ScrapeDoClient.ScrapeDoException e) {
+                photoStore.seedIfEmpty(spaId, found, maxPhotos);
+                if (e.outOfCredits()) throw e;
+                // A missing gallery does not mean the place itself is missing.
+                failed(spaId, false, e.getMessage());
+                return;
+            }
+            int stored = photoStore.mergeListing(spaId, found, maxPhotos, true);
             log.info("Stored {} listing photos for spa {} ({} from the listing, {} more from its gallery)", stored, spaId, tiles, fromGallery);
         } catch (ScrapeDoClient.ScrapeDoException e) {
             if (e.outOfCredits()) {
@@ -300,21 +294,15 @@ public class GooglePhotoPrefetch implements DisposableBean {
      * Adds the photos in the listing's "See photos" gallery to {@code found}; returns how many were new.
      * A gallery that fails or has nothing new leaves the listing's own photos; running out of credits is passed on.
      */
-    private int gallery(long spaId, String placeId, Set<String> found) {
-        try {
-            pace();
-            List<String> photos = galleryPhotos(scrapeDo.galleryPage(placeId));
-            int before = found.size();
-            Set<String> keys = new java.util.HashSet<>();
-            for (String url : found) keys.add(photoKey(url));
-            for (String url : photos) if (keys.add(photoKey(url))) found.add(url);
-            if (photos.isEmpty()) log.warn("Google's photo gallery for spa {} had no photos to read; the page may have changed", spaId);
-            return found.size() - before;
-        } catch (ScrapeDoClient.ScrapeDoException e) {
-            if (e.outOfCredits()) throw e;
-            log.warn("Photo gallery for spa {} failed: {}", spaId, e.getMessage());
-            return 0;
-        }
+    private int gallery(String placeId, Set<String> found) {
+        pace();
+        List<String> photos = galleryPhotos(scrapeDo.galleryPage(placeId));
+        int before = found.size();
+        Set<String> keys = new java.util.HashSet<>();
+        for (String url : found) keys.add(photoKey(url));
+        for (String url : photos) if (keys.add(photoKey(url))) found.add(url);
+        if (photos.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("No usable gallery photos", false, false);
+        return found.size() - before;
     }
 
     /** The photo URLs in a rendered gallery page, in page order, each once (no size ending). */
@@ -327,15 +315,6 @@ public class GooglePhotoPrefetch implements DisposableBean {
         return List.copyOf(out);
     }
 
-    /** Stores the listing's photos in place of any stored before (other sizes of one photo count once). Returns how many. */
-    private int save(long spaId, Collection<String> found) {
-        ArrayNode photos = merge(json, null, found, maxPhotos);
-        jdbc.update("""
-                UPDATE spa_google_profile SET images_json=?, photos_status='DONE', photos_fetched_at=?, updated_at=?
-                 WHERE spa_id=?""", photos.isEmpty() ? null : photos.toString(), now(), now(), spaId);
-        return photos.size();
-    }
-
     private void failed(long spaId, boolean notFound, String message) {
         jdbc.update("""
                 UPDATE spa_google_profile SET
@@ -346,27 +325,6 @@ public class GooglePhotoPrefetch implements DisposableBean {
 
     private static void add(Set<String> out, JsonNode url) {
         if (url != null && url.isTextual() && SpaGoogleEnricher.googleImage(url.asText())) out.add(url.asText());
-    }
-
-    /**
-     * The stored URLs followed by the new ones, at most {@code max}, without repeats. The same photo
-     * at another size (Google's "=w100-h100" ending) counts as a repeat.
-     */
-    static ArrayNode merge(ObjectMapper json, String existingJson, Collection<String> found, int max) {
-        Map<String, String> byPhoto = new LinkedHashMap<>();
-        if (existingJson != null) {
-            try {
-                for (JsonNode n : json.readTree(existingJson)) {
-                    if (n.isTextual() && SpaGoogleEnricher.googleImage(n.asText())) byPhoto.putIfAbsent(photoKey(n.asText()), n.asText());
-                }
-            } catch (IOException ignored) {
-                // Unreadable: replaced by what was found.
-            }
-        }
-        for (String url : found) if (SpaGoogleEnricher.googleImage(url)) byPhoto.putIfAbsent(photoKey(url), url);
-        ArrayNode out = json.createArrayNode();
-        byPhoto.values().stream().limit(max).forEach(out::add);
-        return out;
     }
 
     static String photoKey(String url) {
