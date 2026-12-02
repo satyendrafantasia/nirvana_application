@@ -74,7 +74,9 @@ public class SpaGoogleEnricher {
             JsonNode place = scrapeDo.place(placeId).path("place_results");
             if (place.isMissingNode() || place.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("Empty listing", true, false);
             String dataId = text(place, "data_id");
+            // The carousel shows the listing's own photos only, not the ones in reviews.
             Set<String> images = new LinkedHashSet<>();
+            if (place.path("thumbnail").isTextual()) images.add(place.path("thumbnail").asText());
             addImages(images, place.path("images"));
             saveDetails(spaId, place);
 
@@ -84,14 +86,13 @@ public class SpaGoogleEnricher {
             for (JsonNode r : body.path("reviews")) {
                 if (kept++ >= REVIEWS_KEPT) break;
                 saveReview(spaId, r);
-                for (JsonNode img : r.path("images")) if (img.isTextual()) images.add(img.asText());
             }
-            ArrayNode imageList = json.createArrayNode();
-            images.stream().filter(SpaGoogleEnricher::googleImage).limit(60).forEach(imageList::add);
+            // The same photos the photo collection would store, so it need not pay for this spa again.
+            ArrayNode imageList = GooglePhotoPrefetch.merge(json, null, images, GooglePhotoPrefetch.MAX_STORED);
             jdbc.update("""
                     UPDATE spa_google_profile SET topics_json=COALESCE(?,topics_json), images_json=?, status='DONE', last_error=NULL,
-                           reviews_fetched_at=?, updated_at=? WHERE spa_id=?""",
-                    topics == null ? null : topics.toString(), imageList.isEmpty() ? null : imageList.toString(), now(), now(), spaId);
+                           photos_status='DONE', photos_fetched_at=?, reviews_fetched_at=?, updated_at=? WHERE spa_id=?""",
+                    topics == null ? null : topics.toString(), imageList.isEmpty() ? null : imageList.toString(), now(), now(), now(), spaId);
         } catch (ScrapeDoClient.ScrapeDoException e) {
             if (e.outOfCredits()) {
                 jdbc.update("UPDATE spa_google_profile SET last_error=?, updated_at=? WHERE spa_id=?", clip(e.getMessage(), 500), now(), spaId);

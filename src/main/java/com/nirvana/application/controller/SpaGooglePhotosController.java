@@ -22,15 +22,16 @@ public class SpaGooglePhotosController {
     private final CityPlacesClient places;
     private final JdbcTemplate jdbc;
     private final com.nirvana.application.service.googledata.StoredGoogleListing stored;
+    private final com.nirvana.application.service.googledata.GooglePhotoServing photoServing;
 
     @GetMapping("/google-photos")
     public ResponseEntity<JsonNode> photos(@PathVariable long spaId,
                                            @RequestParam(defaultValue = "false") boolean includeReviews) {
         String placeId = placeId(spaId);
-        // Collected photos first; Google is asked only for a spa we have none for.
-        var collected = includeReviews ? null : stored.photos(spaId, placeId);
-        if (collected != null) return ResponseEntity.ok().cacheControl(CacheControl.maxAge(java.time.Duration.ofHours(1))).body(collected);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(places.photos(placeId, includeReviews));
+        // Stored photos first; Google Places is called, as before, only for a spa with none stored.
+        var photos = photoServing.photos(spaId, placeId, includeReviews);
+        return ResponseEntity.ok().cacheControl(photos.stored() ? CacheControl.maxAge(java.time.Duration.ofHours(1)) : CacheControl.noStore())
+                .body(photos.body());
     }
 
     @GetMapping("/google-reviews")
@@ -46,8 +47,7 @@ public class SpaGooglePhotosController {
     @GetMapping("/google-photos/{photoId}/image")
     public ResponseEntity<byte[]> image(@PathVariable long spaId, @PathVariable String photoId) {
         String placeId = placeId(spaId);
-        if (photoId.startsWith(com.nirvana.application.service.googledata.StoredGoogleListing.PHOTO_PREFIX)) return stored.image(spaId, photoId);
-        return places.photoImage(placeId, photoId);
+        return photoServing.image(spaId, placeId, photoId);
     }
 
     private String placeId(long spaId) {

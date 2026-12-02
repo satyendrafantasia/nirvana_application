@@ -225,6 +225,11 @@ public class LeadHarvester {
         return CITIES.stream().filter(c -> c.name().equalsIgnoreCase(canonical)).findFirst();
     }
 
+    /** Other names a listed city goes by ("gurgaon" for Gurugram), lower case. */
+    public static List<String> aliasesOf(String canonical) {
+        return ALIASES.entrySet().stream().filter(e -> e.getValue().equalsIgnoreCase(canonical)).map(Map.Entry::getKey).sorted().toList();
+    }
+
     /** Only queued work is charged. Later pagination and optional spa details are additional. */
     public record Preview(String name, double radiusKm, double areaKm, int areas, int pagesQueued, boolean needsLookup) {}
 

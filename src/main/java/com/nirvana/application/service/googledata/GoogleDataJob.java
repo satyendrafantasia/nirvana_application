@@ -123,6 +123,11 @@ public class GoogleDataJob implements DisposableBean {
         stop("Paused by an admin.");
     }
 
+    /** scrape.do calls this collector has in flight now (the photo collection shares the same limit). */
+    public int busyWorkers() {
+        return active.get();
+    }
+
     /** Lets spas and pages that failed earlier be tried again (after a fix or an outage). */
     public int retryFailed() {
         return jdbc.update("UPDATE spa_google_profile SET status='PENDING', attempts=0 WHERE status='FAILED'")

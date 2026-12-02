@@ -4,6 +4,7 @@ import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { isAdmin } from '../../auth/roles';
+import GooglePhotoPrefetchPanel from './GooglePhotoPrefetchPanel';
 
 export type GoogleDataStatus = {
   configured: boolean; running: boolean; scope?: 'ALL' | 'SELECTED'; autoOnboard: boolean; creditFloor: number;
@@ -246,6 +247,8 @@ export default function AdminGoogleData() {
           {(s.spasFailed > 0 || s.pagesFailed > 0) && (
             <Button variant="secondary" disabled={act.isPending} onClick={() => act.mutate('retry-failed')}>Try failed ones again</Button>
           )}
+
+          <GooglePhotoPrefetchPanel />
 
           <section className="card space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">

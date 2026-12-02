@@ -88,7 +88,9 @@ class GoogleDataCollectorTest {
               "rating": "4.6", "reviews": "88", "type": ["Massage spa", "Day spa"], "phone": "098765 43210",
               "website": "https://fixture.example", "plus_code": "VQX4+F7 Jaipur",
               "hours": [{"monday": "10 am-9 pm"}], "extensions": [{"amenities": ["Free parking"]}],
-              "rating_summary": [{"stars": 5, "amount": 70}]}}""";
+              "rating_summary": [{"stars": 5, "amount": 70}],
+              "images": [{"title": "All", "thumbnail": "https://lh5.googleusercontent.com/p/listing=w80-h106-k-no"},
+                         {"title": "Bad", "thumbnail": "https://evil.example/x.jpg"}]}}""";
     static final String REVIEWS_1 = """
             {"topics": [{"keyword": "staff", "mentions": 4, "id": "t1"}],
              "reviews": [
@@ -146,7 +148,9 @@ class GoogleDataCollectorTest {
         assertTrue(((String) p.get("amenities_json")).contains("Free parking"));
         assertTrue(((String) p.get("topics_json")).contains("staff"));
         JsonNode images = json.readTree((String) p.get("images_json"));
-        assertEquals(1, images.size(), "only Google-hosted images are kept");
+        assertEquals(List.of("https://lh5.googleusercontent.com/p/listing=w80-h106-k-no"), List.of(images.get(0).asText()));
+        assertEquals(1, images.size(), "only the listing's Google-hosted images; review photos are not kept");
+        assertEquals("DONE", p.get("photos_status"), "the photo collection need not pay for this spa again");
         assertFalse(enricher.pending(100000).contains(1L));
 
         assertEquals(5, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class), "only the 5 newest");

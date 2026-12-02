@@ -102,6 +102,21 @@ multipart:
 scrapedo:
   token: ${SCRAPEDO_TOKEN:}
 
+# Spa photo carousel: the Google data collector stores more photo URLs of existing spas through
+# scrape.do (admin: Google data > Spa photos); the carousel serves those whenever a spa has any, and
+# otherwise calls Google Places as before.
+google-photos:
+  max-photos: ${GOOGLE_PHOTOS_MAX:60}
+  prefetch:
+    # Cities whose spas' listing photos are loaded, in this order (Tier 1, Delhi NCR first); one 10-credit
+    # call a spa. Names on the city list, or as on the spa record.
+    cities: ${GOOGLE_PHOTOS_PREFETCH_CITIES:Gurugram,Delhi,Noida,Ghaziabad,Faridabad,Greater Noida,Mumbai,Navi Mumbai,Thane,Bengaluru,Hyderabad,Chennai,Kolkata,Pune,Ahmedabad}
+    # A cron (Asia/Kolkata) that switches the loading on, e.g. "0 30 3 * * SUN"; "-" = admin screen only.
+    cron: ${GOOGLE_PHOTOS_PREFETCH_CRON:-}
+    workers: ${GOOGLE_PHOTOS_PREFETCH_WORKERS:2}
+    requests-per-minute: ${GOOGLE_PHOTOS_PREFETCH_RPM:60}
+    refresh-days: ${GOOGLE_PHOTOS_PREFETCH_REFRESH_DAYS:90}
+
 google:
   places:
     api-key: ${GOOGLE_PLACES_API_KEY:}
