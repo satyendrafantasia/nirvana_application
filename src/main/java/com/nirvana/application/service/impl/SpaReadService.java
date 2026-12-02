@@ -8,6 +8,7 @@ import com.nirvana.application.model.Service;
 import com.nirvana.application.model.Spa;
 import com.nirvana.application.model.Therapist;
 import com.nirvana.application.model.dto.ServiceSummaryResponse;
+import com.nirvana.application.model.dto.PublicTherapistProfile;
 import com.nirvana.application.model.dto.SpaDetailResponse;
 import com.nirvana.application.model.enums.MediaType;
 import com.nirvana.application.model.enums.spa.TherapistType;
@@ -172,6 +173,7 @@ public class SpaReadService {
                 spa.getAllowTherapistTypeSelection(),
                 Boolean.TRUE.equals(spa.getAllowTherapistTypeSelection()) ? safeSet(spa.getTherapistTypesAvailable()) : java.util.Set.of(),
                 therapistIds,
+                PublicTherapistProfile.forSpa(spa),
 
                 serviceIds,
 

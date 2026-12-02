@@ -48,6 +48,8 @@ export function spaProfile(spa: Spa): Omit<SpaProfileProps, 'media' | 'back' | '
     email: spa.email,
     amenities: spa.amenities,
     spaId: spa.id,
+    publicTherapists: spa.publicTherapists ?? [],
+    therapistTypesAvailable: spa.therapistTypesAvailable,
     mapQuery,
     googlePlaceId: spa.googlePlaceId,
     mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}${

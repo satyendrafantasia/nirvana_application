@@ -31,6 +31,8 @@ interface SpaWire {
   googleListingLinked?: boolean;
   defaultCurrency?: string;
   amenities?: string[];
+  publicTherapists?: Spa['publicTherapists'];
+  therapistTypesAvailable?: string[];
 }
 const spaView = (s: SpaWire): Spa => ({
   ...s,

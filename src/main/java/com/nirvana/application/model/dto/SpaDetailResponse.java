@@ -75,6 +75,7 @@ public record SpaDetailResponse(
         Boolean allowTherapistTypeSelection,
         Set<TherapistType> therapistTypesAvailable,
         List<Long> therapistIds,
+        List<PublicTherapistProfile> publicTherapists,
 
         // Services
         List<Long> serviceIds,

@@ -11,6 +11,8 @@ import { Service } from '../../types/spa';
 import Button from '../common/Button';
 import RatingBadge from './RatingBadge';
 import ServiceCard from './ServiceCard';
+import SpaTherapists from './SpaTherapists';
+import type { PublicTherapistProfile } from '../../types/spa';
 
 export type ProfileReview = {
   id: string;
@@ -49,6 +51,8 @@ export type SpaProfileProps = {
   amenities?: string[];
   /** Set once the spa is onboarded on Nirvana: turns on its services, prices and packages. */
   spaId?: string;
+  publicTherapists?: PublicTherapistProfile[];
+  therapistTypesAvailable?: string[];
   reviews?: ProfileReview[];
   reviewsTitle: string;
   reviewsNote?: string;
@@ -63,6 +67,7 @@ export type SpaProfileProps = {
 const SECTIONS = [
   ['about', 'About'],
   ['services', 'Services'],
+  ['therapists', 'Therapist'],
   ['packages', 'Packages'],
   ['reviews', 'Reviews'],
   ['location', 'Location']
@@ -289,7 +294,7 @@ export default function SpaProfile(p: SpaProfileProps) {
       </header>
 
       <nav aria-label="On this page" className="spa-tabs">
-        {SECTIONS.map(([id, label]) => (
+        {SECTIONS.filter(([id]) => id !== 'therapists' || p.publicTherapists !== undefined).map(([id, label]) => (
           <a key={id} href={`#${id}`} onClick={jumpToSection}>
             {label}
           </a>
@@ -403,6 +408,12 @@ export default function SpaProfile(p: SpaProfileProps) {
           <NotListed what="treatments and prices" website={p.website} placeId={p.googlePlaceId} />
         )}
       </Section>
+
+      {p.publicTherapists && (
+        <Section id="therapists" eyebrow="THE TEAM" title="Meet your therapists">
+          <SpaTherapists profiles={p.publicTherapists} categories={p.therapistTypesAvailable ?? []} onJump={jumpToSection} />
+        </Section>
+      )}
 
       <Section id="packages" eyebrow="MEMBERSHIPS" title="Packages and memberships">
         {p.spaId && !user ? (

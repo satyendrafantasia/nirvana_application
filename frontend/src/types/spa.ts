@@ -1,3 +1,10 @@
+export interface PublicTherapistProfile {
+  category?: string | null;
+  name?: string | null;
+  bio?: string | null;
+  experienceYears?: number | null;
+}
+
 export interface Spa {
   featured?: boolean;
   bookingMode?: 'INSTANT'|'REQUEST'|'ENQUIRY';
@@ -31,6 +38,8 @@ export interface Spa {
   googleListingLinked?: boolean;
   defaultCurrency?: string;
   amenities?: string[];
+  publicTherapists?: PublicTherapistProfile[];
+  therapistTypesAvailable?: string[];
 }
 
 export interface Service {
