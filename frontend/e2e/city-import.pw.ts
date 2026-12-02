@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { PhotoPrefetchStatus } from '../src/pages/Staff/GooglePhotoPrefetchPanel';
 
 test('preview uses the server queue and import requires the current count', async ({ page }) => {
   const imports: unknown[] = [];
@@ -12,6 +13,11 @@ test('preview uses the server queue and import requires the current count', asyn
         running: false, configured: true, creditFloor: 10000, autoOnboard: false, pagesPlanned: 0, spasWithListing: 0
       } });
       case '/api/admin/google-data/cities': return route.fulfill({ json: [] });
+      case '/api/admin/google-data/photos': return route.fulfill({ json: {
+        configured: true, running: false, cities: ['Gurugram'], workers: 2, busyWorkers: 0, creditFloor: 10000,
+        spasInScope: 0, spasDone: 0, spasWaiting: 0, spasFailed: 0, spasNotFound: 0, photosStored: 0,
+        serving: { days: 30, storedLists: 0, googleLists: 0, storedImages: 0, googleImages: 0, storedShare: 0 }
+      } satisfies PhotoPrefetchStatus });
       case '/api/admin/google-data/preview': {
         const { radiusKm } = route.request().postDataJSON();
         return route.fulfill({ json: { name: 'Gurugram', radiusKm: radiusKm ?? 10, areaKm: 4,
@@ -29,6 +35,7 @@ test('preview uses the server queue and import requires the current count', asyn
   const document = await page.reload();
   expect(document?.status()).toBe(200);
   await expect(page.getByRole('heading', { name: 'Google data', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Spa photos', exact: true })).toBeVisible();
   await page.getByLabel('City or area', { exact: true }).fill('Gurgaon');
   await page.getByRole('button', { name: 'Preview searches' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Gurugram' })).toContainText('58 searches to queue · 580 search credits');
