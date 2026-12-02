@@ -50,9 +50,9 @@ public class GooglePhotoPrefetch implements DisposableBean {
     static final int MAX_ATTEMPTS = 3;
     /** The most photo URLs kept for one spa. */
     static final int MAX_STORED = 200;
-    /** Photos in a listing's gallery: owner photos (/p/) and visitors' listing photos (/gps-cs-s/), not avatars. */
+    /** Match listing image IDs only. Leave out resize suffixes so every size has the same key. */
     private static final Pattern GALLERY_PHOTO =
-            Pattern.compile("https://lh\\d\\.googleusercontent\\.com/(?:p|gps-cs-s)/[A-Za-z0-9_-]{20,}");
+            Pattern.compile("https://lh\\d\\.googleusercontent\\.com/(?:p|gps-cs-s|grass-cs)/[A-Za-z0-9_-]{20,}");
 
     private final ScrapeDoClient scrapeDo;
     private final ListingPhotoStore photoStore;
