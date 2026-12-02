@@ -5,7 +5,7 @@ import GooglePhotoPrefetchPanel, { type PhotoPrefetchStatus } from './GooglePhot
 
 const status: PhotoPrefetchStatus = {
   configured: true, running: false, stoppedReason: 'Finished: every spa in Gurugram, Delhi has its photos.',
-  cities: ['Gurugram', 'Delhi', 'Noida'], workers: 2, busyWorkers: 0, credits: 200000, creditFloor: 10000,
+  cities: ['Gurugram', 'Delhi', 'Noida'], workers: 2, busyWorkers: 0, credits: 200000, creditFloor: 10000, creditsPerSpa: 35,
   spasInScope: 40, spasDone: 30, spasWaiting: 8, spasFailed: 2, spasNotFound: 0, photosStored: 1200,
   serving: { days: 30, storedLists: 900, googleLists: 100, storedImages: 2900, googleImages: 100, storedShare: 0.95 }
 };
@@ -23,6 +23,7 @@ describe('Spa photo collection panel', () => {
     expect(html).toContain('Load more photos');
     expect(html).toContain('30 of 40 spas done');
     expect(html).toContain('8 to go');
+    expect(html).toContain('35 credits a spa');
     expect(html).toContain('3,800 photo requests served from Nirvana, 200 from Google Places');
     expect(html).toContain('95% saved');
     expect(html).toContain('Try failed photos again');

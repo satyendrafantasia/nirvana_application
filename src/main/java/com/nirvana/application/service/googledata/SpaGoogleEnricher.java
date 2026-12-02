@@ -87,12 +87,14 @@ public class SpaGoogleEnricher {
                 if (kept++ >= REVIEWS_KEPT) break;
                 saveReview(spaId, r);
             }
-            // The same photos the photo collection would store, so it need not pay for this spa again.
-            ArrayNode imageList = GooglePhotoPrefetch.merge(json, null, images, GooglePhotoPrefetch.MAX_STORED);
+            // Added to the photos stored, so the gallery photos the photo collection found are kept. The photo
+            // collection still reads this spa's gallery, which the details call does not have.
+            String stored = jdbc.query("SELECT images_json FROM spa_google_profile WHERE spa_id=?", rs -> rs.next() ? rs.getString(1) : null, spaId);
+            ArrayNode imageList = GooglePhotoPrefetch.merge(json, stored, images, GooglePhotoPrefetch.MAX_STORED);
             jdbc.update("""
                     UPDATE spa_google_profile SET topics_json=COALESCE(?,topics_json), images_json=?, status='DONE', last_error=NULL,
-                           photos_status='DONE', photos_fetched_at=?, reviews_fetched_at=?, updated_at=? WHERE spa_id=?""",
-                    topics == null ? null : topics.toString(), imageList.isEmpty() ? null : imageList.toString(), now(), now(), now(), spaId);
+                           reviews_fetched_at=?, updated_at=? WHERE spa_id=?""",
+                    topics == null ? null : topics.toString(), imageList.isEmpty() ? null : imageList.toString(), now(), now(), spaId);
         } catch (ScrapeDoClient.ScrapeDoException e) {
             if (e.outOfCredits()) {
                 jdbc.update("UPDATE spa_google_profile SET last_error=?, updated_at=? WHERE spa_id=?", clip(e.getMessage(), 500), now(), spaId);

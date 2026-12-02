@@ -39,6 +39,16 @@ class GooglePhotoCarouselTest {
     static final AtomicInteger placesCalls = new AtomicInteger();
     static final HttpServer fake;
     static final AtomicInteger reviewCalls = new AtomicInteger();
+    static final AtomicInteger galleryCalls = new AtomicInteger();
+    static volatile boolean galleryFails;
+    static volatile String galleryQuery = "";
+    /** A rendered "See photos" page: script data escapes its URLs; avatars and review photos are not listing photos. */
+    static final String GALLERY = """
+            <html><div style="background-image: url(&quot;https://lh5.googleusercontent.com/p/AF1QipGalleryPhotoNumberOne=w203-h152-k-no&quot;)"></div>
+            <script>["https:\\/\\/lh3.googleusercontent.com\\/gps-cs-s\\/AC9hVisitorPhotoNumberTwo\\u003dw408-h306"]</script>
+            <img src="https://lh5.googleusercontent.com/p/AF1QipGalleryPhotoNumberOne=w1200-h900-k-no">
+            <img src="https://lh3.googleusercontent.com/a-/ALV-UjAvatarOfAReviewerXYZ=s40-c">
+            <img src="https://lh3.googleusercontent.com/geougc/ReviewPhotoNotInTheGallery=w100"></html>""";
 
     static final String PLACE = """
             {"place_results": {"title": "Photo Spa", "place_id": "ChIJphotos", "data_id": "0x9:0x9",
@@ -67,6 +77,18 @@ class GooglePhotoCarouselTest {
             reviewCalls.incrementAndGet();
             reply(x, x.getRequestURI().getRawQuery().contains("next_page_token=P2") ? REVIEWS_2 : REVIEWS_1);
         });
+        fake.createContext("/render", x -> {
+            galleryCalls.incrementAndGet();
+            galleryQuery = java.net.URLDecoder.decode(x.getRequestURI().getRawQuery(), StandardCharsets.UTF_8);
+            if (galleryFails) {
+                byte[] b = "{\"message\": \"Target page failed\"}".getBytes(StandardCharsets.UTF_8);
+                x.sendResponseHeaders(400, b.length);
+                x.getResponseBody().write(b);
+                x.close();
+            } else {
+                reply(x, GALLERY);
+            }
+        });
         fake.createContext("/info", x -> reply(x, "{\"RemainingMonthlyRequest\": 500000}"));
         // Google Places (New): place details with the photos field.
         fake.createContext("/places-api/places/", x -> {
@@ -91,6 +113,7 @@ class GooglePhotoCarouselTest {
         r.add("scrapedo.token", () -> "test-token");
         r.add("scrapedo.base-url", () -> base + "/maps/");
         r.add("scrapedo.info-url", () -> base + "/info");
+        r.add("scrapedo.render-url", () -> base + "/render");
         r.add("google.places.api-key", () -> "test-places-key");
         r.add("google.places.search-base-url", () -> base + "/places-api");
         r.add("google-photos.prefetch.cities", () -> "Gurgaon,Delhi");
@@ -201,25 +224,32 @@ class GooglePhotoCarouselTest {
                 INSERT INTO spa_google_profile (spa_id, google_place_id, status, attempts, images_json, updated_at)
                 VALUES (1, 'ChIJphotos', 'DONE', 0, '["https://lh3.googleusercontent.com/geougc/old=w100-h100"]', UTC_TIMESTAMP(6))""");
 
-        int before = scrapeCalls.get(), reviewsBefore = reviewCalls.get();
+        int before = scrapeCalls.get(), reviewsBefore = reviewCalls.get(), galleriesBefore = galleryCalls.get();
+        galleryFails = false;
         prefetch.prefetch(1);
         assertEquals(1, scrapeCalls.get() - before, "one place call (10 credits)");
+        assertEquals(1, galleryCalls.get() - galleriesBefore, "and one rendered gallery page");
+        assertTrue(galleryQuery.contains("url=https://www.google.com/maps/place/?q=place_id:ChIJphotos"), galleryQuery);
+        assertTrue(galleryQuery.contains("render=true") && galleryQuery.contains("super=true") && galleryQuery.contains("geoCode=in"), galleryQuery);
+        assertTrue(galleryQuery.contains("heroHeaderImage"), "opens the gallery: " + galleryQuery);
         assertEquals(reviewsBefore, reviewCalls.get(), "review photos are not collected");
         var p = jdbc.queryForMap("SELECT photos_status, photos_fetched_at, images_json FROM spa_google_profile WHERE spa_id=1");
         assertEquals("DONE", p.get("photos_status"));
         assertNotNull(p.get("photos_fetched_at"));
         JsonNode images = json.readTree((String) p.get("images_json"));
-        // The cover (also listed at another size) and the room; the non-Google image is dropped.
-        assertEquals(List.of("https://lh5.googleusercontent.com/p/cover=w80-h106-k-no", "https://lh5.googleusercontent.com/p/room=w80-h106-k-no"),
-                List.of(images.get(0).asText(), images.get(1).asText()));
-        assertEquals(2, images.size(), images.toString());
+        // The cover (also listed at another size) and the room, then the gallery's two photos (one listed twice);
+        // the non-Google image, the reviewer's avatar and the review photo are left out.
+        assertEquals(List.of("https://lh5.googleusercontent.com/p/cover=w80-h106-k-no", "https://lh5.googleusercontent.com/p/room=w80-h106-k-no",
+                        "https://lh5.googleusercontent.com/p/AF1QipGalleryPhotoNumberOne",
+                        "https://lh3.googleusercontent.com/gps-cs-s/AC9hVisitorPhotoNumberTwo"),
+                json.convertValue(images, List.class));
         assertFalse(prefetch.pending(100000).contains(1L), "a collected spa is not paid for again");
 
         // Collecting again (e.g. after a refresh) gives the same photos, nothing twice.
         prefetch.prefetch(1);
         assertEquals(images, json.readTree(jdbc.queryForObject("SELECT images_json FROM spa_google_profile WHERE spa_id=1", String.class)));
 
-        // The details collector keeps the same listing photos and leaves out the ones in reviews.
+        // The details collector keeps the gallery photos and leaves out the ones in reviews.
         enricher.enrich(1);
         assertEquals(images, json.readTree(jdbc.queryForObject("SELECT images_json FROM spa_google_profile WHERE spa_id=1", String.class)));
 
@@ -227,8 +257,21 @@ class GooglePhotoCarouselTest {
         int places = placesCalls.get();
         JsonNode photos = carousel();
         assertEquals("stored", photos.get("source").asText());
-        assertEquals(2, photos.get("photos").size());
+        assertEquals(4, photos.get("photos").size());
         assertEquals(places, placesCalls.get());
+    }
+
+    @Test void aGalleryThatFailsKeepsTheListingPhotos() throws Exception {
+        jdbc.update("UPDATE spa SET city='Gurugram' WHERE id=1");
+        galleryFails = true;
+        try {
+            prefetch.prefetch(1);
+        } finally {
+            galleryFails = false;
+        }
+        var p = jdbc.queryForMap("SELECT photos_status, images_json FROM spa_google_profile WHERE spa_id=1");
+        assertEquals("DONE", p.get("photos_status"));
+        assertEquals(2, json.readTree((String) p.get("images_json")).size());
     }
 
     @Test void aSpaInAConfiguredCityIsFoundByPosition() {

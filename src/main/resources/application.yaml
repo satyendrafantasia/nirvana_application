@@ -108,8 +108,8 @@ scrapedo:
 google-photos:
   max-photos: ${GOOGLE_PHOTOS_MAX:60}
   prefetch:
-    # Cities whose spas' listing photos are loaded, in this order (Tier 1, Delhi NCR first); one 10-credit
-    # call a spa. Names on the city list, or as on the spa record.
+    # Cities whose spas' listing photos are loaded, in this order (Tier 1, Delhi NCR first). Names on the
+    # city list, or as on the spa record.
     cities: ${GOOGLE_PHOTOS_PREFETCH_CITIES:Gurugram,Delhi,Noida,Ghaziabad,Faridabad,Greater Noida,Mumbai,Navi Mumbai,Thane,Bengaluru,Hyderabad,Chennai,Kolkata,Pune,Ahmedabad}
     # A cron (Asia/Kolkata) that switches the loading on, e.g. "0 30 3 * * SUN"; "-" = admin screen only.
     cron: ${GOOGLE_PHOTOS_PREFETCH_CRON:-}
@@ -118,6 +118,9 @@ google-photos:
     # 0 = no spacing between calls.
     requests-per-minute: ${GOOGLE_PHOTOS_PREFETCH_RPM:0}
     refresh-days: ${GOOGLE_PHOTOS_PREFETCH_REFRESH_DAYS:90}
+    # Each spa: the Maps plugin's place call (10 credits, one photo per category) and, when true, its
+    # "See photos" gallery read through scrape.do's browser (about 25 more credits).
+    gallery: ${GOOGLE_PHOTOS_PREFETCH_GALLERY:true}
 
 google:
   places:

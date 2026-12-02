@@ -8,7 +8,7 @@ export type PhotoServing = {
 
 export type PhotoPrefetchStatus = {
   configured: boolean; running: boolean; stoppedReason?: string | null; cities: string[];
-  workers: number; busyWorkers: number; credits?: number | null; creditFloor: number;
+  workers: number; busyWorkers: number; credits?: number | null; creditFloor: number; creditsPerSpa: number;
   spasInScope: number; spasDone: number; spasWaiting: number; spasFailed: number; spasNotFound: number;
   photosStored: number; serving: PhotoServing;
 };
@@ -47,7 +47,7 @@ export default function GooglePhotoPrefetchPanel({ enabled = true }: { enabled?:
           <h2 id="photo-prefetch-heading" className="text-lg font-semibold">Spa photos</h2>
           <p className="text-sm text-slate-600">
             Loads more Google Maps photos of the spas already on Nirvana, city by city: {s.cities.join(', ') || 'no cities'}. The photo
-            carousel then shows them from Nirvana; a spa with none stored still loads its photos from Google Places. 10 credits a spa;
+            carousel then shows them from Nirvana; a spa with none stored still loads its photos from Google Places. {s.creditsPerSpa} credits a spa;
             spas already done are not paid for again.
           </p>
         </div>

@@ -150,7 +150,7 @@ class GoogleDataCollectorTest {
         JsonNode images = json.readTree((String) p.get("images_json"));
         assertEquals(List.of("https://lh5.googleusercontent.com/p/listing=w80-h106-k-no"), List.of(images.get(0).asText()));
         assertEquals(1, images.size(), "only the listing's Google-hosted images; review photos are not kept");
-        assertEquals("DONE", p.get("photos_status"), "the photo collection need not pay for this spa again");
+        assertNull(p.get("photos_status"), "the photo collection still reads the gallery");
         assertFalse(enricher.pending(100000).contains(1L));
 
         assertEquals(5, jdbc.queryForObject("SELECT COUNT(*) FROM spa_google_review WHERE spa_id=1", Integer.class), "only the 5 newest");

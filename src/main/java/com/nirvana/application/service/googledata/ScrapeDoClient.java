@@ -31,6 +31,7 @@ public class ScrapeDoClient {
     private final String token;
     private final String base;
     private final String infoUrl;
+    private final String renderUrl;
     private final ObjectMapper json;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
     /** Credits left, as the last response said. */
@@ -39,10 +40,12 @@ public class ScrapeDoClient {
     public ScrapeDoClient(@Value("${scrapedo.token:}") String token,
                           @Value("${scrapedo.base-url:" + BASE + "}") String base,
                           @Value("${scrapedo.info-url:https://api.scrape.do/info}") String infoUrl,
+                          @Value("${scrapedo.render-url:https://api.scrape.do/}") String renderUrl,
                           ObjectMapper json) {
         this.token = token == null ? "" : token.strip();
         this.base = base.endsWith("/") ? base : base + "/";
         this.infoUrl = infoUrl;
+        this.renderUrl = renderUrl;
         this.json = json;
     }
 
@@ -113,12 +116,12 @@ public class ScrapeDoClient {
         return get("place", p);
     }
 
-    /** Up to 20 of a listing's reviews, newest first; pass the previous page's token for the next. */
+    /** One page of a listing's reviews, newest first; pass the previous page's token for the next. */
     public JsonNode reviews(String dataId, String placeId, String nextPageToken) {
         Map<String, String> p = new LinkedHashMap<>();
         if (dataId != null && !dataId.isBlank()) p.put("data_id", dataId);
         else p.put("place_id", placeId);
-        p.put("num", "20");
+        p.put("num", Integer.toString(SpaGoogleEnricher.REVIEWS_KEPT));
         p.put("sort_by", "newest");
         if (nextPageToken != null && !nextPageToken.isBlank()) p.put("next_page_token", nextPageToken);
         p.put("gl", "in");
@@ -126,21 +129,74 @@ public class ScrapeDoClient {
         return get("reviews", p);
     }
 
+    /** Clicks a listing's main photo, which opens its full photo gallery ("See photos"). */
+    private static final String OPEN_GALLERY = "var b=document.querySelector(\"button[jsaction*='heroHeaderImage']\")"
+            + "||document.querySelector(\"button[aria-label^='Photo of']\")"
+            + "||Array.from(document.querySelectorAll('button')).find(function(x){return /^(See photos|All photos|Photos)/i"
+            + ".test(x.getAttribute('aria-label')||x.innerText||'')});if(b)b.click();";
+    /** Scrolls every scrollable pane to its end, so the gallery loads its next photos. */
+    private static final String SCROLL_GALLERY = "document.querySelectorAll('div').forEach(function(e){"
+            + "if(e.scrollHeight>e.clientHeight+50){e.scrollTop=e.scrollHeight}});";
+    private static final int GALLERY_SCROLLS = 5;
+
+    /**
+     * A listing's photo gallery as Google Maps shows it after "See photos", as rendered HTML: the
+     * listing is opened in scrape.do's browser (residential proxy in India), its main photo clicked
+     * and the gallery scrolled a few times. The plugin's place call only has one photo per category;
+     * this has the gallery. Costs about 25 credits. Depends on Google's page, so it can stop finding
+     * photos when Google changes it.
+     */
+    public String galleryPage(String placeId) {
+        StringBuilder actions = new StringBuilder("[{\"Action\":\"WaitSelector\",\"WaitSelector\":\"h1\",\"Timeout\":15000},")
+                .append("{\"Action\":\"Execute\",\"Execute\":").append(jsonString(OPEN_GALLERY)).append("},")
+                .append("{\"Action\":\"Wait\",\"Timeout\":3000}");
+        for (int i = 0; i < GALLERY_SCROLLS; i++) {
+            actions.append(",{\"Action\":\"Execute\",\"Execute\":").append(jsonString(SCROLL_GALLERY)).append("}")
+                    .append(",{\"Action\":\"Wait\",\"Timeout\":1500}");
+        }
+        actions.append(']');
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("url", "https://www.google.com/maps/place/?q=place_id:" + placeId + "&hl=en&gl=in");
+        p.put("render", "true");
+        p.put("super", "true");
+        p.put("geoCode", "in");
+        p.put("timeout", "90000");
+        p.put("playWithBrowser", actions.toString());
+        return send(renderUrl, p, Duration.ofSeconds(150));
+    }
+
+    private String jsonString(String s) {
+        try {
+            return json.writeValueAsString(s);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private JsonNode get(String path, Map<String, String> params) {
+        String body = send(base + path, params, Duration.ofSeconds(90));
+        try {
+            return json.readTree(body);
+        } catch (IOException e) {
+            throw new ScrapeDoException("Unreadable answer: " + e.getClass().getSimpleName(), false, false);
+        }
+    }
+
+    private String send(String endpoint, Map<String, String> params, Duration timeout) {
         if (!configured()) throw new ScrapeDoException("SCRAPEDO_TOKEN is not set.", false, false);
-        StringBuilder url = new StringBuilder(base).append(path).append("?token=").append(enc(token));
+        StringBuilder url = new StringBuilder(endpoint).append("?token=").append(enc(token));
         params.forEach((k, v) -> url.append('&').append(k).append('=').append(enc(v)));
         String last = "no answer";
         // scrape.do documents transient 502s as worth one retry.
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
                 HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(url.toString()))
-                        .timeout(Duration.ofSeconds(90)).GET().build(), HttpResponse.BodyHandlers.ofString());
+                        .timeout(timeout).GET().build(), HttpResponse.BodyHandlers.ofString());
                 res.headers().firstValue("scrape.do-remaining-credits").ifPresent(v -> {
                     try { remaining.set(Integer.parseInt(v.strip())); } catch (NumberFormatException ignored) { }
                 });
                 int code = res.statusCode();
-                if (code == 200) return json.readTree(res.body());
+                if (code == 200) return res.body();
                 String message = message(res.body());
                 if (code == 401 || code == 403 || code == 429 && message.toLowerCase().contains("credit")) {
                     throw new ScrapeDoException("scrape.do refused the request (" + code + "): " + message, false, true);
