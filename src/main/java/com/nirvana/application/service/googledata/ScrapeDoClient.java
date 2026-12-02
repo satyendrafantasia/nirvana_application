@@ -4,10 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -158,15 +160,18 @@ public class ScrapeDoClient {
         return get("reviews", p);
     }
 
-    /** Clicks a listing's main photo, which opens its full photo gallery ("See photos"). */
-    private static final String OPEN_GALLERY = "var b=document.querySelector(\"button[jsaction*='heroHeaderImage']\")"
-            + "||document.querySelector(\"button[aria-label^='Photo of']\")"
-            + "||Array.from(document.querySelectorAll('button')).find(function(x){return /^(See photos|All photos|Photos)/i"
-            + ".test(x.getAttribute('aria-label')||x.innerText||'')});if(b)b.click();";
-    /** Scrolls every scrollable pane to its end, so the gallery loads its next photos. */
-    private static final String SCROLL_GALLERY = "document.querySelectorAll('div').forEach(function(e){"
-            + "if(e.scrollHeight>e.clientHeight+50){e.scrollTop=e.scrollHeight}});";
-    private static final int GALLERY_SCROLLS = 5;
+    private static final String OPEN_GALLERY = loadGalleryScript();
+    private static final int GALLERY_SAMPLES = 11;
+
+    private static String loadGalleryScript() {
+        try {
+            // playWithBrowser is sent in a GET query. Omit source indentation from that request.
+            return new ClassPathResource("googledata/listing-gallery.js")
+                    .getContentAsString(StandardCharsets.UTF_8).replaceAll("(?m)^[ \\t]+", "");
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot load the Google Maps gallery script", e);
+        }
+    }
 
     /**
      * A listing's photo gallery as Google Maps shows it after "See photos", as rendered HTML: the
@@ -179,9 +184,9 @@ public class ScrapeDoClient {
         StringBuilder actions = new StringBuilder("[{\"Action\":\"WaitSelector\",\"WaitSelector\":\"h1\",\"Timeout\":15000},")
                 .append("{\"Action\":\"Execute\",\"Execute\":").append(jsonString(OPEN_GALLERY)).append("},")
                 .append("{\"Action\":\"Wait\",\"Timeout\":3000}");
-        for (int i = 0; i < GALLERY_SCROLLS; i++) {
-            actions.append(",{\"Action\":\"Execute\",\"Execute\":").append(jsonString(SCROLL_GALLERY)).append("}")
-                    .append(",{\"Action\":\"Wait\",\"Timeout\":1500}");
+        for (int i = 0; i < GALLERY_SAMPLES; i++) {
+            actions.append(",{\"Action\":\"Execute\",\"Execute\":\"window.nirvanaGalleryStep?.()\"}");
+            if (i + 1 < GALLERY_SAMPLES) actions.append(",{\"Action\":\"Wait\",\"Timeout\":1000}");
         }
         actions.append(']');
         Map<String, String> p = new LinkedHashMap<>();

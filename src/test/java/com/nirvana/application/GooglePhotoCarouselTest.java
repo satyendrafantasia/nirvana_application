@@ -43,19 +43,24 @@ class GooglePhotoCarouselTest {
     static volatile boolean galleryFails;
     static volatile boolean emptyGallery;
     static volatile String galleryQuery = "";
-    /** A rendered "See photos" page: script data escapes its URLs; avatars and review photos are not listing photos. */
+    /** Scrape.do returns the listing album marker alongside unrelated Maps content. */
     static final String GALLERY = """
-            <html><div style="background-image: url(&quot;https://lh5.googleusercontent.com/p/AF1QipGalleryPhotoNumberOne=w203-h152-k-no&quot;)"></div>
-            <script>["https:\\/\\/lh3.googleusercontent.com\\/gps-cs-s\\/AC9hVisitorPhotoNumberTwo\\u003dw408-h306"]</script>
+            <html><pre id="nirvana-listing-photos" hidden>
+            https://lh5.googleusercontent.com/p/AF1QipGalleryPhotoNumberOne
+            https://lh3.googleusercontent.com/gps-cs-s/AC9hVisitorPhotoNumberTwo
+            </pre>
+            <article data-review-id="review"><img src="https://lh3.googleusercontent.com/p/ReviewOnlyWithListingPath"></article>
             <img src="https://lh5.googleusercontent.com/p/AF1QipGalleryPhotoNumberOne=w1200-h900-k-no">
             <img src="https://lh3.googleusercontent.com/a-/ALV-UjAvatarOfAReviewerXYZ=s40-c">
             <img src="https://lh3.googleusercontent.com/geougc/ReviewPhotoNotInTheGallery=w100"></html>""";
+    static volatile String galleryBody = GALLERY;
 
     static final String PLACE = """
             {"place_results": {"title": "Photo Spa", "place_id": "ChIJphotos", "data_id": "0x9:0x9",
               "thumbnail": "https://lh5.googleusercontent.com/p/cover=w80-h106-k-no",
               "images": [{"title": "All", "thumbnail": "https://lh5.googleusercontent.com/p/cover=w300-h200-k-no"},
                          {"title": "Inside", "thumbnail": "https://lh5.googleusercontent.com/p/room=w80-h106-k-no"},
+                         {"title": "Reviews", "thumbnail": "https://lh3.googleusercontent.com/p/OnlyFromReviewCategory"},
                          {"title": "Bad", "thumbnail": "https://evil.example/p.jpg"}]}}""";
     static final String REVIEWS_1 = """
             {"reviews": [{"review_id": "a", "images": ["https://lh3.googleusercontent.com/geougc/r1=w100-h100",
@@ -87,7 +92,7 @@ class GooglePhotoCarouselTest {
                 x.getResponseBody().write(b);
                 x.close();
             } else {
-                reply(x, emptyGallery ? "<html></html>" : GALLERY);
+                reply(x, emptyGallery ? "<html></html>" : galleryBody);
             }
         });
         fake.createContext("/info", x -> reply(x, "{\"RemainingMonthlyRequest\": 500000}"));
@@ -259,6 +264,26 @@ class GooglePhotoCarouselTest {
         JsonNode photos = carousel();
         assertEquals("stored", photos.get("source").asText());
         assertEquals(4, photos.get("photos").size());
+        assertEquals(places, placesCalls.get());
+    }
+
+    @Test void aLargeAlbumIsSavedAndServedWithoutPaidPaginationOrAPlacesFallback() throws Exception {
+        List<String> album = java.util.stream.IntStream.range(0, 12)
+                .mapToObj(i -> "https://lh3.googleusercontent.com/grass-cs/TattvaListingPhotoNumber" + i).toList();
+        int renders = galleryCalls.get(), places = placesCalls.get();
+        try {
+            galleryBody = "<pre id=\"nirvana-listing-photos\" hidden>" + String.join("\n", album) + "</pre>";
+            prefetch.prefetch(1);
+        } finally {
+            galleryBody = GALLERY;
+        }
+        List<?> images = json.readValue(jdbc.queryForObject(
+                "SELECT images_json FROM spa_google_profile WHERE spa_id=1", String.class), List.class);
+        assertEquals(album, images.subList(2, images.size())); // two structured listing tiles precede the album
+        assertEquals(1, galleryCalls.get() - renders);
+        JsonNode response = carousel();
+        assertEquals("stored", response.path("source").asText());
+        assertEquals(images.size(), response.path("photos").size());
         assertEquals(places, placesCalls.get());
     }
 

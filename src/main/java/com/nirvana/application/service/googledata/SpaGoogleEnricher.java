@@ -76,9 +76,7 @@ public class SpaGoogleEnricher {
             if (place.isMissingNode() || place.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("Empty listing", true, false);
             String dataId = text(place, "data_id");
             // The carousel shows the listing's own photos only, not the ones in reviews.
-            Set<String> images = new LinkedHashSet<>();
-            if (place.path("thumbnail").isTextual()) images.add(place.path("thumbnail").asText());
-            addImages(images, place.path("images"));
+            Set<String> images = listingTiles(place);
             saveDetails(spaId, place);
 
             JsonNode body = scrapeDo.reviews(dataId, placeId, null);
@@ -158,11 +156,22 @@ public class SpaGoogleEnricher {
                 clip(httpUrl(text(r, "link")), 1000), now());
     }
 
-    private static void addImages(Set<String> out, JsonNode images) {
-        for (JsonNode i : images) {
-            String url = i.isTextual() ? i.asText() : text(i, "thumbnail");
-            if (url != null) out.add(url);
+    static Set<String> listingTiles(JsonNode place) {
+        Set<String> tiles = new LinkedHashSet<>();
+        addListingTile(tiles, text(place, "thumbnail"));
+        for (JsonNode tile : place.path("images")) {
+            String category = tile.path("title").asText("").toLowerCase(java.util.Locale.ROOT);
+            if (category.contains("review") || category.contains("street view") || category.contains("video")) continue;
+            addListingTile(tiles, tile.isTextual() ? tile.asText() : text(tile, "thumbnail"));
         }
+        return tiles;
+    }
+
+    private static void addListingTile(Set<String> tiles, String url) {
+        if (!googleImage(url)) return;
+        String path = java.net.URI.create(url).getPath();
+        if (!path.startsWith("/a/") && !path.startsWith("/a-/")
+                && !path.startsWith("/geougc/") && !path.startsWith("/geougc-cs/")) tiles.add(url);
     }
 
     /** Only Google's own image hosts, over https. */

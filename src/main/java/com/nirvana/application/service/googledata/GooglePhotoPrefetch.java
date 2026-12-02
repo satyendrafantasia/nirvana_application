@@ -53,7 +53,12 @@ public class GooglePhotoPrefetch implements DisposableBean {
     static final int MAX_STORED = 200;
     /** Match listing image IDs only. Leave out resize suffixes so every size has the same key. */
     private static final Pattern GALLERY_PHOTO =
-            Pattern.compile("https://lh\\d\\.googleusercontent\\.com/(?:p|gps-cs-s|grass-cs)/[A-Za-z0-9_-]{20,}");
+            Pattern.compile("https://lh\\d+\\.googleusercontent\\.com/(?:p|gps-cs-s|grass-cs)/[A-Za-z0-9_-]{20,}");
+    private static final Pattern GALLERY_MARKER = Pattern.compile(
+            "<pre\\b[^>]*\\sid=\"nirvana-listing-photos\"[^>]*>([^<]*)</pre>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LISTING_HOST = Pattern.compile(
+            "^https://lh\\d+(?=\\.googleusercontent\\.com/(?:p|gps-cs-s|grass-cs)/)");
+    private static final Pattern IMAGE_SIZE = Pattern.compile("=[a-z]\\d+[^/=]*$");
 
     private final ScrapeDoClient scrapeDo;
     private final ListingPhotoStore photoStore;
@@ -264,8 +269,7 @@ public class GooglePhotoPrefetch implements DisposableBean {
             pace();
             JsonNode place = scrapeDo.place(placeId).path("place_results");
             if (place.isMissingNode() || place.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("Empty listing", true, false);
-            add(found, place.path("thumbnail"));
-            for (JsonNode i : place.path("images")) add(found, i.isTextual() ? i : i.path("thumbnail"));
+            found.addAll(SpaGoogleEnricher.listingTiles(place));
             int tiles = found.size(), fromGallery;
             try {
                 fromGallery = gallery ? gallery(placeId, found) : 0;
@@ -306,13 +310,16 @@ public class GooglePhotoPrefetch implements DisposableBean {
         return found.size() - before;
     }
 
-    /** The photo URLs in a rendered gallery page, in page order, each once (no size ending). */
+    /** Only URLs exported by the listing gallery script. The surrounding Maps page may contain reviews. */
     static List<String> galleryPhotos(String html) {
         if (html == null) return List.of();
-        String page = html.replace("\\u003d", "=").replace("\\u0026", "&").replace("\\/", "/").replace("&amp;", "&");
+        Matcher marker = GALLERY_MARKER.matcher(html);
+        if (!marker.find()) return List.of();
         Set<String> out = new LinkedHashSet<>();
-        Matcher m = GALLERY_PHOTO.matcher(page);
-        while (m.find()) out.add(m.group());
+        for (String url : marker.group(1).lines().toList()) {
+            String original = IMAGE_SIZE.matcher(url.strip()).replaceFirst("");
+            if (GALLERY_PHOTO.matcher(original).matches()) out.add(original);
+        }
         return List.copyOf(out);
     }
 
@@ -324,12 +331,9 @@ public class GooglePhotoPrefetch implements DisposableBean {
                  WHERE spa_id=?""", notFound, MAX_ATTEMPTS, clip(message), now(), spaId);
     }
 
-    private static void add(Set<String> out, JsonNode url) {
-        if (url != null && url.isTextual() && SpaGoogleEnricher.googleImage(url.asText())) out.add(url.asText());
-    }
-
     static String photoKey(String url) {
-        return url.replaceFirst("=[a-z]\\d+[^/=]*$", "");
+        String unsized = IMAGE_SIZE.matcher(url).replaceFirst("");
+        return LISTING_HOST.matcher(unsized).replaceFirst("https://lh3");
     }
 
     /** Spaces scrape.do calls from all workers to {@code requests-per-minute} (no spacing when 0). */
