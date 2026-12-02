@@ -150,10 +150,12 @@ export default function SpaWebsiteDetails({ spaId, ownPhone, ownEmail }: { spaId
       return res.status === 204 || !res.data ? null : res.data;
     }
   });
-  const d = info.data;
-  if (!d) return null;
+  const raw = info.data;
+  // Only an answer with the website's details is shown; anything else (an empty or unexpected reply) shows nothing.
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.services)) return null;
+  const d: SpaWebsiteInfo = { ...raw, memberships: raw.memberships ?? [], packages: raw.packages ?? [], offers: raw.offers ?? [], hours: raw.hours ?? [] };
   const site = webUrl(d.websiteUrl);
-  const contact = d.contact;
+  const contact: Partial<SpaWebsiteInfo['contact']> = d.contact ?? {};
   const phones = ownPhone ? [] : contact.phones ?? [];
   const emails = ownEmail ? [] : contact.emails ?? [];
   const whatsapp = whatsappHref(contact.whatsapp ?? '');

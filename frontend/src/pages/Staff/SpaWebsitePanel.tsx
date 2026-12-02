@@ -30,7 +30,8 @@ export default function SpaWebsitePanel({ enabled = true }: { enabled?: boolean 
 
   const s = status.data;
   if (status.isError) return <p role="alert">{errorMessage(status.error)}</p>;
-  if (!s) return null;
+  // Nothing to show until the server answers with the job's status (an older server has no such job).
+  if (!s || typeof s.spasWithWebsite !== 'number' || typeof s.estimatedUsd !== 'number') return null;
   const finished = s.spasDone + s.spasNoInfo + s.spasMismatch + s.spasFailed;
   const value = s.spasWithWebsite ? Math.min(100, Math.round((finished / s.spasWithWebsite) * 100)) : 0;
   const perSpa = finished ? s.estimatedUsd / finished : 0;

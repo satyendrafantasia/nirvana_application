@@ -85,7 +85,9 @@ describe('Details from the spa website', () => {
     expect(html).not.toContain('hello@lotusspa.example');
   });
 
-  it('shows nothing when no website has been read', () => {
+  it('shows nothing when no website has been read, or the reply is empty', () => {
     expect(render(null)).toBe('');
+    expect(render({} as SpaWebsiteInfo)).toBe('');
+    expect(render({ websiteUrl: 'https://x.example/', services: [] } as unknown as SpaWebsiteInfo)).toContain('x.example');
   });
 });
