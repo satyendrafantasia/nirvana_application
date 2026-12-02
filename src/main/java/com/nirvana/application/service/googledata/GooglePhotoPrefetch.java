@@ -48,6 +48,7 @@ import java.util.regex.Pattern;
 public class GooglePhotoPrefetch implements DisposableBean {
 
     static final int MAX_ATTEMPTS = 3;
+    static final String EMPTY_GALLERY_ERROR = "No usable gallery photos";
     /** The most photo URLs kept for one spa. */
     static final int MAX_STORED = 200;
     /** Match listing image IDs only. Leave out resize suffixes so every size has the same key. */
@@ -301,7 +302,7 @@ public class GooglePhotoPrefetch implements DisposableBean {
         Set<String> keys = new java.util.HashSet<>();
         for (String url : found) keys.add(photoKey(url));
         for (String url : photos) if (keys.add(photoKey(url))) found.add(url);
-        if (photos.isEmpty()) throw new ScrapeDoClient.ScrapeDoException("No usable gallery photos", false, false);
+        if (photos.isEmpty()) throw new ScrapeDoClient.ScrapeDoException(EMPTY_GALLERY_ERROR, false, false);
         return found.size() - before;
     }
 

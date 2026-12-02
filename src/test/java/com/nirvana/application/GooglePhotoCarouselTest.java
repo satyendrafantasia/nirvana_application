@@ -293,6 +293,19 @@ class GooglePhotoCarouselTest {
             galleryFails = false;
             emptyGallery = false;
         }
+        String error = "SELECT last_error FROM spa_google_profile WHERE spa_id=1";
+        assertEquals("No usable gallery photos", jdbc.queryForObject(error, String.class));
+        prefetch.prefetch(1);
+        assertEquals("DONE", jdbc.queryForObject("SELECT photos_status FROM spa_google_profile WHERE spa_id=1", String.class));
+        assertNull(jdbc.queryForObject(error, String.class));
+    }
+
+    @Test void aSuccessfulPhotoRefreshPreservesAnUnrelatedCollectorError() {
+        stored(2, "DONE");
+        jdbc.update("UPDATE spa_google_profile SET last_error='Review lookup failed' WHERE spa_id=1");
+        prefetch.prefetch(1);
+        assertEquals("Review lookup failed", jdbc.queryForObject(
+                "SELECT last_error FROM spa_google_profile WHERE spa_id=1", String.class));
     }
 
     @Test void aSpaInAConfiguredCityIsFoundByPosition() {

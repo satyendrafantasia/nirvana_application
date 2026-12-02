@@ -45,7 +45,9 @@ public class ListingPhotoStore {
                 json.valueToTree(photos.values()).toString(), spaId);
         if (completedRefresh) jdbc.update("""
                 UPDATE spa_google_profile SET photos_status='DONE', photo_attempts=0,
-                       photos_fetched_at=UTC_TIMESTAMP(6), updated_at=UTC_TIMESTAMP(6) WHERE spa_id=?""", spaId);
+                       last_error=NULLIF(last_error, ?),
+                       photos_fetched_at=UTC_TIMESTAMP(6), updated_at=UTC_TIMESTAMP(6) WHERE spa_id=?""",
+                GooglePhotoPrefetch.EMPTY_GALLERY_ERROR, spaId);
         return photos.size();
     }
 
