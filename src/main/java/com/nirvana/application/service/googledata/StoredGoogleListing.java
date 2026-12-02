@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -72,14 +73,25 @@ public class StoredGoogleListing {
         return out;
     }
 
-    /** Stored photos, or null when none were collected for this spa. */
-    public ObjectNode photos(long spaId, String placeId) {
+    /** Additional stored slides. Return null only when the cover has no stored gallery to follow it. */
+    public ObjectNode photos(long spaId, String placeId, List<String> own, String cover) {
+        Set<String> known = new HashSet<>();
+        if (cover != null && !cover.isBlank()) known.add(galleryKey(cover));
+        if (own != null) for (String url : own) {
+            if (url != null && !url.isBlank()) known.add(galleryKey(url));
+        }
         List<String> images = images(spaId);
-        if (images.isEmpty()) return null;
+        boolean hasOwnGallery = known.size() > 1;
         ObjectNode out = base(spaId, placeId);
         ArrayNode photos = out.putArray("photos");
-        for (int i = 0; i < images.size(); i++) photos.addObject().put("name", PHOTO_PREFIX + i);
-        return out;
+        for (int i = 0; i < images.size(); i++) {
+            if (known.add(GooglePhotoPrefetch.photoKey(images.get(i)))) photos.addObject().put("name", PHOTO_PREFIX + i);
+        }
+        return hasOwnGallery || !photos.isEmpty() ? out : null;
+    }
+
+    private static String galleryKey(String url) {
+        return SpaGoogleEnricher.googleImage(url) ? GooglePhotoPrefetch.photoKey(url) : url;
     }
 
     /** One stored photo, fetched from Google's image host and passed on. */

@@ -2,6 +2,7 @@ package com.nirvana.application.service.googledata;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.nirvana.application.service.CityPlacesClient;
+import com.nirvana.application.service.impl.SpaReadService;
 import com.nirvana.application.service.googledata.GooglePhotoMetrics.Kind;
 import com.nirvana.application.service.googledata.GooglePhotoMetrics.Source;
 import org.springframework.http.ResponseEntity;
@@ -18,11 +19,13 @@ public class GooglePhotoServing {
     private final StoredGoogleListing stored;
     private final CityPlacesClient places;
     private final GooglePhotoMetrics metrics;
+    private final SpaReadService spas;
 
-    public GooglePhotoServing(StoredGoogleListing stored, CityPlacesClient places, GooglePhotoMetrics metrics) {
+    public GooglePhotoServing(StoredGoogleListing stored, CityPlacesClient places, GooglePhotoMetrics metrics, SpaReadService spas) {
         this.stored = stored;
         this.places = places;
         this.metrics = metrics;
+        this.spas = spas;
     }
 
     /** The photo list, and whether it came from storage (cacheable) or Google (not). */
@@ -30,7 +33,8 @@ public class GooglePhotoServing {
 
     public Photos photos(long spaId, String placeId, boolean includeReviews) {
         if (!includeReviews) {
-            var collected = stored.photos(spaId, placeId);
+            var spa = spas.getPublicSpaDetails(spaId);
+            var collected = stored.photos(spaId, placeId, spa.images(), spa.heroImageUrl());
             if (collected != null) {
                 metrics.served(Kind.LIST, Source.STORED);
                 return new Photos(collected, true);

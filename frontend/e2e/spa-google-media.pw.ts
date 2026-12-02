@@ -1,5 +1,32 @@
 import { expect, test } from '@playwright/test';
 
+test.describe('touch carousel', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('a tap on Next requests the gallery for a cover-only spa', async ({ page }) => {
+    let requests = 0;
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/spas/7')) return route.fulfill({ json: {
+        id: 7, name: 'Orchid Spa', googleListingLinked: true, heroImageUrl: '/hero-spa-480.webp'
+      } });
+      if (path.endsWith('/google-photos')) {
+        requests++;
+        return route.fulfill({ json: { photos: [] } });
+      }
+      if (path.endsWith('/reviews')) return route.fulfill({ json: { page: { content: [] } } });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto('/spas/7');
+    const next = page.getByRole('button', { name: 'Next photo' });
+    await expect(next).toBeVisible();
+    expect(requests).toBe(0);
+    await next.tap();
+    await expect(next).toHaveCount(0);
+    expect(requests).toBe(1);
+  });
+});
+
 test('an address-only Google Place ID does not offer business photos or reviews', async ({ page }) => {
   const calls: string[] = [];
   await page.route('**/api/**', route => {
@@ -79,6 +106,7 @@ for (const storefront of [false, true]) {
     await expectSlide(1);
     await expect(first.locator('figcaption')).toContainText('one');
     await expect.poll(() => photos.includes('one')).toBe(true);
+    expect(photos).toEqual(['one']);
     expect(reviews).toBe(storefront ? 1 : 0);
     await next.click();
     await expectSlide(2);

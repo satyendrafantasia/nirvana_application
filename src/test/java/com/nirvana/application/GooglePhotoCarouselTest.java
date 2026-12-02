@@ -112,6 +112,8 @@ class GooglePhotoCarouselTest {
                 UPDATE spa SET is_active=1, is_verified=1, google_place_id='ChIJphotos', city='Jaipur', latitude=26.91, longitude=75.79
                  WHERE id=1""");
         jdbc.update("DELETE FROM spa_google_profile WHERE spa_id=1");
+        jdbc.update("DELETE FROM media_asset WHERE spa_id=1");
+        jdbc.update("UPDATE spa SET images=NULL WHERE id=1");
     }
 
     private void stored(int count, String photosStatus) {
@@ -143,6 +145,25 @@ class GooglePhotoCarouselTest {
         assertEquals("stored-0", photos.at("/photos/0/name").asText());
         assertEquals(before, placesCalls.get(), "Google Places is not asked");
         assertEquals(storedBefore + 1, served("list", "stored"));
+    }
+
+    @Test void aStoredCopyOfTheCoverStillAllowsLivePhotos() throws Exception {
+        stored(1, "DONE");
+        jdbc.update("UPDATE spa SET images=JSON_ARRAY(?) WHERE id=1", "https://lh3.googleusercontent.com/p/s0=w800-h600");
+        int before = placesCalls.get();
+        assertEquals("places/ChIJphotos/photos/live1", carousel().at("/photos/0/name").asText());
+        assertEquals(before + 1, placesCalls.get());
+    }
+
+    @Test void anExistingSpaGalleryNeverNeedsALiveLookup() throws Exception {
+        jdbc.update("UPDATE spa SET images=JSON_ARRAY(?,?) WHERE id=1", "https://lh3.googleusercontent.com/p/s0=w800-h600", "/room.jpg");
+        int before = placesCalls.get();
+        assertEquals(0, carousel().get("photos").size());
+        stored(2, "DONE");
+        var additional = carousel().get("photos");
+        assertEquals(1, additional.size());
+        assertEquals("stored-1", additional.get(0).get("name").asText());
+        assertEquals(before, placesCalls.get());
     }
 
     @Test void aSpaWithNoStoredPhotosCallsGoogleAsBefore() throws Exception {

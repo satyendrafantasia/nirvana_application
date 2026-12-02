@@ -28,7 +28,7 @@ public class SpaGooglePhotosController {
     public ResponseEntity<JsonNode> photos(@PathVariable long spaId,
                                            @RequestParam(defaultValue = "false") boolean includeReviews) {
         String placeId = placeId(spaId);
-        // Stored photos first; Google Places is called, as before, only for a spa with none stored.
+        // Ask Google for a gallery only when the spa has no additional stored photos.
         var photos = photoServing.photos(spaId, placeId, includeReviews);
         return ResponseEntity.ok().cacheControl(photos.stored() ? CacheControl.maxAge(java.time.Duration.ofHours(1)) : CacheControl.noStore())
                 .body(photos.body());

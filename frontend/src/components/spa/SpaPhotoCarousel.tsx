@@ -74,8 +74,8 @@ export const wasSwipe = (dx: number, dy: number, scrolled: number) => Math.hypot
 function Arrow({ dir, onClick, label, visible }: { dir: 'prev' | 'next'; onClick: () => void; label: string; visible?: boolean }) {
   return (
     <button type="button" aria-label={label} onClick={onClick}
-      className={'absolute top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow ' +
-        (visible ? '' : 'opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 ') + '[@media(hover:hover)]:flex ' + (dir === 'prev' ? 'left-2' : 'right-2')}>
+      className={'absolute top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow ' +
+        (visible ? '' : '[@media(hover:hover)]:opacity-0 transition-opacity focus-visible:!opacity-100 group-hover:!opacity-100 ') + (dir === 'prev' ? 'left-2' : 'right-2')}>
       <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="currentColor">
         <path d={dir === 'prev' ? 'M12.7 4.3a1 1 0 0 1 0 1.4L8.4 10l4.3 4.3a1 1 0 0 1-1.4 1.4l-5-5a1 1 0 0 1 0-1.4l5-5a1 1 0 0 1 1.4 0Z'
           : 'M7.3 15.7a1 1 0 0 1 0-1.4l4.3-4.3-4.3-4.3a1 1 0 0 1 1.4-1.4l5 5a1 1 0 0 1 0 1.4l-5 5a1 1 0 0 1-1.4 0Z'} />
@@ -104,7 +104,7 @@ function GoogleSlide({ slide, name, load, imageClass }: { slide: Extract<Slide, 
 
 /**
  * A spa's photos as a swipeable strip (CSS scroll snap), with a counter, and arrows where there is
- * a mouse. The first photo shows as before; the rest load as the guest swipes.
+ * a mouse or touch screen. Live Google images load as the guest reaches each slide.
  */
 export default function SpaPhotoCarousel({ spaId, name, cover, images, googleLinked, href, linkState, sizes, imageClass = 'h-full w-full object-cover', className = 'h-52', eager = false, arrowsVisible = false }: {
   spaId: string;
@@ -190,7 +190,7 @@ export default function SpaPhotoCarousel({ spaId, name, cover, images, googleLin
       setCurrent(index);
       setReached(r => Math.max(r, index));
     }
-    if (el.scrollLeft > 4) setSwiped(true);
+    if (el.scrollLeft > 4 && touched) setSwiped(true);
   }
   function onPointerDown(e: PointerEvent) {
     setTouched(true);
@@ -231,9 +231,13 @@ export default function SpaPhotoCarousel({ spaId, name, cover, images, googleLin
     <div role="region" aria-roledescription="carousel" aria-label={'Photos of ' + name} className={'group relative overflow-hidden ' + className}>
       <div ref={track} data-testid="photo-track" onScroll={onScroll} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onClickCapture={onClickCapture} onTouchStart={() => setTouched(true)}
+        onWheel={e => { if (e.deltaX || e.shiftKey) setTouched(true); }}
+        onKeyDown={e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') setTouched(true); }}
         className="flex h-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {slides.map((slide, index) => {
-          const load = plan.loads(index);
+          const load = slide.kind === 'google' && !slide.stored
+            ? swiped && index <= Math.max(current, reached)
+            : plan.loads(index);
           const photo = slide.kind === 'own'
             ? (load
               ? <SpaPhoto src={slide.src || undefined} sizes={sizes} loading={index === 0 && !eager ? 'lazy' : undefined} decoding="async"

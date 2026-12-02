@@ -99,11 +99,11 @@ describe('carousel', () => {
       qc => qc.setQueryData(['spa', '9'], { id: '9', name: 'Lotus', address: '', images: ['https://cdn/a.jpg', 'https://cdn/b.jpg'], googleListingLinked: false }));
     expect(order(html)).toEqual(['own', 'own']);
   });
-  it('shows live Google photos with their authors when none are stored', () => {
+  it('keeps live Google image requests idle until navigation, even with a cached photo list', () => {
     const html = render(<SpaPhotoCarousel spaId="9" name="Lotus" images={[]} googleLinked />,
       qc => qc.setQueryData(['google-photos', '9'], live));
     expect(order(html)).toEqual(['own', 'google']);
-    expect(html).toContain('/api/spas/9/google-photos/AbC/image');
+    expect(sources(html)).not.toContain('/api/spas/9/google-photos/AbC/image');
     expect(html).toContain('Asha');
   });
 });
