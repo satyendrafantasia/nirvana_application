@@ -99,6 +99,7 @@ public class SecurityConfig {
                                 "/api/spas/{id:\\d+}/reviews",
                                 "/api/spas/{id:\\d+}/google-photos",
                                 "/api/spas/{id:\\d+}/google-reviews",
+                                "/api/spas/{id:\\d+}/website-info",
                                 "/api/spas/{id:\\d+}/google-photos/{photoId}/image",
                                 "/api/packages/catalog",
                                 "/api/packages/spas",

@@ -8,6 +8,7 @@ import client from '../../api/client';
 import { getSpaDetails } from '../../api/spaApi';
 import Spinner from '../../components/common/Spinner';
 import SpaInformation from '../../components/spa/SpaInformation';
+import SpaWebsiteDetails from '../../components/spa/SpaWebsiteDetails';
 import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfile';
 import { Spa } from '../../types/spa';
 import { GoogleListingReviews } from './GoogleListingMedia';
@@ -123,6 +124,7 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
         actions: <ReportReview reviewId={r.id} />
       }))}
     >
+      <SpaWebsiteDetails key={spaId} spaId={spaId} ownPhone={spa.data.phone} ownEmail={spa.data.email} />
       <SpaInformation />
     </SpaProfile>
   );
