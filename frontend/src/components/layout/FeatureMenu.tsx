@@ -78,50 +78,43 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string; ne
 export const canSee = (need: Need | undefined, roles: string[] = []) =>
   need === 'ops' ? isOps(roles) : need === 'support' ? isSupport(roles) : need === 'finance' ? isFinance(roles) : isAdmin(roles);
 
-const itemClass =({ isActive }: { isActive: boolean }) =>
-  `block rounded-lg px-3 py-2 hover:bg-primary-50 ${isActive ? 'text-primary-700 bg-primary-50' : ''}`;
+const itemClass = ({ isActive }: { isActive: boolean }) => `nav-menu-item${isActive ? ' is-active' : ''}`;
 const close = (e: React.MouseEvent<HTMLElement>) =>
   e.currentTarget.closest('details')?.removeAttribute('open');
 
-function Menu({ label, children }: { label: string; children: React.ReactNode }) {
+function Chevron() {
   return (
-    <details name="nirvana-navigation" className="relative">
-      <summary className="cursor-pointer px-2 py-1">{label}</summary>
-      <div className="absolute right-0 top-full z-50 mt-2 w-64 max-h-[70vh] overflow-auto rounded-xl border bg-white p-2 shadow-xl">
-        {children}
-      </div>
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="nav-chevron" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <path d="m6 8 4 4 4-4" />
+    </svg>
+  );
+}
+
+function Menu({ label, className = '', children }: { label: React.ReactNode; className?: string; children: React.ReactNode }) {
+  return (
+    <details name="nirvana-navigation" className={`nav-menu ${className}`}>
+      <summary>{label}<Chevron /></summary>
+      <div className="nav-menu-panel">{children}</div>
     </details>
   );
 }
 
-export default function FeatureMenu() {
+/** The signed-in guest's own menu, with their visits first and sign-out last. */
+export default function FeatureMenu({ onLogout }: { onLogout?: () => void }) {
   const { user } = useAuth();
   if (!user) return null;
+  const initial = (user.firstName?.trim()[0] || user.email?.trim()[0] || '?').toUpperCase();
   return (
     <>
-      <Menu label="My account">
-        {ACCOUNT_MENU.map((item) => (
-          <NavLink key={item.to} to={item.to} onClick={close} className={itemClass}>
-            {item.label}
-          </NavLink>
-        ))}
-      </Menu>
       {/* Spa owners manage everything from the Owner dashboard; this menu is for admins working across spas. */}
       {isOps(user.roles) && (
-        <Menu label="Admin">
+        <Menu label={<span>Admin</span>} className="nav-menu-wide">
           {ADMIN_MENU.map(({ group, items: all }) => ({ group, items: all.filter((i) => canSee(i.need, user.roles)) }))
             .filter((g) => g.items.length > 0).map(({ group, items }) => (
-            <div key={group} className="border-t pt-1 first:border-t-0 first:pt-0">
-              <p className="px-3 pb-0.5 pt-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                {group}
-              </p>
+            <div key={group} className="nav-menu-group">
+              <p className="nav-menu-heading">{group}</p>
               {items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  onClick={close}
-                  className={(state) => itemClass(state).replace('py-2', 'py-1.5')}
-                >
+                <NavLink key={item.to} to={item.to} onClick={close} className={itemClass}>
                   {item.label}
                 </NavLink>
               ))}
@@ -129,6 +122,37 @@ export default function FeatureMenu() {
           ))}
         </Menu>
       )}
+      <Menu className="nav-menu-account" label={<>
+        <span aria-hidden="true" className="nav-avatar">{initial}</span>
+        <span className="nav-account-name">Hi, {user.firstName}</span>
+        <span className="sr-only"> My account</span>
+      </>}>
+        <div className="nav-menu-profile">
+          <span aria-hidden="true" className="nav-avatar nav-avatar-lg">{initial}</span>
+          <div className="min-w-0">
+            <p className="truncate font-semibold text-primary-900">{user.firstName} {user.lastName}</p>
+            {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+          </div>
+        </div>
+        <div className="nav-menu-group">
+          <NavLink to="/me/bookings" onClick={close} className={itemClass}>My Bookings</NavLink>
+          <NavLink to="/me/packages" onClick={close} className={itemClass}>My Packages</NavLink>
+        </div>
+        <div className="nav-menu-group">
+          {ACCOUNT_MENU.map((item) => (
+            <NavLink key={item.to} to={item.to} onClick={close} className={itemClass}>
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+        {onLogout && (
+          <div className="nav-menu-group">
+            <button type="button" className="nav-menu-item nav-logout" onClick={(e) => { close(e); onLogout(); }}>
+              Logout
+            </button>
+          </div>
+        )}
+      </Menu>
     </>
   );
 }
