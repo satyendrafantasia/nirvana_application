@@ -34,6 +34,12 @@ export default function Footer() {
               Nirvana Wellness
             </Link>
             <p className="footer-blurb">Discover spa experiences, find your moment, and leave the everyday behind.</p>
+            <p className="footer-mail">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7 8 6 8-6" />
+              </svg>
+              <SupportEmailLink />
+            </p>
             <ProductAttribution />
           </div>
 
@@ -68,12 +74,6 @@ export default function Footer() {
                 <li><Link to="/terms">Booking terms</Link></li>
                 <li><Link to="/privacy">Privacy</Link></li>
               </ul>
-              <p className="footer-mail">
-                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7 8 6 8-6" />
-                </svg>
-                <SupportEmailLink />
-              </p>
             </div>
           </nav>
         </div>
