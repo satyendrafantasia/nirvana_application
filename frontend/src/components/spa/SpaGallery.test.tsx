@@ -56,6 +56,15 @@ describe('spa gallery', () => {
     expect(html).toContain('+2 more');
     expect(html).toContain('View full gallery');
   });
+  it('asks before showing Google photos, rather than fetching them on its own', () => {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <SpaGallery spaId="5" name="Lotus" images={[]} googleLinked />
+      </QueryClientProvider>
+    );
+    expect(html).toContain('Show photos from Google');
+    expect(html).not.toContain('has not added photos yet');
+  });
   it('says so when a spa has no photos', () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>

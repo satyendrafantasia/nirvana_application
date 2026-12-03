@@ -393,6 +393,9 @@
 .spa-gallery-more { position:absolute; inset:0; z-index:1; display:grid; place-items:center; background:#0f1b11a6; font-size:22px; font-weight:600; letter-spacing:-.02em; color:#fff; backdrop-filter:blur(2px); }
 .spa-gallery-credit { position:absolute; right:10px; bottom:10px; z-index:2; max-width:calc(100% - 90px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:3px 8px; border-radius:999px; background:#000000a6; font-size:10.5px; color:#e5e5e5; }
 .spa-gallery-credit a { color:#fff; text-decoration:underline; }
+.spa-gallery-google { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:18px; font-size:13px; color:#f3c2c2; }
+.spa-gallery-google .ui-button { border-color:#ffffff40; background:#ffffff12; color:#fff; }
+.spa-gallery-google .ui-button:hover { background:#d6f690; color:#142316; }
 .spa-gallery-missing { display:grid; place-items:center; width:100%; height:100%; font-size:13px; color:#b8c7ad; }
 .spa-lightbox { width:100vw; max-width:100vw; height:100dvh; max-height:100dvh; margin:0; padding:0; border:0; background:#080d09f2; color:#fff; }
 .spa-lightbox::backdrop { background:#000c; }

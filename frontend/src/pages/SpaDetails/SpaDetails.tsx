@@ -111,8 +111,9 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
       media={<SpaPhotoCarousel key={spaId} spaId={spaId} name={spa.data.name} cover={spa.data.coverImage}
         images={spa.data.images || []} googleLinked={!!spa.data.googleListingLinked} eager arrowsVisible
         sizes="(min-width:768px) 560px, 100vw" className="h-72 rounded-2xl sm:h-96" />}
-      gallery={<SpaGallery key={spaId} spaId={spaId} name={spa.data.name} cover={spa.data.coverImage}
-        images={spa.data.images || []} googleLinked={!!spa.data.googleListingLinked} />}
+      // Only spas with photos of their own, or a Google listing to show photos from, get a gallery.
+      gallery={(spa.data.coverImage || spa.data.images?.length || spa.data.googleListingLinked) ? <SpaGallery key={spaId} spaId={spaId} name={spa.data.name} cover={spa.data.coverImage}
+        images={spa.data.images || []} googleLinked={!!spa.data.googleListingLinked} /> : undefined}
       reviewsTitle="Guest reviews"
       reviewsState={reviews.isLoading ? 'loading' : reviews.isError ? 'error' : undefined}
       reviews={reviews.data?.map((r) => ({

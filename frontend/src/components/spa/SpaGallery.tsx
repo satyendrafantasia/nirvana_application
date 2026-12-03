@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import Button from '../common/Button';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import type { GooglePlace } from '../../pages/Discovery/Discovery';
@@ -87,9 +88,10 @@ function Lightbox({ photos, name, start, onClose }: { photos: Slide[]; name: str
 }
 
 /**
- * A mosaic of the spa's photos with a full-screen viewer. The spa's own photos come from its page;
- * Google photos are asked for only once the section is about to scroll into view, and the server
- * answers from the ones collected into Nirvana's own tables before asking Google Places.
+ * A mosaic of the spa's photos with a full-screen viewer. The spa's own photos come from its page.
+ * Google photos are never fetched on their own: they show once the guest asks for them here or in
+ * the photo carousel above (the two share one query), and the server answers from the ones
+ * collected into Nirvana's own tables before asking Google Places.
  */
 export default function SpaGallery({ spaId, name, cover, images, googleLinked }: {
   spaId: string;
@@ -98,32 +100,25 @@ export default function SpaGallery({ spaId, name, cover, images, googleLinked }:
   images?: string[];
   googleLinked: boolean;
 }) {
-  const frame = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
   const [open, setOpen] = useState<number>();
-  useEffect(() => {
-    if (near || !frame.current) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { setNear(true); observer.disconnect(); }
-    }, { rootMargin: '400px 0px' });
-    observer.observe(frame.current);
-    return () => observer.disconnect();
-  }, [near]);
+  // Each Google photo is paid for when it loads, so the gallery shows them only once the guest asks here,
+  // even when the carousel has already fetched the list.
+  const [asked, setAsked] = useState(false);
+  // Same query as the carousel, which also only fetches when the guest asks.
   const google = useQuery({
     queryKey: ['google-photos', spaId],
     queryFn: async ({ signal }) =>
       (await client.get<GooglePlace>('/api/spas/' + encodeURIComponent(spaId) + '/google-photos', { signal })).data,
-    enabled: near && googleLinked,
-    retry: false,
-    staleTime: 10 * 60_000
+    enabled: false,
+    retry: false
   });
-  const photos = galleryPhotos(spaId, cover, images, google.data);
+  const photos = galleryPhotos(spaId, cover, images, asked ? google.data : undefined);
   const shown = photos.slice(0, MOSAIC_SIZE);
   const more = photos.length - shown.length;
-  const waiting = googleLinked && (!near || google.isLoading);
+  const canAskGoogle = googleLinked && !(asked && google.data);
 
   return (
-    <div ref={frame}>
+    <div>
       <div className="spa-gallery-intro">
         <p>
           A look inside {name}
@@ -135,9 +130,9 @@ export default function SpaGallery({ spaId, name, cover, images, googleLinked }:
           </button>
         )}
       </div>
-      {photos.length === 0 && (waiting
-        ? <p role="status" className="text-sm text-slate-500">Loading photos…</p>
-        : <p className="listing-empty text-sm text-slate-600">This spa has not added photos yet.</p>)}
+      {photos.length === 0 && !googleLinked && (
+        <p className="listing-empty text-sm text-slate-600">This spa has not added photos yet.</p>
+      )}
       {photos.length > 0 && (
         <ul className="spa-gallery" data-count={shown.length}>
           {shown.map((slide, i) => (
@@ -152,6 +147,14 @@ export default function SpaGallery({ spaId, name, cover, images, googleLinked }:
             </li>
           ))}
         </ul>
+      )}
+      {canAskGoogle && (
+        <div className="spa-gallery-google">
+          <Button variant="secondary" size="sm" disabled={google.isFetching} onClick={() => { setAsked(true); if (!google.data) void google.refetch(); }}>
+            {google.isFetching ? 'Loading photos…' : photos.length ? 'Show more photos from Google' : 'Show photos from Google'}
+          </Button>
+          {asked && google.isError && <p role="alert">Photos could not be loaded. Please try again.</p>}
+        </div>
       )}
       {open !== undefined && photos.length > 0 && (
         <Lightbox photos={photos} name={name} start={Math.min(open, photos.length - 1)} onClose={() => setOpen(undefined)} />
