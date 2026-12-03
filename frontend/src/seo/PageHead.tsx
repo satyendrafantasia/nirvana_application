@@ -30,7 +30,7 @@ const privateTitles: Record<string, string> = {
   admin: 'Administration',
   me: 'My account',
   staff: 'Staff workspace',
-  discover: 'Google Places spa discovery',
+  discover: 'Spas near you',
   features: 'Account tools',
   'gift-cards': 'Gift cards',
   b: 'Appointment response'

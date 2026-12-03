@@ -14,7 +14,7 @@ const CitiesIndex = lazy(() => ExplorePages().then((m) => ({ default: m.CitiesIn
 const CityPage = lazy(() => ExplorePages().then((m) => ({ default: m.CityPage })));
 const TreatmentsIndex = lazy(() => ExplorePages().then((m) => ({ default: m.TreatmentsIndex })));
 const TreatmentPage = lazy(() => ExplorePages().then((m) => ({ default: m.TreatmentPage })));
-const Discovery = lazy(() => import('../pages/Discovery/Discovery'));
+const DiscoverNearby = lazy(() => import('../pages/Discovery/DiscoverNearby'));
 import { matchPath, Route, Routes, useLocation, type Location } from 'react-router-dom';
 const PlacePage = lazy(() => import('../pages/Discovery/PlacePage'));
 const Packages = lazy(() => import('../pages/Packages/Packages'));
@@ -116,14 +116,8 @@ function PageRoutes({ location }: { location: Location }) {
   return (
     <Routes location={location}>
       <Route path="/discover/places/:placeId" element={<RequireAuth><PlacePage /></RequireAuth>} />
-      <Route
-        path="/discover"
-        element={
-          <RequireAuth>
-            <Discovery />
-          </RequireAuth>
-        }
-      />
+      {/* Nirvana's own bookable spas only, so it needs no sign-in and no Google quota. */}
+      <Route path="/discover" element={<DiscoverNearby />} />
       <Route
         path="/admin/city-discovery"
         element={

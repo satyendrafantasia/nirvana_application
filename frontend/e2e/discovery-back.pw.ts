@@ -25,7 +25,7 @@ async function mockDiscovery(page: Page) {
   return requests;
 }
 
-for (const entry of ['/discover', '/spas?source=google', '/']) {
+for (const entry of ['/spas?source=google', '/']) {
   test('return to paginated Google results from ' + entry, async ({ page }) => {
     const requests = await mockDiscovery(page);
     await page.goto(entry);
@@ -66,7 +66,8 @@ test('a direct Google listing opens a fresh search', async ({ page }) => {
   const requests = await mockDiscovery(page);
   await page.goto('/discover/places/lotus');
   await page.getByRole('link', { name: 'Search spas', exact: false }).click();
-  await expect(page.getByLabel('City', { exact: true })).toHaveValue('');
+  // Discover nearby lists Nirvana's own spas only, so it starts no Google search.
+  await expect(page.getByRole('heading', { level: 1, name: 'Discover spas around you' })).toBeVisible();
   expect(requests).toHaveLength(0);
 });
 
