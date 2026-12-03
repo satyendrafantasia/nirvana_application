@@ -70,7 +70,8 @@ class TherapistSwapTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager em;
 
-    final String tag = UUID.randomUUID().toString().substring(0, 6);
+    // Starts with a letter: an all-digit tag would be masked as a code in the audit reason.
+    final String tag = "t" + UUID.randomUUID().toString().substring(0, 6);
     LocalDate day;
     long roomA, roomB, slotA, slotB, booking, original, cover, offDuty, otherTreatment;
 
