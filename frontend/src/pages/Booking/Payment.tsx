@@ -84,7 +84,7 @@ export function PaymentChoice({
     <div role="radiogroup" aria-label="Payment method" className="space-y-2">
       <p className="font-medium">Payment method</p>
       {byPackage ? (
-        <p className="rounded-xl border border-primary-100 bg-primary-50 p-3 text-sm">
+        <p className="rounded-2xl border border-primary-100 bg-primary-50 p-4 text-sm">
           Paid with your package. Nothing to pay now or at the spa.
         </p>
       ) : (
@@ -99,13 +99,9 @@ export function PaymentChoice({
                 aria-checked={selected}
                 disabled={!c.available}
                 onClick={() => onChange(c.mode)}
-                className={`rounded-xl border-2 p-4 text-left transition ${
-                  selected
-                    ? 'border-primary-700 bg-primary-50'
-                    : 'border-slate-200 bg-white hover:border-primary-300'
-                } disabled:cursor-not-allowed disabled:opacity-60`}
+                className="booking-choice"
               >
-                <span className="flex items-center gap-2 font-semibold text-slate-900">
+                <span className="flex items-center gap-2 pr-7 font-semibold text-primary-900">
                   <span
                     aria-hidden="true"
                     className={`inline-block h-4 w-4 rounded-full border-2 ${

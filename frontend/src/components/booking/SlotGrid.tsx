@@ -20,11 +20,10 @@ const SlotGrid = ({ slots, selectedSlot, onSelect }: SlotGridProps) => {
             disabled={!slot.available}
             onClick={() => onSelect(slot)}
             className={clsx(
-              'booking-slot rounded-xl border px-5 py-2 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600',
+              'booking-slot rounded-xl border px-5 py-2.5 text-sm font-semibold shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600',
               slot.available
-                ? 'border-primary-100 bg-white hover:border-primary-300'
-                : 'cursor-not-allowed border-dashed border-slate-200 text-slate-300',
-              isSelected && 'border-primary-500 bg-primary-50 text-primary-700'
+                ? 'border-[#20352322] bg-white text-primary-900 hover:border-primary-300'
+                : 'cursor-not-allowed border-dashed border-slate-200 bg-transparent text-slate-300'
             )}
           >
             <span className="booking-slot-check" aria-hidden="true">✓</span>

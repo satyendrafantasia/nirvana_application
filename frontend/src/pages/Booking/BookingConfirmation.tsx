@@ -23,7 +23,7 @@ const BookingConfirmation = ({ summary, onRestart }: BookingConfirmationProps) =
 
   return (
     <div className="space-y-6 text-center">
-      <div aria-hidden="true" className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary-50 text-3xl">
+      <div aria-hidden="true" className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-[#d6f690] text-3xl shadow-[0_0_0_10px_#d6f69040,0_18px_30px_-16px_rgba(32,53,35,0.6)]">
         {summary?.status === 'CONFIRMED' ? (
           <svg className="booking-confirmed text-primary-700" width="34" height="34" viewBox="0 0 32 32" fill="none">
             <path d="m6 16 7 7L26 9" pathLength="1" stroke="currentColor" strokeWidth="3"
@@ -35,7 +35,7 @@ const BookingConfirmation = ({ summary, onRestart }: BookingConfirmationProps) =
       <p className="text-slate-600">Your booking reference and current status are below.</p>
 
       {summary ? (
-        <div className="mx-auto max-w-lg rounded-2xl bg-gray-50 p-5 text-left">
+        <div className="booking-receipt mx-auto max-w-lg space-y-1 p-6 text-left">
           <p className="text-sm text-slate-500">Booking ID</p>
           <p className="text-lg font-semibold text-slate-900">
             {summary.reference || summary.id} · {summary.status}
@@ -69,7 +69,7 @@ const BookingConfirmation = ({ summary, onRestart }: BookingConfirmationProps) =
       )}
 
       {summary?.id && (summary.status === 'CONFIRMED' || summary.status === 'PENDING_PAYMENT') && (
-        <div className="mx-auto max-w-lg rounded-2xl border p-5 text-left">
+        <div className="booking-receipt mx-auto max-w-lg p-6 text-left">
           {healthOpen ? (
             <HealthForm bookingId={summary.id} onDone={() => setHealthOpen(false)} />
           ) : (
