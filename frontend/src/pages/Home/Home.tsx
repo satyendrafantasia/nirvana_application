@@ -8,6 +8,16 @@ import CatalogueSearch from '../../components/spa/CatalogueSearch';
 import FeaturedSpas from './FeaturedSpas';
 import { useAuth } from '../../hooks/useAuth';
 
+/** Illustrative stock photographs (Pexels license), the same set the demo spas use. */
+const pexels = (id: number, width: number) =>
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${width}`;
+
+const RITUALS = [
+  { index: '01 / RESTORE', symbol: '◌', title: 'Release the day.', text: 'Explore massages & body treatments', to: '/spas?serviceName=Massage', photo: 3230236 },
+  { index: '02 / RENEW', symbol: '✳', title: 'Find your glow.', text: 'Discover facials & skin rituals', to: '/spas?serviceName=Facial', photo: 7795398 },
+  { index: '03 / REPEAT', symbol: '∞', title: 'Make it a ritual.', text: 'Explore wellness packages', to: '/packages', photo: 6187646 }
+];
+
 const Home = () => {
   const [source, setSource] = useState<SpaSource>('nirvana');
   const [nearby, setNearby] = useState(false);
@@ -31,9 +41,18 @@ const Home = () => {
       <NearbySpas signedIn={!!user} />
       <div className="wellness-strip"><span>TIME WELL SPENT</span><p>Discover your space</p><span aria-hidden="true">✳</span><p>Choose your ritual</p><span aria-hidden="true">✳</span><p>Make it your moment</p></div>
       <section className="ritual-grid" aria-label="Explore wellness">
-        <Link to="/spas?serviceName=Massage" className="ritual-card"><span className="ritual-index">01 / RESTORE</span><span className="ritual-symbol" aria-hidden="true">◌</span><h3>Release the day.</h3><p>Explore massages & body treatments</p><span className="ritual-arrow" aria-hidden="true">↗</span></Link>
-        <Link to="/spas?serviceName=Facial" className="ritual-card"><span className="ritual-index">02 / RENEW</span><span className="ritual-symbol" aria-hidden="true">✳</span><h3>Find your glow.</h3><p>Discover facials & skin rituals</p><span className="ritual-arrow" aria-hidden="true">↗</span></Link>
-        <Link to="/packages" className="ritual-card"><span className="ritual-index">03 / REPEAT</span><span className="ritual-symbol" aria-hidden="true">∞</span><h3>Make it a ritual.</h3><p>Explore wellness packages</p><span className="ritual-arrow" aria-hidden="true">↗</span></Link>
+        {RITUALS.map((r) => (
+          <Link key={r.index} to={r.to} className="ritual-card">
+            <span className="ritual-photo">
+              <img src={pexels(r.photo, 640)} srcSet={`${pexels(r.photo, 640)} 640w, ${pexels(r.photo, 960)} 960w`}
+                sizes="(min-width:768px) 360px, 100vw" alt="" loading="lazy" decoding="async" width="640" height="427" />
+            </span>
+            <span className="ritual-index">{r.index}</span>
+            <span className="ritual-symbol" aria-hidden="true">{r.symbol}</span>
+            <h3>{r.title}</h3><p>{r.text}</p>
+            <span className="ritual-arrow" aria-hidden="true">↗</span>
+          </Link>
+        ))}
       </section>
 
       <FeaturedSpas key={user?.id ?? 'guest'} userId={user?.id} />

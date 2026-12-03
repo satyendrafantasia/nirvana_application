@@ -58,23 +58,61 @@
 .home-search label { gap:8px; color:#53614e; font-size:11px; }
 .home-search input { height:50px; border-radius:10px; background:#f8faf5; box-shadow:none; }
 .home-search .search-submit { height:50px; min-width:170px; justify-content:space-between; background:#203523; color:#fff; }
-.wellness-strip { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:28px 4px; margin:18px 0; border-bottom:1px solid #dfe5d8; font-size:13px; color:#53614e; }
-.wellness-strip > span:first-child { font-size:9px; letter-spacing:.15em; font-weight:700; }
-.wellness-strip > span:not(:first-child) { font-size:22px; color:#819872; }
-.ritual-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-.ritual-card { position:relative; padding:24px; border-radius:18px; background:#e9eedf; border:1px solid #dfe6d4; transition:transform .2s,box-shadow .2s; }
-.ritual-card:nth-child(2) { background:#f0eadf; border-color:#e8e1d3; }
-.ritual-card:nth-child(3) { background:#e3ebe5; border-color:#d7e2da; }
-.ritual-card:hover { transform:translateY(-4px); box-shadow:0 12px 24px #2035230c; }
-.ritual-index { font-size:9px; font-weight:700; letter-spacing:.15em; }
-.ritual-symbol { display:block; font-size:54px; line-height:1; margin:26px 0; color:#647c52; }
-.ritual-card h3 { font-size:23px; margin-bottom:8px; font-weight:500; }
-.ritual-card p { font-size:11px; color:#64715e; padding-right:24px; }
-.ritual-arrow { position:absolute; right:20px; bottom:20px; font-size:24px; }
+.wellness-strip { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:18px 28px; margin:36px 0 28px; border:1px solid #ffffffcc; border-radius:999px;
+  background:linear-gradient(90deg,#ffffff,#f3f8e8 50%,#ffffff); box-shadow:0 0 0 1px #20352312,0 14px 30px -22px #20352359; font-size:14px; font-weight:500; color:#34532e; }
+.wellness-strip > span:first-child { padding:6px 12px; border-radius:999px; background:#203523; color:#d6f690; font-size:9px; letter-spacing:.18em; font-weight:700; }
+.wellness-strip > span:not(:first-child) { font-size:20px; color:#84a772; }
+.ritual-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+.ritual-card { position:relative; isolation:isolate; display:flex; flex-direction:column; overflow:hidden; padding:0 24px 28px; border-radius:28px; background:#f4f7ee; border:1px solid #ffffffcc;
+  box-shadow:0 0 0 1px #20352312,0 18px 40px -30px #20352366; color:#203523; transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s; }
+.ritual-card:nth-child(2) { background:#f6f1e8; }
+.ritual-card:nth-child(3) { background:#eef4ef; }
+.ritual-card:hover { transform:translateY(-6px); box-shadow:0 0 0 1px #20352318,0 30px 50px -30px #20352380; }
+.ritual-photo { position:relative; display:block; margin:0 -24px; aspect-ratio:4/3; overflow:hidden; background:#dfe8d6; }
+.ritual-photo img { width:100%; height:100%; object-fit:cover; transition:transform .8s cubic-bezier(.2,.8,.2,1); }
+.ritual-photo::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,#14261b59 0%,#14261b00 38%,#14261b00 62%,#14261b40 100%); }
+.ritual-card:hover .ritual-photo img { transform:scale(1.06); }
+.ritual-index { position:absolute; z-index:1; top:18px; left:18px; padding:7px 12px; border-radius:999px; background:#ffffffd9; backdrop-filter:blur(8px); color:#203523; font-size:9px; font-weight:700; letter-spacing:.16em; }
+.ritual-symbol { position:relative; z-index:1; display:grid; place-items:center; width:56px; height:56px; margin:-28px 0 18px; border-radius:50%; background:#d6f690; color:#203523; font-size:26px; line-height:1;
+  box-shadow:0 0 0 6px #f4f7ee,0 12px 24px -12px #203523b3; }
+.ritual-card:nth-child(2) .ritual-symbol { box-shadow:0 0 0 6px #f6f1e8,0 12px 24px -12px #203523b3; }
+.ritual-card:nth-child(3) .ritual-symbol { box-shadow:0 0 0 6px #eef4ef,0 12px 24px -12px #203523b3; }
+.ritual-card:first-child .ritual-symbol { font-size:36px; }
+.ritual-card h3 { font-size:26px; margin-bottom:8px; font-weight:500; letter-spacing:-.05em; }
+.ritual-card p { font-size:13px; color:#46573e; padding-right:52px; }
+.ritual-arrow { position:absolute; right:20px; bottom:22px; display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:#203523; color:#d6f690; font-size:18px; transition:transform .3s; }
+.ritual-card:hover .ritual-arrow { transform:rotate(45deg); }
+@media(prefers-reduced-motion:reduce) { .ritual-card, .ritual-card:hover, .ritual-photo img, .ritual-card:hover .ritual-photo img, .ritual-arrow { transition:none; transform:none; } }
 .listing-empty { grid-column:1/-1; border:1px dashed #cad6bf; border-radius:18px; padding:32px; text-align:center; background:#f0f4e9; }
 .spa-card { transition:transform .2s,box-shadow .2s; }
 .spa-card:hover { transform:translateY(-3px); box-shadow:0 18px 40px #20352314; }
-footer { background:#eef2e8 !important; border-color:#dfe5d8 !important; }
+/* Footer: light sage-to-cream, with green-accented column headings. */
+.site-footer { position:relative; overflow:hidden; margin-top:64px; padding-top:28px; border-top:1px solid #dfe5d8; color:#46573e;
+  background:radial-gradient(60% 80% at 100% 0%,#e3f1c8 0%,#e3f1c800 60%),radial-gradient(50% 70% at 0% 100%,#dfe8d6 0%,#dfe8d600 60%),linear-gradient(180deg,#eef3e6 0%,#f7f8f2 100%); }
+.site-footer::before { content:''; position:absolute; top:0; left:50%; width:min(320px,60%); height:3px; transform:translateX(-50%); border-radius:0 0 3px 3px; background:linear-gradient(90deg,#84a772,#d6f690,#84a772); }
+.footer-cta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px; padding:28px 32px; border-radius:28px; color:#203523; border:1px solid #ffffffcc;
+  background:radial-gradient(70% 160% at 100% 0%,#d6f690 0%,#d6f69000 60%),linear-gradient(120deg,#ffffff 0%,#f1f7e4 100%); box-shadow:0 0 0 1px #20352314,0 24px 50px -30px #20352366; }
+.footer-eyebrow { font-size:10px; font-weight:700; letter-spacing:.18em; color:#628752; }
+.footer-cta-title { margin-top:6px; font-family:'Manrope','DM Sans',sans-serif; font-size:clamp(24px,3vw,32px); font-weight:500; letter-spacing:-.05em; color:#203523; }
+.footer-button { display:inline-flex; align-items:center; gap:10px; min-height:46px; padding:0 22px; border-radius:999px; border:1px solid #2035232e; background:#ffffffb3; color:#203523 !important; font-size:14px; font-weight:600; transition:background .2s, transform .2s, box-shadow .2s; }
+.footer-button:hover { background:#fff; transform:translateY(-1px); box-shadow:0 10px 20px -14px #20352380; }
+.footer-button-primary { border-color:transparent; background:linear-gradient(135deg,#34532e,#203523); color:#fff !important; box-shadow:0 12px 22px -12px #203523e6; }
+.footer-button-primary:hover { background:linear-gradient(135deg,#42683a,#294328); }
+.footer-grid { display:grid; gap:36px; padding:48px 0 36px; }
+@media(min-width:900px) { .footer-grid { grid-template-columns:1.1fr 2fr; gap:56px; } }
+.footer-brand { display:grid; gap:16px; align-content:start; font-size:13px; }
+.footer-blurb { max-width:300px; font-size:15px; line-height:1.7; color:#53614e; }
+.footer-columns { display:grid; gap:28px; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); }
+.footer-heading { position:relative; margin-bottom:14px; padding-bottom:12px; font-family:'Manrope','DM Sans',sans-serif; font-size:17px; font-weight:600; letter-spacing:-.03em; color:#203523; }
+.footer-heading::after { content:''; position:absolute; left:0; bottom:0; width:36px; height:2px; border-radius:2px; background:linear-gradient(90deg,#628752,#d6f690); }
+.footer-columns ul { display:grid; }
+.footer-columns li a { position:relative; padding-left:16px; font-size:14px; color:#46573e; transition:color .2s, transform .2s; }
+.footer-columns li a::before { content:''; position:absolute; left:0; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:#a8c394; transition:background .2s; }
+.footer-columns li a:hover { color:#203523; transform:translateX(3px); }
+.footer-columns li a:hover::before { background:#628752; }
+.footer-mail { display:flex; align-items:center; gap:8px; margin-top:14px; padding:10px 14px; border-radius:14px; background:#ffffffb3; border:1px solid #2035231a; font-size:13px; color:#34532e; }
+.footer-bottom { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:20px 0 28px; border-top:1px solid #20352318; font-size:12px; color:#64715e; }
+@media(max-width:640px) { .footer-cta { padding:24px; border-radius:24px; } .footer-cta .flex > * { flex:1 1 auto; justify-content:center; } }
 @media(max-width:1023px) {
  .main-nav { order:3; width:100%; justify-content:center; border-top:1px solid #e1e7d9; padding-top:14px; }
  .hero-copy h1 { font-size:52px; }
@@ -100,11 +138,11 @@ footer { background:#eef2e8 !important; border-color:#dfe5d8 !important; }
  .search-panel { padding:24px 18px; margin-top:20px; border-radius:26px; }
  .search-heading { display:block; } .search-heading h2 { margin-top:4px; font-size:24px; }
  .home-search { grid-template-columns:1fr; gap:16px; }
- .wellness-strip { flex-wrap:wrap; justify-content:center; gap:14px; font-size:11px; }
+ .wellness-strip { flex-wrap:wrap; justify-content:center; gap:10px 16px; padding:16px; border-radius:24px; font-size:12px; }
  .wellness-strip > span:first-child { width:100%; text-align:center; }
  .wellness-strip > span:not(:first-child) { display:none; }
  .ritual-grid { grid-template-columns:1fr; }
- .ritual-card { padding:22px; } .ritual-symbol { margin:18px 0; font-size:40px; }
+ .ritual-card { padding:0 20px 24px; } .ritual-photo { margin:0 -20px; aspect-ratio:16/10; }
 }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { transition:none !important; } }
 
@@ -200,7 +238,6 @@ footer { background:#eef2e8 !important; border-color:#dfe5d8 !important; }
 .error-card { width:min(100%,40rem); padding:clamp(1.5rem,5vw,4rem); border-radius:2rem; background:#eef2e8; color:#203523; border:1px solid #d5dfcd; }
 .error-card h1 { font-size:clamp(2.5rem,6vw,4rem); line-height:1.05; margin:1rem 0; }
 @media(prefers-reduced-motion:no-preference) { .error-card { animation:page-appear .2s ease-out; } @keyframes page-appear { from {opacity:0;transform:translateY(4px)} } }
-.ritual-card p { color:#46573e; }
 /* Spa details page: a premium storefront in the site's deep green and cream. */
 .spa-back { display:inline-flex; align-items:center; gap:6px; margin-bottom:20px; padding:8px 16px 8px 12px; border-radius:999px; border:1px solid #2035231a; background:#ffffffb3; backdrop-filter:blur(8px);
   font-size:14px; font-weight:600; color:#34532e; box-shadow:0 4px 14px -8px #20352340; transition:transform .2s, background .2s, box-shadow .2s; }
