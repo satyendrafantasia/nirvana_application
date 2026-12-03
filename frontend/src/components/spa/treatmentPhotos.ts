@@ -43,3 +43,6 @@ export function treatmentPhotoId(name: string, key = name) {
 export function packagePhotoId(tier: string, key: string) {
   return TIER_PHOTOS[tier.trim().toLowerCase()] ?? pick(PACKAGE_PHOTOS, key);
 }
+
+/** "How does it work?" steps, in order: choose on a phone, pay by phone, book at the desk, relax. */
+export const STEP_PHOTOS = [5938216, 4199524, 7755676, 3921392];

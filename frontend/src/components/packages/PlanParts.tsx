@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { pexelsPhoto, STEP_PHOTOS } from '../spa/treatmentPhotos';
 import { responsiveImage } from '../../api/responsiveImage';
 
 /**
@@ -290,21 +291,37 @@ export function Steps({ steps }: { steps: [title: string, text: string][] }) {
     <section aria-labelledby="package-steps-heading" className="grid gap-5">
       <SubHeading id="package-steps-heading" eyebrow="SIMPLE PROCESS" title="How does it work?" />
       <ol className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {steps.map(([title, text], i) => (
-          <li
-            key={title}
-            className="flex min-w-0 flex-col items-center gap-2 rounded-3xl border border-primary-100 bg-white p-4 text-center sm:p-6"
-          >
-            <span
-              aria-hidden
-              className="grid h-10 w-10 place-items-center rounded-full bg-primary-600 text-base font-semibold text-white sm:h-12 sm:w-12 sm:text-lg"
+        {steps.map(([title, text], i) => {
+          const photo = STEP_PHOTOS[i % STEP_PHOTOS.length];
+          return (
+            <li
+              key={title}
+              className="package-step flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-primary-100 bg-white text-center"
             >
-              {i + 1}
-            </span>
-            <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{title}</h4>
-            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{text}</p>
-          </li>
-        ))}
+              <div className="package-step-photo relative w-full">
+                <img
+                  src={pexelsPhoto(photo, 600)}
+                  srcSet={`${pexelsPhoto(photo, 400)} 400w, ${pexelsPhoto(photo, 800)} 800w`}
+                  sizes="(min-width:1024px) 300px, 50vw"
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                <span
+                  aria-hidden
+                  className="absolute bottom-0 left-1/2 grid h-10 w-10 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-primary-600 text-base font-semibold text-white ring-4 ring-white sm:h-12 sm:w-12 sm:text-lg"
+                >
+                  {i + 1}
+                </span>
+              </div>
+              <div className="flex flex-col items-center gap-2 px-4 pb-5 pt-8 sm:px-6 sm:pb-6 sm:pt-9">
+                <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{title}</h4>
+                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{text}</p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
