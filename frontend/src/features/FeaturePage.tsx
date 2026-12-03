@@ -167,8 +167,8 @@ export function Workspace({
     }));
   };
   return (
-    <div className="mx-auto max-w-6xl p-4 md:p-8 space-y-6">
-      <header>
+    <div className={`${item.access === 'customer' ? '' : 'console-area '}mx-auto max-w-6xl p-4 md:p-8 space-y-6`}>
+      <header className="console-page-head">
         <p className="text-primary-700 font-medium">
           {item.access === 'admin'
             ? 'Administration'

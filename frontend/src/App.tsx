@@ -10,11 +10,15 @@ import PendingReferral from './components/rewards/PendingReferral';
 
 function App() {
   const { pathname } = useLocation();
+  // Admin and spa-owner tools share a calmer "console" look; sign-in and sign-up pages keep the public one.
+  // Tool pages under /features opt in themselves, since some of them are for guests.
+  const consoleArea = /^\/(admin|staff)(\/|$)/.test(pathname) ? 'admin'
+    : /^\/owner(\/|$)/.test(pathname) && !/^\/owner\/(login|signup)/.test(pathname) ? 'owner' : undefined;
   return (
     <div className="min-h-screen flex flex-col bg-[#f7f8f2]">
       <PageHead /><a className="sr-only focus:not-sr-only" href="#main">Skip to content</a>
       <Navbar />
-      <main id="main" className="flex-1 min-w-0">
+      <main id="main" data-console={consoleArea} className={consoleArea ? 'console-area flex-1 min-w-0' : 'flex-1 min-w-0'}>
         <Suspense fallback={pathname === '/' ? (
           <div className="home-shell mx-auto max-w-6xl px-4 py-10"><HomeHero /></div>
         ) : <p className="min-h-screen p-6" role="status">Loading page…</p>}>
