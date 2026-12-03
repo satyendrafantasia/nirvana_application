@@ -46,3 +46,13 @@ export function packagePhotoId(tier: string, key: string) {
 
 /** "How does it work?" steps, in order: choose on a phone, pay by phone, book at the desk, relax. */
 export const STEP_PHOTOS = [5938216, 4199524, 7755676, 3921392];
+
+/** "Why buy a plan?" benefits, by the icon each card shows. */
+export const BENEFIT_PHOTOS: Record<string, number> = {
+  percent: 5872182, // a gift box with a sale tag
+  tag: 5467102, // a gift box handed over
+  pin: 7031713, // a spa lounge
+  calendar: 16247538, // a phone showing a calendar
+  leaf: 3865676, // lavender and massage oils
+  count: 17514177 // a phone in hand
+};

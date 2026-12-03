@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { pexelsPhoto, STEP_PHOTOS } from '../spa/treatmentPhotos';
+import { BENEFIT_PHOTOS, pexelsPhoto, STEP_PHOTOS } from '../spa/treatmentPhotos';
 import { responsiveImage } from '../../api/responsiveImage';
 
 /**
@@ -266,21 +266,52 @@ export function TermsCard({ lines }: { lines: string[] }) {
   );
 }
 
+/** A card photo, sized for a grid of two on phones and four on wide screens. */
+const CardPhoto = ({ id }: { id: number }) => (
+  <img
+    src={pexelsPhoto(id, 600)}
+    srcSet={`${pexelsPhoto(id, 400)} 400w, ${pexelsPhoto(id, 800)} 800w`}
+    sizes="(min-width:1024px) 300px, 50vw"
+    alt=""
+    loading="lazy"
+    decoding="async"
+    className="aspect-[4/3] w-full object-cover"
+  />
+);
+
 export function Benefits({ title, items }: { title: string; items: { icon: string; title: string; text: string }[] }) {
+  const photoFor = (icon: string) => {
+    const name = Object.entries(ICONS).find(([, d]) => d === icon)?.[0];
+    return name ? BENEFIT_PHOTOS[name] : undefined;
+  };
   return (
     <section aria-labelledby="package-benefits-heading" className="grid gap-5">
       <SubHeading id="package-benefits-heading" eyebrow="BENEFITS" title={title} />
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {items.map((b) => (
-          <div
-            key={b.text}
-            className="flex min-w-0 flex-col items-center gap-2 rounded-3xl border border-primary-100 bg-white p-4 text-center sm:p-6"
-          >
-            <Icon d={b.icon} />
-            <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{b.title}</h4>
-            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{b.text}</p>
-          </div>
-        ))}
+        {items.map((b) => {
+          const photo = photoFor(b.icon);
+          return (
+            <div
+              key={b.text}
+              className="package-benefit flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-primary-100 bg-white text-center"
+            >
+              {photo ? (
+                <div className="relative w-full">
+                  <CardPhoto id={photo} />
+                  <span className="absolute bottom-0 left-1/2 grid h-12 w-12 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-white shadow-sm ring-1 ring-primary-100 sm:h-14 sm:w-14">
+                    <Icon d={b.icon} />
+                  </span>
+                </div>
+              ) : (
+                <div className="pt-5 sm:pt-6"><Icon d={b.icon} /></div>
+              )}
+              <div className={`flex flex-col items-center gap-2 px-4 pb-5 sm:px-6 sm:pb-6 ${photo ? 'pt-8 sm:pt-10' : 'pt-2'}`}>
+                <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{b.title}</h4>
+                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{b.text}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -299,15 +330,7 @@ export function Steps({ steps }: { steps: [title: string, text: string][] }) {
               className="package-step flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-primary-100 bg-white text-center"
             >
               <div className="package-step-photo relative w-full">
-                <img
-                  src={pexelsPhoto(photo, 600)}
-                  srcSet={`${pexelsPhoto(photo, 400)} 400w, ${pexelsPhoto(photo, 800)} 800w`}
-                  sizes="(min-width:1024px) 300px, 50vw"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[4/3] w-full object-cover"
-                />
+                <CardPhoto id={photo} />
                 <span
                   aria-hidden
                   className="absolute bottom-0 left-1/2 grid h-10 w-10 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-primary-600 text-base font-semibold text-white ring-4 ring-white sm:h-12 sm:w-12 sm:text-lg"
