@@ -29,7 +29,7 @@ const inr = (cents: number) =>
 
 function Pin() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" fill="currentColor">
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-primary-500" fill="currentColor">
       <path fillRule="evenodd" d="M10 18s6-5.2 6-10A6 6 0 1 0 4 8c0 4.8 6 10 6 10Zm0-7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" clipRule="evenodd" />
     </svg>
   );
@@ -56,25 +56,23 @@ export function SpaCardLayout({ cover, coverLinked = true, name, href, linkState
   const line = location || address;
   const whole = fullAddress || address;
   return (
-    <article className="card spa-card flex min-w-0 flex-col overflow-hidden">
-      <div className="relative h-52 w-full overflow-hidden">
+    <article className="spa-card flex min-w-0 flex-col">
+      <div className="spa-card-cover">
         {href && coverLinked ? <Link to={href} state={linkState} tabIndex={-1} aria-hidden="true" className="block h-full">{cover}</Link> : cover}
+        {rating != null && <div className="spa-card-rating"><RatingBadge rating={rating} count={count} /></div>}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold leading-snug text-slate-800">
-              {href ? <Link to={href} state={linkState} className="hover:underline">{name}</Link> : name}
-            </h3>
-            {line && (
-              <p className="mt-1 flex items-start gap-1 text-sm text-slate-500" title={whole && whole !== line ? whole : undefined}>
-                <Pin />
-                <span className="line-clamp-1">{line}</span>
-                {whole && whole !== line && <span className="sr-only">. Address: {whole}</span>}
-              </p>
-            )}
-          </div>
-          {rating != null && <RatingBadge rating={rating} count={count} />}
+      <div className="flex flex-1 flex-col gap-3 px-5 pb-5 pt-4">
+        <div className="min-w-0">
+          <h3 className="text-xl font-semibold leading-snug text-primary-900">
+            {href ? <Link to={href} state={linkState} className="spa-card-title">{name}</Link> : name}
+          </h3>
+          {line && (
+            <p className="mt-1.5 flex items-start gap-1.5 text-sm text-slate-500" title={whole && whole !== line ? whole : undefined}>
+              <Pin />
+              <span className="line-clamp-1">{line}</span>
+              {whole && whole !== line && <span className="sr-only">. Address: {whole}</span>}
+            </p>
+          )}
         </div>
         {children}
       </div>
@@ -95,7 +93,7 @@ const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) 
         {(spa.categories?.length || spa.distanceKm) ? (
           <div className="flex flex-wrap gap-2 text-xs text-slate-600">
             {spa.categories?.map((category) => (
-              <span key={category} className="rounded-full bg-primary-50 px-3 py-1 text-primary-700">
+              <span key={category} className="spa-card-tag">
                 {category}
               </span>
             ))}
@@ -103,12 +101,13 @@ const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) 
           </div>
         ) : null}
         {showAction && (
-          <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
-            <p className="text-sm text-slate-600">
-              {spa.startingPriceCents ? <>From <span className="font-semibold text-slate-800">{inr(spa.startingPriceCents)}</span></> : null}
+          <div className="spa-card-footer">
+            <p className="text-sm text-slate-500">
+              {spa.startingPriceCents ? <>From <span className="block text-lg font-semibold tracking-tight text-primary-900">{inr(spa.startingPriceCents)}</span></> : null}
             </p>
-            <Button as={Link} to={`${page}#services`} state={state} size="sm" aria-label={`${bookLabel(spa.bookingMode)} at ${spa.name}`}>
-              {bookLabel(spa.bookingMode)}
+            <Button as={Link} to={`${page}#services`} state={state} size="sm" className="shrink-0 !rounded-full px-5 py-2.5"
+              aria-label={`${bookLabel(spa.bookingMode)} at ${spa.name}`}>
+              {bookLabel(spa.bookingMode)} <span aria-hidden="true">→</span>
             </Button>
           </div>
         )}

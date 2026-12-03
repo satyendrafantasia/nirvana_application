@@ -84,8 +84,31 @@
 .ritual-card:hover .ritual-arrow { transform:rotate(45deg); }
 @media(prefers-reduced-motion:reduce) { .ritual-card, .ritual-card:hover, .ritual-photo img, .ritual-card:hover .ritual-photo img, .ritual-arrow { transition:none; transform:none; } }
 .listing-empty { grid-column:1/-1; border:1px dashed #cad6bf; border-radius:18px; padding:32px; text-align:center; background:#f0f4e9; }
-.spa-card { transition:transform .2s,box-shadow .2s; }
-.spa-card:hover { transform:translateY(-3px); box-shadow:0 18px 40px #20352314; }
+/* Spa cards: an inset photo frame, rating on the photo, price and button on a soft footer. */
+.spa-card { position:relative; border:1px solid #e3e8dc; border-radius:28px; background:linear-gradient(180deg,#fff 60%,#fbfcf8); box-shadow:0 1px 2px #2035230a,0 14px 34px -22px #20352340; transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-color .3s; }
+.spa-card:hover { transform:translateY(-4px); border-color:#cfdcc2; box-shadow:0 1px 2px #2035230a,0 26px 50px -24px #2035235c; }
+.spa-card-cover { position:relative; height:224px; margin:8px 8px 0; overflow:hidden; border-radius:22px; background:#eef2e8; isolation:isolate; }
+.spa-card-cover img { transition:transform .7s cubic-bezier(.2,.8,.2,1); }
+.spa-card:hover .spa-card-cover img { transform:scale(1.045); }
+.spa-card-cover::after { content:''; position:absolute; inset:auto 0 0; height:40%; background:linear-gradient(transparent,#1a2b1c33); pointer-events:none; z-index:1; }
+.spa-card-rating { position:absolute; top:12px; left:12px; z-index:11; pointer-events:none; }
+.spa-card-rating > span { background:#ffffffeb; color:#203523; box-shadow:0 6px 16px -8px #20352380; backdrop-filter:blur(6px); }
+.spa-card-rating > span > span { color:#5f6f58; }
+.spa-card-title { background-image:linear-gradient(#d6f690,#d6f690); background-size:0 38%; background-position:0 88%; background-repeat:no-repeat; transition:background-size .35s; }
+.spa-card-title:hover, .spa-card-title:focus-visible { background-size:100% 38%; }
+.spa-card-tag { padding:5px 12px; border-radius:999px; background:#f0f4e9; border:1px solid #e1e9d6; color:#3c5a3f; font-weight:600; }
+.spa-card-footer { margin-top:auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:14px; border-top:1px dashed #dfe5d8; }
+.spa-listing-eyebrow { margin-bottom:4px; font-size:11px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:#5f7a4f; }
+.spa-results-bar { display:flex; align-items:center; gap:14px; margin-top:28px; }
+.spa-results-bar p { flex-shrink:0; padding:7px 14px; border-radius:999px; background:#f0f4e9; color:#3c5a3f; }
+.spa-results-rule { flex:1; height:1px; background:linear-gradient(90deg,#dfe5d8,transparent); }
+.spa-card-skeleton { display:flex; flex-direction:column; gap:12px; padding:8px 8px 22px; border:1px solid #e3e8dc; border-radius:28px; background:#fff; }
+.spa-card-skeleton > span { display:block; border-radius:12px; background:linear-gradient(90deg,#eef2e8 30%,#f7f9f3 50%,#eef2e8 70%); background-size:300% 100%; animation:spa-shimmer 1.4s linear infinite; }
+.spa-skeleton-photo { height:224px; border-radius:22px !important; }
+.spa-skeleton-line { height:14px; margin-left:12px; }
+@keyframes spa-shimmer { to { background-position:-150% 0; } }
+@media(max-width:639px) { .spa-card-cover, .spa-skeleton-photo { height:210px; } }
+@media(prefers-reduced-motion:reduce) { .spa-card, .spa-card:hover, .spa-card-cover img, .spa-card:hover .spa-card-cover img { transition:none; transform:none; } .spa-card-skeleton > span { animation:none; } }
 /* Footer: light sage-to-cream, with green-accented column headings. */
 .site-footer { position:relative; overflow:hidden; margin-top:64px; padding-top:28px; border-top:1px solid #dfe5d8; color:#46573e;
   background:radial-gradient(60% 80% at 100% 0%,#e3f1c8 0%,#e3f1c800 60%),radial-gradient(50% 70% at 0% 100%,#dfe8d6 0%,#dfe8d600 60%),linear-gradient(180deg,#eef3e6 0%,#f7f8f2 100%); }
