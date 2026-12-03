@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { responsiveImage } from '../../api/responsiveImage';
 
 /**
  * The pieces of a membership-style packages page, shared by a spa's own page and Nirvana's
@@ -57,6 +58,8 @@ export type PlanView = {
   highlighted: boolean;
   /** Up to how much a guest saves per session, in whole percent. */
   savingPct?: number;
+  /** An illustrative photo behind the card's header. */
+  photo?: string;
 };
 
 /** A small label with a thin rule either side, over a centred heading. */
@@ -148,6 +151,9 @@ export function PlanCard({
   const perSession =
     plan.sessions > 1 ? formatPrice(Math.round(plan.amountMinor / plan.sessions / 100) * 100, plan.currency) : undefined;
   const hi = plan.highlighted;
+  // Light text over the photo's dark overlay, as on the highlighted card's green.
+  const dark = hi || !!plan.photo;
+  const photo = plan.photo ? responsiveImage(plan.photo, 600) : undefined;
   return (
     <article
       aria-label={plan.name}
@@ -157,34 +163,39 @@ export function PlanCard({
       }`}
     >
       <div
-        className={`flex flex-col items-center gap-1 px-2.5 pb-4 pt-4 text-center sm:px-5 sm:pt-6 ${
-          hi ? 'bg-primary-700 text-white' : 'text-primary-900'
-        }`}
+        data-photo={photo ? true : undefined}
+        className={`plan-card-head relative isolate flex flex-col items-center gap-1 overflow-hidden px-2.5 pb-4 text-center sm:px-5 ${
+          photo ? 'pt-16 text-white sm:pt-28' : 'pt-4 sm:pt-6'
+        } ${!photo && hi ? 'bg-primary-700 text-white' : !photo ? 'text-primary-900' : ''}`}
       >
+        {photo && (
+          <img {...photo} sizes="(min-width:1024px) 360px, 50vw" alt="" loading="lazy" decoding="async"
+            className="plan-card-photo absolute inset-0 -z-10 h-full w-full object-cover" />
+        )}
         <span
           className={`max-w-full truncate rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] sm:text-[11px] ${
-            hi ? 'bg-white text-primary-700' : 'bg-primary-50 text-primary-700'
+            dark ? 'bg-white text-primary-700' : 'bg-primary-50 text-primary-700'
           }`}
         >
           {plan.tier}
         </span>
         <p className="mt-2 flex items-start justify-center leading-none" aria-label={`${symbol}${number}`}>
-          <span aria-hidden className={`mr-0.5 mt-1 text-sm sm:text-base ${hi ? 'text-primary-100' : 'text-primary-600'}`}>
+          <span aria-hidden className={`mr-0.5 mt-1 text-sm sm:text-base ${dark ? 'text-primary-100' : 'text-primary-600'}`}>
             {symbol}
           </span>
           <span aria-hidden className="text-[26px] font-medium tracking-tight sm:text-4xl">
             {number}
           </span>
         </p>
-        <p className={`text-xs sm:text-sm ${hi ? 'text-primary-100' : 'text-slate-500'}`}>
+        <p className={`text-xs sm:text-sm ${dark ? 'text-primary-100' : 'text-slate-500'}`}>
           {validity || 'No expiry'} · {plan.sessions} {plan.sessions === 1 ? 'session' : 'sessions'}
         </p>
         <h3 className="mt-1 break-words text-base font-medium sm:text-xl">{plan.name}</h3>
         {plan.tagline && (
-          <p className={`break-words text-xs sm:text-sm ${hi ? 'text-primary-100' : 'text-slate-600'}`}>{plan.tagline}</p>
+          <p className={`break-words text-xs sm:text-sm ${dark ? 'text-primary-100' : 'text-slate-600'}`}>{plan.tagline}</p>
         )}
         {(perSession || plan.savingPct) && (
-          <p className={`mt-1 text-[11px] font-semibold sm:text-xs ${hi ? 'text-white' : 'text-primary-700'}`}>
+          <p className={`mt-1 text-[11px] font-semibold sm:text-xs ${dark ? 'text-white' : 'text-primary-700'}`}>
             {perSession && `about ${perSession} a session`}
             {perSession && plan.savingPct ? ' · ' : ''}
             {plan.savingPct ? `save up to ${plan.savingPct}%` : ''}

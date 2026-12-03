@@ -43,6 +43,8 @@ export type SpaProfileProps = {
   source?: ReactNode;
   storefrontActions?: ReactNode;
   media: ReactNode;
+  /** A photo gallery section, on spas with photos to show. */
+  gallery?: ReactNode;
   additionalReviews?: ReactNode;
   hours?: string[];
   phone?: string;
@@ -68,6 +70,7 @@ const SECTIONS = [
   ['about', 'About'],
   ['services', 'Services'],
   ['therapists', 'Therapist'],
+  ['gallery', 'Gallery'],
   ['packages', 'Packages'],
   ['reviews', 'Reviews'],
   ['location', 'Location']
@@ -172,7 +175,7 @@ function SpaServices({ spaId, spaName, canBook }: {
         </p>
       )}
       {services.data?.length === 0 && <p>This spa has no published treatments yet.</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {services.data?.map((service) => (
           <ServiceCard key={service.id} service={service} onBook={canBook ? book : undefined} />
         ))}
@@ -301,7 +304,7 @@ export default function SpaProfile(p: SpaProfileProps) {
       </header>
 
       <nav aria-label="On this page" className="spa-tabs">
-        {SECTIONS.filter(([id]) => id !== 'therapists' || p.publicTherapists !== undefined).map(([id, label]) => (
+        {SECTIONS.filter(([id]) => (id !== 'therapists' || p.publicTherapists !== undefined) && (id !== 'gallery' || !!p.gallery)).map(([id, label]) => (
           <a key={id} href={`#${id}`} onClick={jumpToSection}>
             {label}
           </a>
@@ -419,6 +422,12 @@ export default function SpaProfile(p: SpaProfileProps) {
       {p.publicTherapists && (
         <Section id="therapists" eyebrow="THE TEAM" title="Meet your therapists">
           <SpaTherapists profiles={p.publicTherapists} categories={p.therapistTypesAvailable ?? []} onJump={jumpToSection} />
+        </Section>
+      )}
+
+      {p.gallery && (
+        <Section id="gallery" eyebrow="GALLERY" title="A glimpse inside">
+          {p.gallery}
         </Section>
       )}
 
