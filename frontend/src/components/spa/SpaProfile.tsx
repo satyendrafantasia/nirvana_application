@@ -43,6 +43,12 @@ export type SpaProfileProps = {
   source?: ReactNode;
   storefrontActions?: ReactNode;
   media: ReactNode;
+  /** Reasons to choose this spa, shown after About. */
+  highlights?: ReactNode;
+  /** Tips for before and after a visit, shown before Location. */
+  visitTips?: ReactNode;
+  /** A photo gallery section, on spas with photos to show. */
+  gallery?: ReactNode;
   additionalReviews?: ReactNode;
   hours?: string[];
   phone?: string;
@@ -68,6 +74,7 @@ const SECTIONS = [
   ['about', 'About'],
   ['services', 'Services'],
   ['therapists', 'Therapist'],
+  ['gallery', 'Gallery'],
   ['packages', 'Packages'],
   ['reviews', 'Reviews'],
   ['location', 'Location']
@@ -172,7 +179,7 @@ function SpaServices({ spaId, spaName, canBook }: {
         </p>
       )}
       {services.data?.length === 0 && <p>This spa has no published treatments yet.</p>}
-      <div className="space-y-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {services.data?.map((service) => (
           <ServiceCard key={service.id} service={service} onBook={canBook ? book : undefined} />
         ))}
@@ -254,22 +261,29 @@ export default function SpaProfile(p: SpaProfileProps) {
   return (
     <div className="spa-profile mx-auto max-w-6xl px-4 py-6 sm:py-10">
       {'to' in p.back ? (
-        <Link to={p.back.to} className="mb-5 inline-block font-medium text-primary-700">
+        <Link to={p.back.to} className="spa-back">
           ← {p.back.label}
         </Link>
       ) : (
-        <button type="button" onClick={p.back.onClick} className="mb-5 font-medium text-primary-700">
+        <button type="button" onClick={p.back.onClick} className="spa-back">
           ← {p.back.label}
         </button>
       )}
 
       <header className="spa-hero">
-        <div className="flex min-w-0 flex-col justify-center gap-5 p-6 sm:p-10">
+        <div className="spa-hero-copy">
           {p.source}
-          <h1 className="break-words text-4xl font-semibold leading-tight text-primary-900 sm:text-5xl">
+          <h1 className="break-words text-[2.5rem] font-medium leading-[1.05] tracking-[-0.05em] text-primary-900 sm:text-6xl">
             {p.name}
           </h1>
-          {p.address && <address className="not-italic text-slate-600">{p.address}</address>}
+          {p.address && (
+            <address className="flex items-start gap-2 not-italic leading-relaxed text-slate-600">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" />
+              </svg>
+              {p.address}
+            </address>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <RatingBadge rating={p.rating} count={p.reviewCount} />
             {p.openNow != null && (
@@ -280,7 +294,7 @@ export default function SpaProfile(p: SpaProfileProps) {
             {p.notice && <span className="spa-chip spa-chip-warn">{p.notice}</span>}
             {p.spaId && mode && <span className="spa-chip spa-chip-open">{modeText[mode]}</span>}
           </div>
-          <div className="flex flex-wrap gap-3 border-t border-primary-100 pt-5">
+          <div className="spa-hero-actions">
             <Button as="a" href="#services" onClick={jumpToSection}>
               {p.spaId ? 'Choose a treatment' : 'Services & prices'}
             </Button>
@@ -294,7 +308,7 @@ export default function SpaProfile(p: SpaProfileProps) {
       </header>
 
       <nav aria-label="On this page" className="spa-tabs">
-        {SECTIONS.filter(([id]) => id !== 'therapists' || p.publicTherapists !== undefined).map(([id, label]) => (
+        {SECTIONS.filter(([id]) => (id !== 'therapists' || p.publicTherapists !== undefined) && (id !== 'gallery' || !!p.gallery)).map(([id, label]) => (
           <a key={id} href={`#${id}`} onClick={jumpToSection}>
             {label}
           </a>
@@ -384,6 +398,8 @@ export default function SpaProfile(p: SpaProfileProps) {
         )}
       </Section>
 
+      {p.highlights}
+
       <Section id="services" eyebrow="THE MENU" title="Services and prices">
         {p.spaId ? (
           <>
@@ -415,6 +431,12 @@ export default function SpaProfile(p: SpaProfileProps) {
         </Section>
       )}
 
+      {p.gallery && (
+        <Section id="gallery" eyebrow="GALLERY" title="A glimpse inside">
+          {p.gallery}
+        </Section>
+      )}
+
       <Section id="packages" eyebrow="MEMBERSHIPS" title="Packages and memberships">
         {p.spaId && !user ? (
           !isLoading && <Link className="underline" to={signInFor('packages')}>Sign in to check package availability</Link>
@@ -427,8 +449,8 @@ export default function SpaProfile(p: SpaProfileProps) {
 
       <Section id="reviews" eyebrow="WHAT GUESTS SAY" title={p.reviewsTitle}>
         {p.rating != null && (
-          <p className="flex items-baseline gap-3">
-            <span className="text-5xl font-semibold text-primary-900">{p.rating.toFixed(1)}</span>
+          <p className="spa-score">
+            <span className="text-5xl font-medium tracking-tight text-primary-900">{p.rating.toFixed(1)}</span>
             <span className="text-sm text-slate-600">
               out of 5{p.reviewCount ? ` · ${p.reviewCount.toLocaleString()} ratings` : ''}
               {p.reviewsNote ? ` · ${p.reviewsNote}` : ''}
@@ -441,6 +463,8 @@ export default function SpaProfile(p: SpaProfileProps) {
         <ReviewCards reviews={p.reviews} />
         {p.additionalReviews}
       </Section>
+
+      {p.visitTips}
 
       <Section id="location" eyebrow="GETTING THERE" title="Location">
         <div className="spa-location">

@@ -30,7 +30,7 @@ for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/spas/7');
     await expect(page.getByRole('heading', { name: 'Swedish Massage' })).toBeVisible();
-    await expect(page.getByText('₹1,999.00')).toBeVisible();
+    await expect(page.getByText('₹1,999', { exact: true })).toBeVisible();
     const overflow = () =>
       page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth

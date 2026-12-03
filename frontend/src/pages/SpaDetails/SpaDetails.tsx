@@ -13,6 +13,10 @@ import SpaProfile, { type SpaProfileProps } from '../../components/spa/SpaProfil
 import { Spa } from '../../types/spa';
 import { GoogleListingReviews } from './GoogleListingMedia';
 import SpaPhotoCarousel from '../../components/spa/SpaPhotoCarousel';
+import SpaGallery from '../../components/spa/SpaGallery';
+import FeatureBand from '../../components/common/FeatureBand';
+import { spaHighlights, VISIT_TIPS } from '../../components/spa/spaHighlights';
+import { getSpaServices } from '../../api/spaApi';
 import SaveSpaButton from '../../components/spa/SaveSpaButton';
 import ReportReview from '../../components/reviews/ReportReview';
 
@@ -57,6 +61,16 @@ export function spaProfile(spa: Spa): Omit<SpaProfileProps, 'media' | 'back' | '
       spa.googlePlaceId ? `&query_place_id=${encodeURIComponent(spa.googlePlaceId)}` : ''
     }`
   };
+}
+
+/** Why choose this spa, from its own details and menu (the menu query is shared with Services). */
+function SpaHighlights({ spa }: { spa: Spa }) {
+  const services = useQuery({ queryKey: ['spa-services', spa.id], queryFn: () => getSpaServices(spa.id) });
+  const items = spaHighlights(spa, services.data);
+  // Too few reasons reads as filler, so a spa with little on its page shows none.
+  if (items.length < 3) return null;
+  return <FeatureBand id="why-choose" eyebrow={'WHY CHOOSE ' + spa.name.toUpperCase()} title={`Why guests choose ${spa.name}`}
+    intro="What this spa offers, from its own details on Nirvana." items={items} />;
 }
 
 type Storefront = {spaId: number; name: string; whatsappNumber: string | null};
@@ -111,6 +125,12 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
       media={<SpaPhotoCarousel key={spaId} spaId={spaId} name={spa.data.name} cover={spa.data.coverImage}
         images={spa.data.images || []} googleLinked={!!spa.data.googleListingLinked} eager arrowsVisible
         sizes="(min-width:768px) 560px, 100vw" className="h-72 rounded-2xl sm:h-96" />}
+      // Only spas with photos of their own, or a Google listing to show photos from, get a gallery.
+      gallery={(spa.data.coverImage || spa.data.images?.length || spa.data.googleListingLinked) ? <SpaGallery key={spaId} spaId={spaId} name={spa.data.name} cover={spa.data.coverImage}
+        images={spa.data.images || []} googleLinked={!!spa.data.googleListingLinked} /> : undefined}
+      highlights={<SpaHighlights spa={spa.data} />}
+      visitTips={<FeatureBand id="visit-tips" variant="tips" eyebrow="BEFORE & AFTER YOUR VISIT"
+        title="Simple ways to enjoy your visit" items={VISIT_TIPS} />}
       reviewsTitle="Guest reviews"
       reviewsState={reviews.isLoading ? 'loading' : reviews.isError ? 'error' : undefined}
       reviews={reviews.data?.map((r) => ({

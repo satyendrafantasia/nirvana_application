@@ -18,7 +18,7 @@ describe('spa search card', () => {
     const html = render(spa);
     expect(html).toContain('Book now');
     expect(html).toContain('href="/spas/7#services"');
-    expect(html).toContain('From <span class="font-semibold text-slate-800">₹1,299</span>');
+    expect(html).toContain('From <span class="block text-lg font-semibold tracking-tight text-primary-900">₹1,299</span>');
     expect(html).not.toContain('Instant booking');
     expect(html).not.toContain('View details');
   });

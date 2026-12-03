@@ -28,6 +28,8 @@ import {
   validityText
 } from '../packages/PlanParts';
 
+import { packagePhotoId, pexelsPhoto } from './treatmentPhotos';
+
 export { formatPrice, priceParts, validityText } from '../packages/PlanParts';
 
 /** One plan card, from the spa's own package or a Nirvana package usable here. */
@@ -79,6 +81,7 @@ export function spaPlans(
           validity ? `Valid for ${validity}` : 'No expiry date',
           'Use at this spa only'
         ],
+        photo: pexelsPhoto(packagePhotoId(p.tierLabel || p.level || '', `spa-${p.id}`)),
         mine: true,
         start: start(p.id)
       };
@@ -115,6 +118,7 @@ export function nirvanaPlans(
           // The catalog page says where with its own "Available at N spas" control.
           ...(atSpa ? [others ? `Use here or at ${others} other Nirvana spas` : 'Use at this spa'] : [])
         ],
+        photo: pexelsPhoto(packagePhotoId(p.packageType, `nirvana-${p.id}`)),
         mine: false,
         start: start(p.id)
       };

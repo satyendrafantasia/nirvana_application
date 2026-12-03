@@ -70,8 +70,8 @@ class TherapistSwapTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager em;
 
-    // Starts with a letter: six digits in a row would be scrubbed from the audit trail as a one-time code.
-    final String tag = "t" + UUID.randomUUID().toString().substring(0, 5);
+    // Starts with a letter: an all-digit tag would be masked as a code in the audit reason.
+    final String tag = "t" + UUID.randomUUID().toString().substring(0, 6);
     LocalDate day;
     long roomA, roomB, slotA, slotB, booking, original, cover, offDuty, otherTreatment;
 

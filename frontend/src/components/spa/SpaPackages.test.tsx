@@ -151,6 +151,10 @@ describe('spa packages section', () => {
     expect(html).toContain('Save up to 53%');
     expect(html).toContain('How does it work?');
     for (const step of ['Choose a plan', 'Pay once', 'Book your visits', 'Relax and repeat']) expect(html).toContain(step);
+    // Each step shows its own photo: a phone, a payment, the front desk and a guest relaxing.
+    for (const id of [5938216, 4199524, 7755676, 3921392]) expect(html).toContain('photos/' + id + '/');
+    // And each benefit shows a photo for its icon: savings, a calendar, treatment oils and a phone.
+    for (const id of [5872182, 16247538, 3865676, 17514177]) expect(html).toContain('photos/' + id + '/');
     expect(html).toContain('id="package-faq"');
     expect(html).toContain('<summary');
     expect(html).toContain('Comfort: 3 months');

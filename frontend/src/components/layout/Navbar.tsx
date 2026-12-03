@@ -11,12 +11,24 @@ const Navbar = () => {
   const navigate = useNavigate();
 
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [location.key]);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  const signOut = () => {
+    logout();
+    navigate('/');
+  };
   return (
     <header
       className="site-header sticky top-0 z-30"
+      data-scrolled={scrolled}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         const expanded = event.currentTarget.querySelector<HTMLDetailsElement>('details[open]');
@@ -29,15 +41,12 @@ const Navbar = () => {
         }
       }}
     >
-      <div className="nav-shell mx-auto flex max-w-6xl items-center justify-between flex-wrap gap-3 px-4 py-3">
-        <Link
-          to="/"
-          className="brand flex items-center gap-2 text-lg font-semibold text-primary-700"
-        >
-          <span className="brand-mark inline-flex h-9 w-9 items-center justify-center font-bold">
-            n.
+      <div className="nav-shell mx-auto flex max-w-6xl items-center justify-between gap-3 px-4">
+        <Link to="/" className="brand flex items-center gap-2.5 text-lg font-semibold text-primary-900">
+          <span className="brand-mark inline-flex h-10 w-10 items-center justify-center font-bold">n.</span>
+          <span>
+            Nirvana <span className="brand-soft">Wellness</span>
           </span>
-          Nirvana Wellness
         </Link>
         <button
           ref={toggle}
@@ -65,81 +74,37 @@ const Navbar = () => {
             onClick={(e) => {
               if ((e.target as Element).closest('a')) setOpen(false);
             }}
-            className="main-nav flex flex-wrap items-center gap-3 text-sm font-medium text-slate-700"
+            className="main-nav"
           >
-            <NavLink to="/" className={({ isActive }) => (isActive ? 'text-primary-600' : '')}>
-              Home
-            </NavLink>
-            <NavLink to="/spas" className={({ isActive }) => (isActive ? 'text-primary-600' : '')}>
-              Browse Spas
-            </NavLink>
-            {user && (
-              <NavLink
-                to="/me/bookings"
-                className={({ isActive }) => (isActive ? 'text-primary-600' : '')}
-              >
-                My Bookings
-              </NavLink>
-            )}
-            <NavLink
-              to="/packages"
-              className={({ isActive }) => (isActive ? 'text-primary-600' : '')}
-            >
-              Packages
-            </NavLink>
-            {user && (
-              <NavLink
-                to="/me/packages"
-                className={({ isActive }) => (isActive ? 'text-primary-600' : '')}
-              >
-                My Packages
-              </NavLink>
-            )}
-            {/* Admin-only accounts own no spa: their tools are in the Admin menu instead. */}
-            {!(isAdmin(user?.roles) && !ownsSpas(user?.roles)) && (
-              <NavLink
-                to={isStaff(user?.roles) || isDeskStaff(user?.roles) ? '/owner' : '/owner/login'}
-                className="text-primary-700"
-              >
-                {isStaff(user?.roles)
-                  ? 'Owner dashboard'
-                  : isDeskStaff(user?.roles)
-                    ? 'Front desk'
-                    : 'For spa owners'}
-              </NavLink>
-            )}
-            <NavLink to="/discover">Discover nearby</NavLink>
-            {user && <NotificationBell />}
-            {user && (
-              <Suspense fallback={null}>
-                <FeatureMenu />
-              </Suspense>
-            )}
-            <div className="nav-account flex items-center gap-3">
+            <div className="nav-links">
+              <NavLink to="/" end>Home</NavLink>
+              <NavLink to="/spas">Browse Spas</NavLink>
+              <NavLink to="/packages">Packages</NavLink>
+              <NavLink to="/discover">Discover nearby</NavLink>
+              {/* Admin-only accounts own no spa: their tools are in the Admin menu instead. */}
+              {!(isAdmin(user?.roles) && !ownsSpas(user?.roles)) && (
+                <NavLink to={isStaff(user?.roles) || isDeskStaff(user?.roles) ? '/owner' : '/partners'}>
+                  {isStaff(user?.roles) ? 'Owner dashboard' : isDeskStaff(user?.roles) ? 'Front desk' : 'For spa owners'}
+                </NavLink>
+              )}
+            </div>
+            <div className="nav-account">
               {user ? (
-                <div className="flex items-center gap-3">
-                  <span className="hidden text-sm text-slate-700 md:block">
-                    Hi, {user.firstName}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      logout();
-                      navigate('/');
-                    }}
-                  >
-                    Logout
-                  </Button>
-                </div>
+                <>
+                  <NotificationBell />
+                  <Suspense fallback={null}>
+                    <FeatureMenu onLogout={signOut} />
+                  </Suspense>
+                </>
               ) : (
-                <div className="flex items-center gap-2">
+                <>
                   <Button variant="ghost" as={Link} to="/auth/login">
                     Login
                   </Button>
                   <Button as={Link} to="/auth/register">
                     Sign up
                   </Button>
-                </div>
+                </>
               )}
             </div>
           </nav>

@@ -97,7 +97,7 @@ describe('the spa page', () => {
       </QueryClientProvider>
     );
     expect(out).toContain('Swedish Massage');
-    expect(out).toContain('₹1,999.00');
+    expect(out).toContain('₹1,999<');
     expect(out).toContain('60 mins');
     expect(out.includes('Book this service')).toBe(canBook);
     expect(out.includes('Request an appointment')).toBe(signedIn && mode === 'REQUEST');

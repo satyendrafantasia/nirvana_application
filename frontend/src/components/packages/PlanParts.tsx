@@ -1,4 +1,6 @@
 import { ReactNode } from 'react';
+import { BENEFIT_PHOTOS, pexelsPhoto, STEP_PHOTOS } from '../spa/treatmentPhotos';
+import { responsiveImage } from '../../api/responsiveImage';
 
 /**
  * The pieces of a membership-style packages page, shared by a spa's own page and Nirvana's
@@ -57,6 +59,8 @@ export type PlanView = {
   highlighted: boolean;
   /** Up to how much a guest saves per session, in whole percent. */
   savingPct?: number;
+  /** An illustrative photo behind the card's header. */
+  photo?: string;
 };
 
 /** A small label with a thin rule either side, over a centred heading. */
@@ -148,6 +152,9 @@ export function PlanCard({
   const perSession =
     plan.sessions > 1 ? formatPrice(Math.round(plan.amountMinor / plan.sessions / 100) * 100, plan.currency) : undefined;
   const hi = plan.highlighted;
+  // Light text over the photo's dark overlay, as on the highlighted card's green.
+  const dark = hi || !!plan.photo;
+  const photo = plan.photo ? responsiveImage(plan.photo, 600) : undefined;
   return (
     <article
       aria-label={plan.name}
@@ -157,34 +164,39 @@ export function PlanCard({
       }`}
     >
       <div
-        className={`flex flex-col items-center gap-1 px-2.5 pb-4 pt-4 text-center sm:px-5 sm:pt-6 ${
-          hi ? 'bg-primary-700 text-white' : 'text-primary-900'
-        }`}
+        data-photo={photo ? true : undefined}
+        className={`plan-card-head relative isolate flex flex-col items-center gap-1 overflow-hidden px-2.5 pb-4 text-center sm:px-5 ${
+          photo ? 'pt-16 text-white sm:pt-28' : 'pt-4 sm:pt-6'
+        } ${!photo && hi ? 'bg-primary-700 text-white' : !photo ? 'text-primary-900' : ''}`}
       >
+        {photo && (
+          <img {...photo} sizes="(min-width:1024px) 360px, 50vw" alt="" loading="lazy" decoding="async"
+            className="plan-card-photo absolute inset-0 -z-10 h-full w-full object-cover" />
+        )}
         <span
           className={`max-w-full truncate rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] sm:text-[11px] ${
-            hi ? 'bg-white text-primary-700' : 'bg-primary-50 text-primary-700'
+            dark ? 'bg-white text-primary-700' : 'bg-primary-50 text-primary-700'
           }`}
         >
           {plan.tier}
         </span>
         <p className="mt-2 flex items-start justify-center leading-none" aria-label={`${symbol}${number}`}>
-          <span aria-hidden className={`mr-0.5 mt-1 text-sm sm:text-base ${hi ? 'text-primary-100' : 'text-primary-600'}`}>
+          <span aria-hidden className={`mr-0.5 mt-1 text-sm sm:text-base ${dark ? 'text-primary-100' : 'text-primary-600'}`}>
             {symbol}
           </span>
           <span aria-hidden className="text-[26px] font-medium tracking-tight sm:text-4xl">
             {number}
           </span>
         </p>
-        <p className={`text-xs sm:text-sm ${hi ? 'text-primary-100' : 'text-slate-500'}`}>
+        <p className={`text-xs sm:text-sm ${dark ? 'text-primary-100' : 'text-slate-500'}`}>
           {validity || 'No expiry'} · {plan.sessions} {plan.sessions === 1 ? 'session' : 'sessions'}
         </p>
         <h3 className="mt-1 break-words text-base font-medium sm:text-xl">{plan.name}</h3>
         {plan.tagline && (
-          <p className={`break-words text-xs sm:text-sm ${hi ? 'text-primary-100' : 'text-slate-600'}`}>{plan.tagline}</p>
+          <p className={`break-words text-xs sm:text-sm ${dark ? 'text-primary-100' : 'text-slate-600'}`}>{plan.tagline}</p>
         )}
         {(perSession || plan.savingPct) && (
-          <p className={`mt-1 text-[11px] font-semibold sm:text-xs ${hi ? 'text-white' : 'text-primary-700'}`}>
+          <p className={`mt-1 text-[11px] font-semibold sm:text-xs ${dark ? 'text-white' : 'text-primary-700'}`}>
             {perSession && `about ${perSession} a session`}
             {perSession && plan.savingPct ? ' · ' : ''}
             {plan.savingPct ? `save up to ${plan.savingPct}%` : ''}
@@ -254,21 +266,52 @@ export function TermsCard({ lines }: { lines: string[] }) {
   );
 }
 
+/** A card photo, sized for a grid of two on phones and four on wide screens. */
+const CardPhoto = ({ id }: { id: number }) => (
+  <img
+    src={pexelsPhoto(id, 600)}
+    srcSet={`${pexelsPhoto(id, 400)} 400w, ${pexelsPhoto(id, 800)} 800w`}
+    sizes="(min-width:1024px) 300px, 50vw"
+    alt=""
+    loading="lazy"
+    decoding="async"
+    className="aspect-[4/3] w-full object-cover"
+  />
+);
+
 export function Benefits({ title, items }: { title: string; items: { icon: string; title: string; text: string }[] }) {
+  const photoFor = (icon: string) => {
+    const name = Object.entries(ICONS).find(([, d]) => d === icon)?.[0];
+    return name ? BENEFIT_PHOTOS[name] : undefined;
+  };
   return (
     <section aria-labelledby="package-benefits-heading" className="grid gap-5">
       <SubHeading id="package-benefits-heading" eyebrow="BENEFITS" title={title} />
       <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {items.map((b) => (
-          <div
-            key={b.text}
-            className="flex min-w-0 flex-col items-center gap-2 rounded-3xl border border-primary-100 bg-white p-4 text-center sm:p-6"
-          >
-            <Icon d={b.icon} />
-            <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{b.title}</h4>
-            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{b.text}</p>
-          </div>
-        ))}
+        {items.map((b) => {
+          const photo = photoFor(b.icon);
+          return (
+            <div
+              key={b.text}
+              className="package-benefit flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-primary-100 bg-white text-center"
+            >
+              {photo ? (
+                <div className="relative w-full">
+                  <CardPhoto id={photo} />
+                  <span className="absolute bottom-0 left-1/2 grid h-12 w-12 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-white shadow-sm ring-1 ring-primary-100 sm:h-14 sm:w-14">
+                    <Icon d={b.icon} />
+                  </span>
+                </div>
+              ) : (
+                <div className="pt-5 sm:pt-6"><Icon d={b.icon} /></div>
+              )}
+              <div className={`flex flex-col items-center gap-2 px-4 pb-5 sm:px-6 sm:pb-6 ${photo ? 'pt-8 sm:pt-10' : 'pt-2'}`}>
+                <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{b.title}</h4>
+                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{b.text}</p>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
@@ -279,21 +322,29 @@ export function Steps({ steps }: { steps: [title: string, text: string][] }) {
     <section aria-labelledby="package-steps-heading" className="grid gap-5">
       <SubHeading id="package-steps-heading" eyebrow="SIMPLE PROCESS" title="How does it work?" />
       <ol className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-        {steps.map(([title, text], i) => (
-          <li
-            key={title}
-            className="flex min-w-0 flex-col items-center gap-2 rounded-3xl border border-primary-100 bg-white p-4 text-center sm:p-6"
-          >
-            <span
-              aria-hidden
-              className="grid h-10 w-10 place-items-center rounded-full bg-primary-600 text-base font-semibold text-white sm:h-12 sm:w-12 sm:text-lg"
+        {steps.map(([title, text], i) => {
+          const photo = STEP_PHOTOS[i % STEP_PHOTOS.length];
+          return (
+            <li
+              key={title}
+              className="package-step flex min-w-0 flex-col items-center overflow-hidden rounded-3xl border border-primary-100 bg-white text-center"
             >
-              {i + 1}
-            </span>
-            <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{title}</h4>
-            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{text}</p>
-          </li>
-        ))}
+              <div className="package-step-photo relative w-full">
+                <CardPhoto id={photo} />
+                <span
+                  aria-hidden
+                  className="absolute bottom-0 left-1/2 grid h-10 w-10 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full bg-primary-600 text-base font-semibold text-white ring-4 ring-white sm:h-12 sm:w-12 sm:text-lg"
+                >
+                  {i + 1}
+                </span>
+              </div>
+              <div className="flex flex-col items-center gap-2 px-4 pb-5 pt-8 sm:px-6 sm:pb-6 sm:pt-9">
+                <h4 className="text-sm font-semibold text-primary-900 sm:text-base">{title}</h4>
+                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm">{text}</p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );

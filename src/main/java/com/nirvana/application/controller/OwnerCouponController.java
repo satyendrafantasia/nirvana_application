@@ -64,12 +64,13 @@ public class OwnerCouponController {
             @Min(1) Integer maxUsesPerUser,
             @Min(1) Integer maxUsesGlobal,
             @Size(max = 50) List<@NotNull Long> serviceIds,
-            Boolean active) {}
+            Boolean active,
+            Boolean showOnOffers) {}
 
     public record CouponView(Long id, String code, DiscountType discountType, Integer percentOff, Integer amountOffCents,
                              Integer maxDiscountCents, Integer minOrderCents, OffsetDateTime validFrom, OffsetDateTime validTo,
                              Integer maxUsesPerUser, Integer maxUsesGlobal, List<Long> serviceIds, boolean active,
-                             long timesUsed, String state) {}
+                             long timesUsed, String state, boolean showOnOffers) {}
 
     @GetMapping
     @Transactional(readOnly = true)
@@ -116,6 +117,8 @@ public class OwnerCouponController {
                 input.maxDiscountCents(), input.minOrderCents(), input.validFrom(), input.validTo(),
                 input.maxUsesPerUser(), input.maxUsesGlobal(), input.active()));
         coupon.setAppliesToServicesJson(serviceIds(spa, input.serviceIds()));
+        // Left out (older clients) keeps the current choice; new codes stay private unless the owner opts in.
+        if (input.showOnOffers() != null) coupon.setShowOnOffers(input.showOnOffers());
     }
 
     /** Only this spa's own treatments; an empty choice means all of them. */
@@ -153,6 +156,7 @@ public class OwnerCouponController {
         s.put("validFrom", String.valueOf(c.getValidFrom()));
         s.put("validTo", String.valueOf(c.getValidTo()));
         s.put("active", c.isActive());
+        s.put("showOnOffers", c.isShowOnOffers());
         return s;
     }
 
@@ -168,6 +172,6 @@ public class OwnerCouponController {
         return new CouponView(c.getId(), c.getCode(), c.getDiscountType(),
                 percentage ? c.getDiscountValue() : null, percentage ? null : c.getDiscountValue(),
                 c.getMaxDiscountCents(), c.getMinOrderCents(), c.getValidFrom(), c.getValidTo(),
-                c.getMaxUsesPerUser(), c.getMaxUsesGlobal(), serviceIds(c), c.isActive(), used, state);
+                c.getMaxUsesPerUser(), c.getMaxUsesGlobal(), serviceIds(c), c.isActive(), used, state, c.isShowOnOffers());
     }
 }

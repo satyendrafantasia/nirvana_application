@@ -3,6 +3,17 @@ import { RememberSearchLink } from '../pages/Discovery/PlaceDetailsLink';
 const Support = lazy(() => import('../pages/Support/Support'));
 import TrustPage from '../pages/Static/TrustPage';
 import { AboutPage, ContactPage } from '../pages/Static/CompanyPages';
+const InfoPages = () => import('../pages/Info/InfoPages');
+const ExplorePages = () => import('../pages/Info/Explore');
+const RefundPolicyPage = lazy(() => InfoPages().then((m) => ({ default: m.RefundPolicyPage })));
+const FaqPage = lazy(() => InfoPages().then((m) => ({ default: m.FaqPage })));
+const PartnersPage = lazy(() => InfoPages().then((m) => ({ default: m.PartnersPage })));
+const CorporatePage = lazy(() => InfoPages().then((m) => ({ default: m.CorporatePage })));
+const OffersPage = lazy(() => ExplorePages().then((m) => ({ default: m.OffersPage })));
+const CitiesIndex = lazy(() => ExplorePages().then((m) => ({ default: m.CitiesIndex })));
+const CityPage = lazy(() => ExplorePages().then((m) => ({ default: m.CityPage })));
+const TreatmentsIndex = lazy(() => ExplorePages().then((m) => ({ default: m.TreatmentsIndex })));
+const TreatmentPage = lazy(() => ExplorePages().then((m) => ({ default: m.TreatmentPage })));
 const Discovery = lazy(() => import('../pages/Discovery/Discovery'));
 import { matchPath, Route, Routes, useLocation, type Location } from 'react-router-dom';
 const PlacePage = lazy(() => import('../pages/Discovery/PlacePage'));
@@ -49,6 +60,7 @@ const StopReminders = lazy(() => import('../pages/Booking/StopReminders'));
 const CheckoutRecoveryStats = lazy(() => import('../pages/Owner/CheckoutRecoveryStats'));
 import { isOps, isSupport, isAdmin, isStaff } from '../auth/roles';
 import { RequireAuth } from '../components/layout/RequireAuth';
+import { useScrollOnNavigate } from './scrollOnNavigate';
 
 const AppRouter = () => {
   const location = useLocation();
@@ -58,6 +70,8 @@ const AppRouter = () => {
   const origin = search.current;
   const showingDetails = !!origin && location.state?.discoveryFrom === origin.location.key &&
     !!matchPath('/discover/places/:placeId', location.pathname);
+  // Before the search-position restore below, so returning to a search still lands where the guest was.
+  useScrollOnNavigate(showingDetails);
   const wasShowingDetails = useRef(false);
   useLayoutEffect(() => {
     let frame: number | undefined;
@@ -298,6 +312,15 @@ function PageRoutes({ location }: { location: Location }) {
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/privacy" element={<TrustPage kind="privacy" />} />
       <Route path="/terms" element={<TrustPage kind="terms" />} />
+      <Route path="/refund-policy" element={<RefundPolicyPage />} />
+      <Route path="/faq" element={<FaqPage />} />
+      <Route path="/partners" element={<PartnersPage />} />
+      <Route path="/corporate-wellness" element={<CorporatePage />} />
+      <Route path="/offers" element={<OffersPage />} />
+      <Route path="/cities" element={<CitiesIndex />} />
+      <Route path="/cities/:city" element={<CityPage />} />
+      <Route path="/treatments" element={<TreatmentsIndex />} />
+      <Route path="/treatments/:treatment" element={<TreatmentPage />} />
       <Route path="/404" element={<NotFound />} />
       <Route path="*" element={<NotFound />} />
     </Routes>

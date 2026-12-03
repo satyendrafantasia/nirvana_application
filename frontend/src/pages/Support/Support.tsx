@@ -102,7 +102,7 @@ export default function Support({ staff = false }: { staff?: boolean }) {
             {staff && <label>Status<select className={input} value={state} onChange={e => { setState(e.target.value as State); setPage(0); }}>{states.map(v => <option key={v}>{v}</option>)}</select></label>}
             {queue.isLoading && <p>Loading cases…</p>}
             {queue.data?.length === 0 && <p>No cases on this page.</p>}
-            {queue.data?.map(t => <button className="block w-full border-b p-2 text-left" key={t.id} onClick={() => { setSelected(t.id); setReply(''); change.reset(); }}>
+            {queue.data?.map(t => <button className="support-case block w-full text-left" aria-current={t.id === selected ? 'true' : undefined} key={t.id} onClick={() => { setSelected(t.id); setReply(''); change.reset(); }}>
               <strong>{t.subject}</strong><br />#{t.id} · {t.status}{t.assignee && ' · ' + t.assignee}{t.bookingReference && ' · ' + t.bookingReference}
             </button>)}
             <div className="flex gap-4"><button disabled={!page} onClick={() => setPage(page - 1)}>Previous</button><button disabled={queue.data?.length !== 40} onClick={() => setPage(page + 1)}>Next</button></div>
@@ -112,7 +112,7 @@ export default function Support({ staff = false }: { staff?: boolean }) {
           {guest && receipt && <div><strong>Save your private key for case #{receipt.caseId}</strong><p className="break-all select-all font-mono">{receipt.accessKey}</p><p>Anyone with this key can read and reply to this case.</p></div>}
           {thread.data ? <>
             <h2>Case #{thread.data.id} · {thread.data.state}</h2>
-            <ol className="space-y-3">{thread.data.messages.map(m => <li className="rounded-xl bg-slate-50 p-3" key={m.id}><strong>{m.senderType === 'USER' ? 'Customer' : 'Support'}</strong><p className="whitespace-pre-wrap break-words">{m.content}</p></li>)}</ol>
+            <ol className="support-thread space-y-3">{thread.data.messages.map(m => <li className="support-msg" data-from={m.senderType === 'USER' ? 'guest' : 'support'} key={m.id}><strong>{m.senderType === 'USER' ? 'Customer' : 'Support'}</strong><p className="whitespace-pre-wrap break-words">{m.content}</p></li>)}</ol>
             {thread.data.state === 'OPEN' && !otherAgent && <form className="space-y-2" onSubmit={e => submit(e, 'reply')}><label>Reply<textarea className={input} required maxLength={4000} value={reply} onChange={e => setReply(e.target.value)} /></label><button disabled={change.isPending} className="btn-primary">Send reply</button></form>}
             {staff && <div className="flex flex-wrap gap-3">{(otherAgent || !thread.data.assigneeId) && <button className="btn-secondary" disabled={change.isPending} onClick={() => change.mutate('assign')}>{otherAgent ? 'Take over this case' : 'Assign to me'}</button>}
               {!otherAgent && states.filter(v => v !== thread.data.state).map(v => <button className="btn-secondary" key={v} disabled={change.isPending} onClick={() => change.mutate(v)}>{v === 'OPEN' ? 'Reopen' : v === 'RESOLVED' ? 'Resolve' : 'Close'}</button>)}</div>}

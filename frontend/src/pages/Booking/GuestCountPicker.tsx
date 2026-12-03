@@ -18,11 +18,9 @@ export default function GuestCountPicker({ value, onChange }: { value: number; o
             role="radio"
             aria-checked={c.active}
             onClick={() => onChange(c.size)}
-            className={`rounded-xl border-2 p-4 text-left transition ${
-              c.active ? 'border-primary-700 bg-primary-50' : 'border-slate-200 bg-white hover:border-primary-300'
-            }`}
+            className="booking-choice"
           >
-            <span className="block font-semibold text-slate-900">{c.label}</span>
+            <span className="block pr-7 font-semibold text-primary-900">{c.label}</span>
             <span className="mt-1 block text-sm text-slate-600">{c.note}</span>
           </button>
         ))}
@@ -31,7 +29,7 @@ export default function GuestCountPicker({ value, onChange }: { value: number; o
         <label className="block text-sm">
           Number of guests, including you
           <select
-            className="ml-2 rounded-xl border p-2"
+            className="ml-2 rounded-xl border p-2 font-semibold"
             value={value}
             onChange={(e) => onChange(Number(e.target.value))}
           >

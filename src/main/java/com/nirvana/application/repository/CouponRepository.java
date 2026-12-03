@@ -21,4 +21,14 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
     boolean existsByCodeIgnoreCase(String code);
 
     java.util.List<Coupon> findBySpa_IdOrderByIdDesc(Long spaId);
+
+    /** Spa codes their owners chose to publish, live right now, at spas that are open for bookings. */
+    @Query("""
+            select c from Coupon c join fetch c.spa s
+            where c.showOnOffers = true and c.active = true and c.validFrom <= :now and c.validTo >= :now
+              and s.isActive = true and s.isVerified = true
+              and s.kycStatus = com.nirvana.application.model.enums.KycStatus.APPROVED
+            order by c.validTo asc""")
+    java.util.List<Coupon> findPublicOffers(@Param("now") java.time.OffsetDateTime now,
+                                            org.springframework.data.domain.Pageable page);
 }

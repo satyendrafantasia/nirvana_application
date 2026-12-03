@@ -75,33 +75,33 @@ function Tabs({ section, full }: { section: string; full: boolean }) {
   const current = tabs.find((t) => t.sections.includes(section));
   return (
     <div className="space-y-3">
-      <nav aria-label="Owner workspace" className="flex flex-wrap lg:flex-col gap-1">
+      <nav aria-label="Owner workspace" className="owner-tabs">
         {tabs.map((t) => (
           <Link
             key={t.label}
             to={t.to + spaQuery}
             aria-current={t === current ? 'page' : undefined}
-            className={`px-3 py-2 rounded-xl text-sm font-semibold ${t === current ? 'bg-primary-700 !text-white' : 'text-primary-900 hover:bg-primary-50'}`}
+            className="owner-tab"
           >
             {t.label}
           </Link>
         ))}
       </nav>
       {current?.pages && (
-        <nav aria-label={current.label} className="flex flex-wrap gap-x-5 gap-y-1 border-b text-sm">
+        <nav aria-label={current.label} className="owner-subnav">
           {current.pages.map((p) => (
             <Link
               key={p.to}
               to={p.to + spaQuery}
               aria-current={p.section === section ? 'page' : undefined}
-              className={`-mb-px border-b-2 pb-2 ${p.section === section ? 'border-primary-700 font-semibold text-primary-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}
+              className="owner-subtab"
             >
               {p.label}
             </Link>
           ))}
           {current.label === 'Settings' && (
             <Link
-              className="-mb-px border-b-2 border-transparent pb-2 text-slate-600 hover:text-slate-900"
+              className="owner-subtab"
               to="/features/spa-management"
             >
               More tools
@@ -150,22 +150,24 @@ function Portal() {
   const id = spa ? String(spa.id) : '';
   return (
     <div className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
-      <header className="rounded-3xl bg-primary-900 text-white px-5 py-6 md:px-8 md:py-8 flex flex-wrap justify-between items-center gap-4">
-        <div>
-          <p className="text-sm text-primary-100">Nirvana Partners</p>
-          <h1 className="text-3xl font-bold mt-1">{spa?.name || 'Your spa workspace'}</h1>
+      <header className="owner-hero">
+        <div className="min-w-0">
+          <p className="owner-hero-eyebrow">Nirvana Partners</p>
+          <h1 className="mt-2 text-3xl font-semibold md:text-4xl">{spa?.name || 'Your spa workspace'}</h1>
           {spa && full && (
-            <p className="mt-2 text-sm">
-              {spa.active ? 'Published' : 'Unpublished'} · Verification {spa.kycStatus || 'pending'}
+            <p className="mt-3 flex flex-wrap gap-2 text-sm">
+              <span className="owner-hero-chip" data-tone={spa.active ? 'good' : 'muted'}>{spa.active ? 'Published' : 'Unpublished'}</span>
+              <span className="owner-hero-chip">Verification {spa.kycStatus || 'pending'}</span>
             </p>
           )}
         </div>
-        {admin && <label>Find spa by name or ID<input value={spaSearch} onChange={e=>setSpaSearch(e.target.value)} className="block text-slate-900"/></label>}
+        <div className="owner-hero-pickers">
+        {admin && <label className="grid gap-1 text-sm">Find spa by name or ID<input value={spaSearch} onChange={e=>setSpaSearch(e.target.value)} className="block text-slate-900"/></label>}
         {!!spas.data?.length && (
           <label className="grid gap-1 text-sm">
             Your spa
             <select
-              className="rounded-xl bg-white px-3 py-2 text-slate-900 max-w-full md:max-w-sm"
+              className="max-w-full text-slate-900 md:max-w-sm"
               aria-label="Your spa"
               value={id}
               onChange={(e) => setParams({ spa: e.target.value })}
@@ -178,9 +180,10 @@ function Portal() {
             </select>
           </label>
         )}
+        </div>
       </header>
       <div className="grid items-start gap-5 lg:grid-cols-[185px_minmax(0,1fr)]">
-        <aside className="rounded-2xl border bg-white p-2 lg:p-3">
+        <aside className="owner-sidebar">
           <Tabs section={section} full={full} />
         </aside>
         <div className="min-w-0 space-y-5">

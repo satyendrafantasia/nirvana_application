@@ -50,10 +50,13 @@ const SpaSearch = () => {
   const note = results.data?.pages[0]?.note;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
+    <div className="spa-listing mx-auto max-w-6xl px-4 py-10">
       <div className="search-panel browse-search-panel">
         <div className="search-heading">
-          <h1 className="text-3xl font-bold">Find your next spa</h1>
+          <div>
+            <p className="spa-listing-eyebrow">Spas on Nirvana</p>
+            <h1 className="text-3xl font-semibold text-primary-900 sm:text-4xl">Find your next spa</h1>
+          </div>
           <SearchSource value={source} onChange={(next) => { setNearby(false); switchSource(next); }} />
         </div>
         {source === 'google' && !user ? (
@@ -76,18 +79,30 @@ const SpaSearch = () => {
       {source === 'nirvana' && (
         <>
           {note && total > 0 && (
-            <p className="mt-6 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{note}</p>
+            <p className="mt-6 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900">{note}</p>
           )}
           {total > 0 && (
-            <p role="status" className="mt-6 text-sm text-slate-600">
-              {resultsSummary(spas.length, total)}{where && !note ? ` in ${where}` : ''}
-            </p>
+            <div className="spa-results-bar">
+              <p role="status" className="text-sm font-medium text-slate-600">
+                {resultsSummary(spas.length, total)}{where && !note ? ` in ${where}` : ''}
+              </p>
+              <span aria-hidden="true" className="spa-results-rule" />
+            </div>
           )}
-          <div className="mt-4 grid gap-6 md:grid-cols-3">
+          <div className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {results.isError && <p role="alert">Unable to load spas. Check the connection and retry.</p>}
-            {results.isLoading && <p className="text-sm text-slate-500">Loading spas...</p>}
+            {results.isLoading && (
+              <>
+                <p className="sr-only">Loading spas...</p>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} aria-hidden="true" className="spa-card-skeleton">
+                    <span className="spa-skeleton-photo" /><span className="spa-skeleton-line w-2/3" /><span className="spa-skeleton-line w-1/2" />
+                  </div>
+                ))}
+              </>
+            )}
             {!results.isLoading && !results.isError && spas.length === 0 && (
-              <section className="card space-y-4 p-6 md:col-span-3">
+              <section className="listing-empty space-y-4">
                 <p role="status" className="font-semibold">
                   {narrowed
                     ? `No listed spas${where ? ' in ' + where : ''} match your filters.`
@@ -109,7 +124,7 @@ const SpaSearch = () => {
           </div>
           {results.hasNextPage && (
             <div className="mt-8 flex justify-center">
-              <Button variant="secondary" disabled={results.isFetchingNextPage} onClick={() => void results.fetchNextPage()}>
+              <Button variant="secondary" className="!rounded-full px-7" disabled={results.isFetchingNextPage} onClick={() => void results.fetchNextPage()}>
                 {results.isFetchingNextPage ? 'Loading more spas…' : 'Show more spas'}
               </Button>
             </div>
