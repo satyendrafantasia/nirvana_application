@@ -34,7 +34,7 @@ export default function GiftCards() {
   const spaName = params.get('name') || undefined;
   return (
     <div className="mx-auto my-10 max-w-2xl space-y-6 px-4">
-      <h1 className="text-3xl font-bold">Gift cards</h1>
+      <h1 className="text-3xl font-semibold">Gift cards</h1>
       <Buy spaId={spaId} spaName={spaName} />
       <Mine />
       <CheckBalance />
@@ -79,6 +79,13 @@ function Buy({ spaId, spaName }: { spaId?: number; spaName?: string }) {
       <h2 id="buy-heading" className="text-xl font-semibold">
         Send a gift card
       </h2>
+      {/* A live preview of the card being sent; decoration only, the form below is what counts. */}
+      <div className="gift-preview" aria-hidden="true">
+        <span className="gift-preview-brand">n. Nirvana Wellness</span>
+        <span className="gift-preview-amount">₹{(Number.isFinite(amount) ? amount : 0).toLocaleString('en-IN')}</span>
+        <span className="gift-preview-to">{recipientName.trim() ? `For ${recipientName.trim()}` : 'A little time for yourself'}</span>
+        <span className="gift-preview-where">{forSpa && spaId ? `At ${spaName || 'this spa'}` : 'Any spa on Nirvana'} · valid 1 year</span>
+      </div>
       <p className="text-sm text-slate-600">
         The recipient gets a code by email to use at checkout, over as many bookings as they like until the balance runs
         out. Gift cards are valid for one year.
@@ -92,7 +99,7 @@ function Buy({ spaId, spaName }: { spaId?: number; spaName?: string }) {
               type="button"
               aria-pressed={amount === a}
               onClick={() => setAmount(a)}
-              className={`rounded-xl border-2 px-4 py-2 ${amount === a ? 'border-primary-700 bg-primary-50' : 'border-slate-200 bg-white'}`}
+              className="gift-amount"
             >
               ₹{a.toLocaleString('en-IN')}
             </button>
