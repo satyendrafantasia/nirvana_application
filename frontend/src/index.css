@@ -48,9 +48,12 @@
 .art-caption { position:absolute; z-index:2; bottom:66px; left:32px; right:32px; display:flex; justify-content:space-between; align-items:end; font-family:Manrope,sans-serif; font-size:40px; line-height:1.1; letter-spacing:-.045em; }
 .art-star { font-size:65px; color:#d6f690; }
 .art-number { position:absolute; bottom:25px; left:32px; font-size:8px; letter-spacing:.2em; }
-.search-panel { margin-top:32px; padding:28px 32px; background:white; border:1px solid #e0e6d7; border-radius:22px; box-shadow:0 16px 40px #20352306; }
-.search-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; }
-.search-heading h2 { font-size:20px; }
+.search-panel { position:relative; isolation:isolate; overflow:hidden; margin-top:32px; padding:32px 36px 30px; border:1px solid #ffffffcc; border-radius:32px;
+  background:radial-gradient(120% 140% at 100% 0%,#eef7d6 0%,#eef7d600 42%),radial-gradient(90% 120% at 0% 100%,#e4eedc 0%,#e4eedc00 50%),linear-gradient(160deg,#ffffff 0%,#fbfcf7 100%);
+  box-shadow:0 1px 0 #ffffff inset,0 0 0 1px #20352310,0 24px 60px -18px #2035232e,0 8px 22px -12px #20352322; }
+.search-panel::before { content:''; position:absolute; z-index:-1; top:-90px; right:-70px; width:260px; height:260px; border-radius:50%; background:radial-gradient(circle,#d6f69066 0%,#d6f69000 70%); filter:blur(6px); pointer-events:none; }
+.search-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:26px; }
+.search-heading h2 { font-size:28px; font-weight:500; letter-spacing:-.05em; color:#203523; }
 .home-search { display:grid; grid-template-columns:1.5fr 1fr auto; gap:20px; align-items:end; }
 .home-search label { gap:8px; color:#53614e; font-size:11px; }
 .home-search input { height:50px; border-radius:10px; background:#f8faf5; box-shadow:none; }
@@ -94,8 +97,8 @@ footer { background:#eef2e8 !important; border-color:#dfe5d8 !important; }
  .art-topline { top:40px; }
  .art-caption { font-size:32px; left:24px; right:24px; bottom:50px; }
  .art-number { left:24px; font-size:7px; }
- .search-panel { padding:24px 20px; margin-top:20px; }
- .search-heading { display:block; } .search-heading h2 { margin-top:10px; }
+ .search-panel { padding:24px 18px; margin-top:20px; border-radius:26px; }
+ .search-heading { display:block; } .search-heading h2 { margin-top:4px; font-size:24px; }
  .home-search { grid-template-columns:1fr; gap:16px; }
  .wellness-strip { flex-wrap:wrap; justify-content:center; gap:14px; font-size:11px; }
  .wellness-strip > span:first-child { width:100%; text-align:center; }
@@ -141,12 +144,17 @@ footer { background:#eef2e8 !important; border-color:#dfe5d8 !important; }
 .search-panel .search-heading { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
 .search-panel .search-heading h2 { margin:0; }
 .browse-search-panel { margin-top:0; }
-.spa-source { display:inline-flex; flex-wrap:wrap; gap:4px; padding:4px; border-radius:14px; background:#eff3ea; }
-.spa-source button { flex:auto; padding:8px 14px; border-radius:10px; font-weight:600; color:#375039; }
-.spa-source button[aria-pressed="true"] { background:#203523; color:white; }
+/* Two-way toggle with an indicator that slides under the chosen source. */
+.spa-source { position:relative; display:inline-grid; grid-template-columns:1fr 1fr; padding:5px; border-radius:999px; background:#2035230d; box-shadow:inset 0 1px 2px #2035231a; }
+.spa-source::before { content:''; position:absolute; top:5px; bottom:5px; left:5px; width:calc(50% - 5px); border-radius:999px; background:linear-gradient(135deg,#2c4a2f,#203523); box-shadow:0 6px 16px -6px #203523b3,inset 0 1px 0 #ffffff1f; transition:transform .35s cubic-bezier(.2,.8,.2,1); }
+.spa-source:has(button:last-child[aria-pressed="true"])::before { transform:translateX(100%); }
+.spa-source button { position:relative; z-index:1; padding:9px 20px; border-radius:999px; font-size:14px; font-weight:600; color:#53614e; white-space:nowrap; transition:color .25s; }
+.spa-source button:hover { color:#203523; }
+.spa-source button[aria-pressed="true"] { color:white; }
+.spa-source button:focus-visible { outline-offset:2px; }
 @media (max-width:640px) {
-  .spa-source { width:100%; }
-  .spa-source button { padding:8px; }
+  .spa-source { display:grid; width:100%; }
+  .spa-source button { padding:9px 8px; }
 }
 
 /* The menu is part of the same disclosure as the account actions. */
