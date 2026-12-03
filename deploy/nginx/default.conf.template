@@ -56,8 +56,14 @@ server {
     }
 
     # Pages with dedicated shareable HTML. Other client routes use the private shell below.
-    location ~ "^/(about|contact|privacy|terms|packages|support|auth/(login|register|otp|password|email-link|social/callback)|owner/(login|signup))/*$" {
+    location ~ "^/(about|contact|privacy|terms|packages|support|auth/(login|register|otp|password|email-link|social/callback)|owner/(login|signup)|refund-policy|faq|partners|corporate-wellness|offers|cities|treatments(/[a-z-]+)?)/*$" {
         try_files $uri/index.html =404;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+    # Every city has a page; the listed ones also have their own shareable HTML.
+    location ~ "^/cities/[a-z-]{2,40}/*$" {
+        try_files $uri/index.html /app.html =404;
         add_header Cache-Control "no-cache" always;
         add_header X-Content-Type-Options nosniff always;
     }
