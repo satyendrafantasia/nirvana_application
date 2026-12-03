@@ -64,7 +64,8 @@ test('granted location automatically overrides the account city and unfeatured l
   await grantTestLocation(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Explore spas in Pune' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Lotus Spa' })).toBeVisible();
+  // Spas near you also lists it, from the same location, so look inside the featured section.
+  await expect(page.locator('section[aria-labelledby=featured-heading]').getByRole('heading', { name: 'Lotus Spa' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse all spas in Pune' })).toHaveAttribute('href', '/spas?city=Pune');
 });
 

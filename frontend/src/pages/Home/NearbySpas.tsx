@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import client, { errorMessage } from '../../api/client';
+import { errorMessage } from '../../api/client';
+import { searchSpas } from '../../api/spaApi';
 import Button from '../../components/common/Button';
-import type { GooglePlace } from '../Discovery/Discovery';
-const DiscoveryCard = lazy(() =>
-  import('../Discovery/Discovery').then((module) => ({ default: module.DiscoveryCard }))
-);
+import SpaCard from '../../components/spa/SpaCard';
+import type { Spa } from '../../types/spa';
 
-export const NEARBY_RADIUS_METERS = 5000;
+/** How far to look, in km: the first circle with a bookable spa in it wins. */
+export const NEARBY_RADII_KM = [5, 15, 40];
 export const NEARBY_LIMIT = 6;
+const WIDEST = NEARBY_RADII_KM[NEARBY_RADII_KM.length - 1];
 
 /** Why the browser would not give a position, in words the visitor can act on. */
 export const locationProblem = (code?: number) =>
@@ -18,58 +19,48 @@ export const locationProblem = (code?: number) =>
       ? 'Finding your location took too long. Try again, or search by city instead.'
       : 'Your location is unavailable right now. Try again, or search by city instead.';
 
-/** Live Google Places results around the visitor, shown on the home page. */
-export default function NearbySpas({ signedIn }: { signedIn: boolean }) {
+/**
+ * The nearest spas a guest can book: Nirvana's own catalogue, nearest first, looking 5 km out and
+ * then wider until a circle has some. Spas from Google Maps are not shown here, as they cannot be booked.
+ */
+export async function nearestSpas(latitude: number, longitude: number, search = searchSpas) {
+  for (const radiusKm of NEARBY_RADII_KM) {
+    const spas = await search({ sort: 'distance', centerLat: latitude, centerLon: longitude, radiusKm, size: NEARBY_LIMIT });
+    if (spas.length) return { spas, radiusKm };
+  }
+  return { spas: [] as Spa[], radiusKm: WIDEST };
+}
+
+/** Spas near the visitor on the home page. `ask` goes up each time the search panel's "Spas near me" is pressed. */
+export default function NearbySpas({ ask = 0 }: { ask?: number }) {
   // Results and coordinates stay in component memory only: never in storage, the URL or the query cache.
-  const [places, setPlaces] = useState<GooglePlace[]>();
+  const [found, setFound] = useState<{ spas: Spa[]; radiusKm: number }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [unavailable, setUnavailable] = useState(false);
-  const abort = useRef<AbortController>();
+  const run = useRef(0);
+  const section = useRef<HTMLElement>(null);
 
   const locate = () => {
     if (!navigator.geolocation) {
       setError('Location is unavailable in this browser. Search by city instead.');
       return;
     }
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
+    const mine = ++run.current;
     setBusy(true);
     setError('');
     navigator.geolocation.getCurrentPosition(
       async ({ coords }) => {
         try {
-          const position = { latitude: coords.latitude, longitude: coords.longitude };
-          // Signed-out visitors use the public endpoint: fixed radius and count, no photos.
-          const { data } = signedIn
-            ? await client.post<{ places: GooglePlace[] }>(
-                '/api/discovery/search',
-                {
-                  mode: 'NEARBY',
-                  countryCode: 'IN', // required by the API; a nearby search is bounded by the circle, not the country
-                  ...position,
-                  radiusMeters: NEARBY_RADIUS_METERS,
-                  rank: 'DISTANCE'
-                },
-                { signal: controller.signal }
-              )
-            : await client.post<{ places: GooglePlace[] }>(
-                '/api/public/discovery/nearby',
-                position,
-                {
-                  signal: controller.signal
-                }
-              );
-          if (!controller.signal.aborted) setPlaces(data.places.slice(0, NEARBY_LIMIT));
+          const result = await nearestSpas(coords.latitude, coords.longitude);
+          if (mine === run.current) setFound(result);
         } catch (e) {
-          if (!controller.signal.aborted) setError(errorMessage(e));
+          if (mine === run.current) setError(errorMessage(e));
         } finally {
-          if (!controller.signal.aborted) setBusy(false);
+          if (mine === run.current) setBusy(false);
         }
       },
       (failure) => {
-        if (controller.signal.aborted) return;
+        if (mine !== run.current) return;
         setBusy(false);
         setError(locationProblem(failure.code));
       },
@@ -78,34 +69,27 @@ export default function NearbySpas({ signedIn }: { signedIn: boolean }) {
   };
 
   useEffect(() => {
-    const controller = new AbortController();
-    setPlaces(undefined);
-    setError('');
-    (async () => {
-      try {
-        const { data } = await client.get<{ configured: boolean }>(
-          signedIn ? '/api/discovery/status' : '/api/public/discovery/status',
-          { signal: controller.signal }
-        );
-        if (!data.configured) {
-          setUnavailable(true);
-          return;
-        }
-        // Only look without asking when the visitor has already allowed location for this site.
-        const permission = await navigator.permissions?.query({ name: 'geolocation' });
-        if (!controller.signal.aborted && permission?.state === 'granted') locate();
-      } catch {
-        // The button below still works; a failed status check is not worth an error on the home page.
-      }
-    })();
+    let active = true;
+    // Only look without asking when the visitor has already allowed location for this site.
+    navigator.permissions?.query({ name: 'geolocation' })
+      .then((permission) => { if (active && permission.state === 'granted') locate(); })
+      .catch(() => { /* The button below still works. */ });
     return () => {
-      controller.abort();
-      abort.current?.abort();
+      active = false;
+      run.current++;
     };
-  }, [signedIn]);
+  }, []);
+
+  useEffect(() => {
+    if (!ask) return;
+    section.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    locate();
+  }, [ask]);
+
+  const widened = found && found.spas.length > 0 && found.radiusKm > NEARBY_RADII_KM[0];
 
   return (
-    <section className="nearby-spas" aria-labelledby="nearby-heading">
+    <section ref={section} id="nearby" className="nearby-spas" aria-labelledby="nearby-heading">
       <div className="nearby-heading">
         <div>
           <p className="eyebrow">
@@ -113,68 +97,48 @@ export default function NearbySpas({ signedIn }: { signedIn: boolean }) {
           </p>
           <h2 id="nearby-heading">Spas near you</h2>
         </div>
-        {places && (
-          <Link to="/discover" className="text-sm font-semibold text-primary-600">
-            Search another area
+        {found && (
+          <Link to="/spas" className="text-sm font-semibold text-primary-600">
+            Browse all spas
           </Link>
         )}
       </div>
-      {unavailable ? (
+      {!found && (
+        <div className="listing-empty space-y-3 text-sm text-slate-600">
+          <p>
+            See the nearest spas you can book on Nirvana. Your location is used only for this search
+            and is not saved.
+          </p>
+          <Button type="button" disabled={busy} onClick={locate}>
+            {busy ? 'Finding spas near you…' : 'Show spas near me'}
+          </Button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {found?.spas.length === 0 && (
         <p className="listing-empty text-sm text-slate-500">
-          Nearby search is not available yet.{' '}
+          No Nirvana spas within {WIDEST} km of you yet.{' '}
           <Link className="underline" to="/spas">
-            Browse Nirvana spas
+            Browse all spas
           </Link>
         </p>
-      ) : (
+      )}
+      {!!found?.spas.length && (
         <>
-          {!places && (
-            <div className="listing-empty space-y-3 text-sm text-slate-600">
-              <p>
-                See spas within {NEARBY_RADIUS_METERS / 1000} km of you, from Google Maps. Your
-                location is sent to Nirvana and Google for this search and is not saved.
-              </p>
-              <Button type="button" disabled={busy} onClick={locate}>
-                {busy ? 'Finding spas near you…' : 'Show spas near me'}
-              </Button>
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-              {error}
-            </p>
-          )}
-          {places?.length === 0 && (
-            <p className="listing-empty text-sm text-slate-500">
-              No spas found within {NEARBY_RADIUS_METERS / 1000} km.{' '}
-              <Link className="underline" to="/discover">
-                Search a wider area
-              </Link>
-            </p>
-          )}
-          {!!places?.length && (
-            <>
-              <p className="text-sm text-slate-600">
-                Nearest first, from Google Maps. Spas you can book on Nirvana are marked.
-                {!signedIn && (
-                  <>
-                    {' '}
-                    <Link className="underline" to="/auth/login?redirect=/">
-                      Sign in
-                    </Link>{' '}
-                    to see photos and full details.
-                  </>
-                )}
-              </p>
-              <Suspense fallback={<p role="status">Loading nearby spas…</p>}>
-                <div className="grid gap-6 md:grid-cols-3">
-                  {places.map((place) => (
-                    <DiscoveryCard key={place.id} place={place} />
-                  ))}
-                </div>
-              </Suspense>
-            </>
-          )}
+          <p className="text-sm text-slate-600">
+            {widened
+              ? `No spas within ${NEARBY_RADII_KM[0]} km yet, so here are the nearest within ${found.radiusKm} km.`
+              : `Nearest first, within ${found.radiusKm} km. All can be booked on Nirvana.`}
+          </p>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {found.spas.map((spa) => (
+              <SpaCard key={spa.id} spa={spa} />
+            ))}
+          </div>
         </>
       )}
     </section>

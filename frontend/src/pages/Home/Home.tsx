@@ -31,7 +31,8 @@ const WHY_NIRVANA: Feature[] = [
 
 const Home = () => {
   const [source, setSource] = useState<SpaSource>('nirvana');
-  const [nearby, setNearby] = useState(false);
+  // Counts presses of the search panel's "Spas near me": each one runs the nearby search below.
+  const [nearbyAsk, setNearbyAsk] = useState(0);
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -39,17 +40,14 @@ const Home = () => {
     <div className="home-shell mx-auto max-w-6xl px-4 py-10">
       <HomeHero />
       <section id="find-your-spa" className="search-panel" aria-label="Find a spa">
-        <div className="search-heading"><h2>Where will you unwind?</h2><SearchSource value={source} onChange={(next) => { setNearby(false); setSource(next); }} /></div>
-        {source === 'google' ? (user ? <Suspense fallback={<p role="status">Loading spa search…</p>}><Discovery embedded startNearby={nearby} /></Suspense> : (
+        <div className="search-heading"><h2>Where will you unwind?</h2><SearchSource value={source} onChange={setSource} /></div>
+        {source === 'google' ? (user ? <Suspense fallback={<p role="status">Loading spa search…</p>}><Discovery embedded /></Suspense> : (
           <Link className="font-semibold underline" to="/auth/login?redirect=%2Fspas%3Fsource%3Dgoogle">Sign in to search Google Places</Link>
         )) : <CatalogueSearch onSearch={(filters) => navigate(`/spas?${filters}`)}
-          onNearby={() => {
-            if (!user) { navigate('/spas?source=google'); return; }
-            setNearby(true);
-            setSource('google');
-          }} />}
+          // Nearby means spas that can be booked, so it uses the catalogue section below, not Google.
+          onNearby={() => setNearbyAsk((n) => n + 1)} />}
       </section>
-      <NearbySpas signedIn={!!user} />
+      <NearbySpas ask={nearbyAsk} />
       <div className="wellness-strip"><span>TIME WELL SPENT</span><p>Discover your space</p><span aria-hidden="true">✳</span><p>Choose your ritual</p><span aria-hidden="true">✳</span><p>Make it your moment</p></div>
       <section className="ritual-grid" aria-label="Explore wellness">
         {RITUALS.map((r) => (

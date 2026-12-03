@@ -90,14 +90,14 @@ const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) 
       // Swipe for more photos; they load only as the guest swipes.
       cover={<SpaPhotoCarousel spaId={spa.id} name={spa.name} cover={spa.coverImage} href={page} linkState={state} className="h-full"
           sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 400px" />}>
-        {(spa.categories?.length || spa.distanceKm) ? (
+        {(spa.categories?.length || spa.distanceKm != null) ? (
           <div className="flex flex-wrap gap-2 text-xs text-slate-600">
             {spa.categories?.map((category) => (
               <span key={category} className="spa-card-tag">
                 {category}
               </span>
             ))}
-            {spa.distanceKm && <LocationChip distanceKm={spa.distanceKm} city={spa.city} />}
+            {spa.distanceKm != null && <LocationChip distanceKm={spa.distanceKm} city={spa.city} />}
           </div>
         ) : null}
         {showAction && (

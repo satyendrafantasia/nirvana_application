@@ -81,39 +81,45 @@ public interface SpaRepository extends JpaRepository<Spa, Long>, JpaSpecificatio
                                                              @Param("minLon") double minLon,
                                                              @Param("maxLon") double maxLon);
 
+    /**
+     * Bookable spas within the radius, nearest first: only active, verified, KYC-approved ones, so a page
+     * of results is never used up by spas that are filtered out afterwards.
+     */
     @Query(value = """
         SELECT
             s.id AS id,
             s.name AS name,
             (
-                6371 * acos(
+                6371 * acos(least(1, greatest(-1,
                     cos(radians(:lat)) * cos(radians(s.latitude)) *
                     cos(radians(s.longitude) - radians(:lon)) +
                     sin(radians(:lat)) * sin(radians(s.latitude))
-                )
+                )))
             ) AS distanceKm
         FROM spa s
-        WHERE s.latitude BETWEEN :minLat AND :maxLat
+        WHERE s.is_active = 1 AND s.is_verified = 1 AND s.kyc_status = 'APPROVED'
+          AND s.latitude BETWEEN :minLat AND :maxLat
           AND s.longitude BETWEEN :minLon AND :maxLon
           AND (
-                6371 * acos(
+                6371 * acos(least(1, greatest(-1,
                     cos(radians(:lat)) * cos(radians(s.latitude)) *
                     cos(radians(s.longitude) - radians(:lon)) +
                     sin(radians(:lat)) * sin(radians(s.latitude))
-                )
+                )))
           ) <= :radiusKm
         ORDER BY distanceKm
         """,
             countQuery = """
         SELECT count(*) FROM spa s
-        WHERE s.latitude BETWEEN :minLat AND :maxLat
+        WHERE s.is_active = 1 AND s.is_verified = 1 AND s.kyc_status = 'APPROVED'
+          AND s.latitude BETWEEN :minLat AND :maxLat
           AND s.longitude BETWEEN :minLon AND :maxLon
           AND (
-                6371 * acos(
+                6371 * acos(least(1, greatest(-1,
                     cos(radians(:lat)) * cos(radians(s.latitude)) *
                     cos(radians(s.longitude) - radians(:lon)) +
                     sin(radians(:lat)) * sin(radians(s.latitude))
-                )
+                )))
           ) <= :radiusKm
         """,
             nativeQuery = true)
