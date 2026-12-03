@@ -49,6 +49,7 @@ const StopReminders = lazy(() => import('../pages/Booking/StopReminders'));
 const CheckoutRecoveryStats = lazy(() => import('../pages/Owner/CheckoutRecoveryStats'));
 import { isOps, isSupport, isAdmin, isStaff } from '../auth/roles';
 import { RequireAuth } from '../components/layout/RequireAuth';
+import { useScrollOnNavigate } from './scrollOnNavigate';
 
 const AppRouter = () => {
   const location = useLocation();
@@ -58,6 +59,8 @@ const AppRouter = () => {
   const origin = search.current;
   const showingDetails = !!origin && location.state?.discoveryFrom === origin.location.key &&
     !!matchPath('/discover/places/:placeId', location.pathname);
+  // Before the search-position restore below, so returning to a search still lands where the guest was.
+  useScrollOnNavigate(showingDetails);
   const wasShowingDetails = useRef(false);
   useLayoutEffect(() => {
     let frame: number | undefined;
