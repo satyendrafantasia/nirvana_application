@@ -694,3 +694,38 @@ main.guest-area { background:radial-gradient(1000px 360px at 10% -60px,#eaf3d9 0
 .offer-code-action { padding:6px 12px; border-radius:999px; background:#203523; font-family:inherit; font-size:12px; font-weight:600; letter-spacing:0; color:#fff; }
 .offer-ends { margin-top:10px; font-size:12.5px; color:#64715e; }
 @media(prefers-reduced-motion:reduce) { .explore-tile, .explore-tile:hover, .faq-topics a:hover, .explore-chips a:hover { transition:none; transform:none; } }
+
+/* Feature bands: "Why choose" reasons and visit tips, dark like the gallery band. */
+.feature-band { margin-top:28px; padding:40px 18px; border-radius:28px; text-align:center; color:#d9e4d1; background:radial-gradient(120% 80% at 0% 0%,#2c4a2f 0%,#142316 55%,#0f1b11 100%); box-shadow:0 30px 60px -40px #142316; scroll-margin-top:140px; }
+.feature-band-eyebrow { display:inline-flex; align-items:center; gap:10px; font-size:11px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; color:#d6f690; }
+.feature-band-eyebrow > span { width:28px; height:1px; background:#d6f690; }
+.feature-band > h2 { margin:12px auto 0; max-width:22ch; font-family:Georgia,'Times New Roman',serif; font-size:clamp(30px,4.6vw,52px); font-weight:400; line-height:1.05; letter-spacing:-.03em; color:#fff; text-wrap:balance; }
+.feature-band-intro { margin:14px auto 0; max-width:56ch; font-size:15px; line-height:1.6; color:#b8c7ad; }
+.feature-band-grid { display:grid; gap:14px; margin-top:30px; text-align:left; grid-template-columns:minmax(0,1fr); }
+.feature-card { position:relative; overflow:hidden; border-radius:22px; border:1px solid #d6f69024; background:#ffffff08; }
+.feature-card-photo { display:block; width:100%; object-fit:cover; }
+.feature-card-num { display:block; font-size:12px; font-weight:700; letter-spacing:.18em; color:#d6f690; }
+.feature-card h3 { margin-top:10px; font-family:Georgia,'Times New Roman',serif; font-size:24px; font-weight:400; line-height:1.15; letter-spacing:-.02em; color:#fff; }
+.feature-card p { margin-top:8px; font-size:14px; line-height:1.6; color:#c9d6bf; }
+/* Why: the photo fills the card and the words sit on a dark fade at its foot. */
+.feature-band[data-variant="why"] .feature-card { display:flex; min-height:300px; isolation:isolate; }
+.feature-band[data-variant="why"] .feature-card-photo { position:absolute; inset:0; z-index:0; height:100%; transition:transform .6s ease; }
+.feature-band[data-variant="why"] .feature-card::after { content:''; position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,#0f1b1126 0%,#0f1b1199 45%,#0f1b11f2 100%); }
+.feature-band[data-variant="why"] .feature-card:hover .feature-card-photo { transform:scale(1.05); }
+.feature-band[data-variant="why"] .feature-card-body { position:relative; z-index:2; margin-top:auto; padding:22px; }
+/* Tips: the photo on top, then a large faint number beside the heading. */
+.feature-band[data-variant="tips"] .feature-card-photo { aspect-ratio:16/10; }
+.feature-band[data-variant="tips"] .feature-card-body { position:relative; padding:20px 22px 24px; }
+.feature-band[data-variant="tips"] .feature-card-num { position:absolute; top:10px; right:18px; font-family:Georgia,'Times New Roman',serif; font-size:44px; font-weight:400; letter-spacing:0; color:#d6f69040; }
+.feature-band[data-variant="tips"] .feature-card h3 { margin-top:0; padding-right:56px; }
+@media (prefers-reduced-motion:reduce) { .feature-band[data-variant="why"] .feature-card-photo { transition:none; } }
+@media(min-width:640px) {
+  .feature-band { padding:56px 32px; }
+  .feature-band-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+}
+@media(min-width:1024px) {
+  .feature-band { padding:72px 48px; }
+  .feature-band[data-variant="why"] .feature-band-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .feature-band[data-variant="why"] .feature-band-grid[data-count="4"] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .feature-band[data-variant="tips"] .feature-band-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}

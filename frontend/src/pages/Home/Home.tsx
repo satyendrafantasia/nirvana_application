@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
 import FeaturedSpas from './FeaturedSpas';
 import { useAuth } from '../../hooks/useAuth';
+import FeatureBand, { type Feature } from '../../components/common/FeatureBand';
 
 /** Illustrative stock photographs (Pexels license), the same set the demo spas use. */
 const pexels = (id: number, width: number) =>
@@ -16,6 +17,16 @@ const RITUALS = [
   { index: '01 / RESTORE', symbol: '◌', title: 'Release the day.', text: 'Explore massages & body treatments', to: '/spas?serviceName=Massage', photo: 3230236 },
   { index: '02 / RENEW', symbol: '✳', title: 'Find your glow.', text: 'Discover facials & skin rituals', to: '/spas?serviceName=Facial', photo: 7795398 },
   { index: '03 / REPEAT', symbol: '∞', title: 'Make it a ritual.', text: 'Explore wellness packages', to: '/packages', photo: 6187646 }
+];
+
+/** Why book through Nirvana: what it does for a guest, as the About page describes it. */
+const WHY_NIRVANA: Feature[] = [
+  { title: 'The right spa, nearby', text: 'Search by area, spa or treatment, and narrow it down by rating, price or what is open now.', photo: 9795002 },
+  { title: 'Real prices, up front', text: 'Every treatment with its duration and price, from the spa itself, and the total before you confirm.', photo: 39344587 },
+  { title: 'Your therapist, your time', text: 'See the therapists, pick one if you like, and choose a free time that suits you.', photo: 3865493 },
+  { title: 'Pay your way', text: 'Pay securely online, or at the spa where it offers that.', photo: 4968635 },
+  { title: 'Packages and gift cards', text: 'Wellness packages for regular visits, and gift cards to send someone a little time for themselves.', photo: 12899589 },
+  { title: 'Every booking in one place', text: 'Reminders and calendar invites, and reschedule or cancel within the spa’s policy.', photo: 8244386 }
 ];
 
 const Home = () => {
@@ -54,6 +65,9 @@ const Home = () => {
           </Link>
         ))}
       </section>
+
+      <FeatureBand id="why-nirvana" eyebrow="WHY CHOOSE NIRVANA" title="Spa time, made simple"
+        intro="Find, book and enjoy a spa visit, all in one place." items={WHY_NIRVANA} />
 
       <FeaturedSpas key={user?.id ?? 'guest'} userId={user?.id} />
     </div>
