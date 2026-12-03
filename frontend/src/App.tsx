@@ -19,7 +19,7 @@ function App() {
   // company pages share the lighter "guest" look.
   const authPage = /^\/(auth\/(login|register|otp|password|email-link)|owner\/(login|signup))(\/|$)/.test(pathname);
   const guestArea = !consoleArea && !authPage &&
-    /^\/(me|support|gift-cards|about|contact|privacy|terms|discover)(\/|$)/.test(pathname);
+    /^\/(me|support|gift-cards|about|contact|privacy|terms|discover|refund-policy|faq|partners|corporate-wellness|offers|cities|treatments)(\/|$)/.test(pathname);
   const area = consoleArea ? 'console-area' : guestArea ? 'guest-area' : authPage ? 'auth-area' : '';
   return (
     <div className="min-h-screen flex flex-col bg-[#f7f8f2]">

@@ -50,7 +50,7 @@ describe('discount codes', () => {
 
   it('checks a draft before it is sent', () => {
     const ok = { code: 'LOTUS20', discountType: 'PERCENTAGE' as const, percent: '20', amount: '', cap: '', minimum: '',
-      from: '2026-12-01', to: '2026-12-31', perCustomer: '1', total: '', serviceIds: [] };
+      from: '2026-12-01', to: '2026-12-31', perCustomer: '1', total: '', serviceIds: [], showOnOffers: false };
     expect(draftProblem(ok)).toBe('');
     expect(draftProblem({ ...ok, code: 'a b' })).toContain('letters, digits');
     expect(draftProblem({ ...ok, percent: '95' })).toBe('Choose 1–90% off.');

@@ -35,7 +35,14 @@ const paths = new Set([
   '/gift-cards',
   '/admin/gift-cards',
   '/privacy',
-  '/terms'
+  '/terms',
+  '/refund-policy',
+  '/faq',
+  '/partners',
+  '/corporate-wellness',
+  '/offers',
+  '/cities',
+  '/treatments'
 ]);
 export function isAppRoute(value: string) {
   const path = value.replace(/\/+$/, '');
@@ -45,6 +52,7 @@ export function isAppRoute(value: string) {
     /^\/admin\/users\/\d+$/.test(path) ||
     /^\/discover\/places\/[^/]+$/.test(path) ||
     /^\/(booking|owner)(\/|$)/.test(path) ||
-    /^\/(spas|features|b)\/[^/]+$/.test(path)
+    /^\/(spas|features|b)\/[^/]+$/.test(path) ||
+    /^\/(cities|treatments)\/[a-z-]{2,40}$/.test(path)
   );
 }

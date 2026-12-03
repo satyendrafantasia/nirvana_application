@@ -104,6 +104,7 @@ public class SecurityConfig {
                                 "/api/packages/spas",
                                 "/api/v1/spa/{id:\\d+}/packages/available",
                                 "/api/faqs",
+                                "/api/offers",
                                 // Crawler files and the server-rendered public spa pages.
                                 "/robots.txt",
                                 "/sitemap.xml",

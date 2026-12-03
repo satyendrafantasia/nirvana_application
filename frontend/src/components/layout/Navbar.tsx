@@ -83,7 +83,7 @@ const Navbar = () => {
               <NavLink to="/discover">Discover nearby</NavLink>
               {/* Admin-only accounts own no spa: their tools are in the Admin menu instead. */}
               {!(isAdmin(user?.roles) && !ownsSpas(user?.roles)) && (
-                <NavLink to={isStaff(user?.roles) || isDeskStaff(user?.roles) ? '/owner' : '/owner/login'}>
+                <NavLink to={isStaff(user?.roles) || isDeskStaff(user?.roles) ? '/owner' : '/partners'}>
                   {isStaff(user?.roles) ? 'Owner dashboard' : isDeskStaff(user?.roles) ? 'Front desk' : 'For spa owners'}
                 </NavLink>
               )}

@@ -1,4 +1,5 @@
 import { isAppRoute } from './routes';
+import { CITIES, TREATMENTS } from '../pages/Info/exploreData';
 import { describe, expect, it } from 'vitest';
 import { publicOrigin, robots, seoHead, sitemap } from './site';
 describe('public discovery metadata', () => {
@@ -7,6 +8,9 @@ describe('public discovery metadata', () => {
     expect(isAppRoute('/spas/12')).toBe(true);
     expect(isAppRoute('/booking/receipt')).toBe(true);
     for (const path of ['/gift-cards', '/admin/gift-cards', '/support', '/admin/support']) expect(isAppRoute(path)).toBe(true);
+    for (const path of ['/refund-policy', '/faq', '/partners', '/corporate-wellness', '/offers', '/cities', '/cities/delhi', '/treatments', '/treatments/facial'])
+      expect(isAppRoute(path)).toBe(true);
+    expect(isAppRoute('/cities/delhi/extra')).toBe(false);
     expect(isAppRoute('/unexpected')).toBe(false);
     expect(isAppRoute('/spas/12/missing')).toBe(false);
   });
@@ -16,7 +20,8 @@ describe('public discovery metadata', () => {
     expect(head).toContain(origin + '/nirvana-social.png');
     expect(head).toContain('application/ld+json');
     expect(head).toContain('data-site-head');
-    expect(sitemap(origin).match(/<loc>/g)).toHaveLength(6);
+    // Home, five company pages, seven help and explore pages, and a page per city and treatment guide.
+    expect(sitemap(origin).match(/<loc>/g)).toHaveLength(13 + CITIES.length + TREATMENTS.length);
   });
   it('keeps private pages and unconfigured deployments out of the index', () => {
     expect(robots('')).toContain('Disallow: /');

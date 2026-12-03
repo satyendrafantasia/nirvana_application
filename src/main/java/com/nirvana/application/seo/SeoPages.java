@@ -207,7 +207,8 @@ public class SeoPages {
                     .max(LocalDate::compareTo).orElse(null);
             url(xml, base + "/", newest);
             url(xml, base + "/spas", newest);
-            for (String path : List.of("/about", "/contact", "/packages", "/privacy", "/terms")) {
+            for (String path : List.of("/about", "/contact", "/packages", "/privacy", "/terms", "/refund-policy", "/faq",
+                    "/partners", "/corporate-wellness", "/offers", "/cities", "/treatments")) {
                 url(xml, base + path, null);
             }
             Map<String, LocalDate> cities = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);

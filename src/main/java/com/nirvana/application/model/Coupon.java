@@ -63,6 +63,10 @@ public class Coupon extends BaseEntity {
     @Column(name = "applies_to_services", columnDefinition = "json")
     private String appliesToServicesJson;
 
+    /** The spa chose to list this code on the public Offers page. Codes stay private unless they opt in. */
+    @Column(name = "show_on_offers", nullable = false)
+    private boolean showOnOffers = false;
+
     @Column(name = "meta", columnDefinition = "json")
     private String metaJson;
 

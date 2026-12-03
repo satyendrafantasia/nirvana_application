@@ -1,3 +1,5 @@
+import { CITIES, TREATMENTS } from '../pages/Info/exploreData';
+
 export interface PageMeta {
   title: string;
   summary: string;
@@ -34,6 +36,55 @@ export const pageMeta: Record<string, PageMeta> = {
       'Review the terms for appointments, spa services, cancellations, packages and payments on Nirvana.',
     index: true
   },
+  '/refund-policy': {
+    title: 'Cancellation and refund policy',
+    summary:
+      'How to cancel or reschedule a spa appointment on Nirvana, cancellation fees, and when and how refunds are paid.',
+    index: true
+  },
+  '/faq': {
+    title: 'Help centre and FAQs',
+    summary:
+      'Answers to common questions about booking spas, payments, cancellations, refunds, packages, gift cards and your account.',
+    index: true
+  },
+  '/partners': {
+    title: 'List your spa on Nirvana',
+    summary:
+      'Get online bookings, a spa page, scheduling and payouts. Create a free partner account and list your spa on Nirvana.',
+    index: true
+  },
+  '/corporate-wellness': {
+    title: 'Corporate wellness',
+    summary:
+      'Spa and massage benefits for your team: wellness passes, gift cards and company offers at spas across India.',
+    index: true
+  },
+  '/offers': {
+    title: 'Spa offers and discount codes',
+    summary: 'Current offers and discount codes from spas on Nirvana. Copy a code and use it at checkout.',
+    index: true
+  },
+  '/cities': {
+    title: 'Spas by city',
+    summary: 'Find spas and massage centres to book in Delhi, Gurugram, Noida, Mumbai, Bengaluru and more cities.',
+    index: true
+  },
+  '/treatments': {
+    title: 'Spa treatments guide',
+    summary: 'A quick guide to common spa treatments, from Swedish and deep tissue massage to facials, and spas that offer them.',
+    index: true
+  },
+  ...Object.fromEntries(CITIES.map((c) => ['/cities/' + c.slug, {
+    title: `Spas in ${c.name}`,
+    summary: `Compare spas in ${c.name}: treatments, prices, photos and reviews. Book a spa appointment online on Nirvana.`,
+    index: true
+  }])),
+  ...Object.fromEntries(TREATMENTS.map((t) => ['/treatments/' + t.slug, {
+    title: t.name,
+    summary: `${t.short} What to expect from a ${t.name.toLowerCase()}, who it suits, and spas on Nirvana that offer it.`,
+    index: true
+  }])),
   '/auth/login': {
     title: 'Customer sign in',
     summary:

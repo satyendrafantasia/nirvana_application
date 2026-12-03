@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { TREATMENTS } from '../../pages/Info/exploreData';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../hooks/useAuth';
 import client from '../../api/client';
@@ -12,7 +13,7 @@ export default function Footer() {
     refetchInterval: 60000,
     queryFn: async () => (await client.get<number>('/api/me/support/unread')).data
   });
-  const treatments = ['Aromatherapy Massage', 'Deep Tissue Massage', 'Swedish Massage', 'Foot Massage', 'Head and Shoulder Massage'];
+  const treatments = TREATMENTS.filter((t) => ['swedish-massage', 'deep-tissue-massage', 'aromatherapy-massage', 'thai-massage', 'facial'].includes(t.slug));
   return (
     <footer className="site-footer">
       <div className="mx-auto max-w-6xl px-4">
@@ -49,30 +50,43 @@ export default function Footer() {
               <ul>
                 <li><Link to="/spas">Explore spas</Link></li>
                 <li><Link to="/packages">Packages</Link></li>
+                <li><Link to="/offers">Offers</Link></li>
+                <li><Link to="/cities">Spas by city</Link></li>
                 <li><Link to="/discover">Discover nearby</Link></li>
-                <li><Link to="/about">About</Link></li>
-                <li><Link to="/owner/login">For spa owners</Link></li>
+                <li><Link to="/gift-cards">Gift cards</Link></li>
               </ul>
             </div>
             <div>
               <p className="footer-heading">Popular treatments</p>
               <ul>
                 {treatments.map((t) => (
-                  <li key={t}><Link to={`/spas?serviceName=${encodeURIComponent(t)}`}>{t}</Link></li>
+                  <li key={t.slug}><Link to={`/treatments/${t.slug}`}>{t.name}</Link></li>
                 ))}
+                <li><Link to="/treatments">All treatments</Link></li>
               </ul>
             </div>
             <div>
               <p className="footer-heading">Help &amp; booking</p>
               <ul>
+                <li><Link to="/faq">Help centre</Link></li>
                 <li><Link to="/contact">Contact us</Link></li>
                 <li>
                   <Link to="/support">
                     Booking support{user && !!unread.data && ` (${unread.data} updated)`}
                   </Link>
                 </li>
+                <li><Link to="/refund-policy">Cancellations &amp; refunds</Link></li>
                 <li><Link to="/terms">Booking terms</Link></li>
                 <li><Link to="/privacy">Privacy</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="footer-heading">Company</p>
+              <ul>
+                <li><Link to="/about">About</Link></li>
+                <li><Link to="/partners">List your spa</Link></li>
+                <li><Link to="/corporate-wellness">Corporate wellness</Link></li>
+                <li><Link to="/owner/login">Spa owner login</Link></li>
               </ul>
             </div>
           </nav>

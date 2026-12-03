@@ -18,6 +18,8 @@ export type OwnerCoupon = {
   maxUsesGlobal?: number;
   serviceIds: number[];
   active: boolean;
+  /** Listed on the public Offers page. */
+  showOnOffers?: boolean;
   timesUsed: number;
   state: 'LIVE' | 'SCHEDULED' | 'EXPIRED' | 'USED_UP' | 'OFF';
 };
@@ -47,7 +49,7 @@ export function describeCoupon(c: Pick<OwnerCoupon, 'discountType' | 'percentOff
 
 type Draft = {
   code: string; discountType: 'PERCENTAGE' | 'FLAT'; percent: string; amount: string; cap: string; minimum: string;
-  from: string; to: string; perCustomer: string; total: string; serviceIds: number[];
+  from: string; to: string; perCustomer: string; total: string; serviceIds: number[]; showOnOffers: boolean;
 };
 /** YYYY-MM-DD in the owner's own calendar (not UTC), for date inputs. */
 export const localDate = (value: string | number | Date) => new Date(value).toLocaleDateString('en-CA');
@@ -55,13 +57,13 @@ const today = () => localDate(Date.now());
 const inDays = (n: number) => localDate(Date.now() + n * 86400000);
 const blank = (): Draft => ({
   code: '', discountType: 'PERCENTAGE', percent: '10', amount: '', cap: '', minimum: '',
-  from: today(), to: inDays(30), perCustomer: '1', total: '', serviceIds: []
+  from: today(), to: inDays(30), perCustomer: '1', total: '', serviceIds: [], showOnOffers: false
 });
 const fromCoupon = (c: OwnerCoupon): Draft => ({
   code: c.code, discountType: c.discountType, percent: c.percentOff ? String(c.percentOff) : '', amount: rupees(c.amountOffCents),
   cap: rupees(c.maxDiscountCents), minimum: rupees(c.minOrderCents), from: localDate(c.validFrom), to: localDate(c.validTo),
   perCustomer: c.maxUsesPerUser ? String(c.maxUsesPerUser) : '', total: c.maxUsesGlobal ? String(c.maxUsesGlobal) : '',
-  serviceIds: c.serviceIds
+  serviceIds: c.serviceIds, showOnOffers: !!c.showOnOffers
 });
 
 /** Problems in a draft before it goes to the server, in the order the owner would fix them. */
@@ -99,6 +101,7 @@ export default function OwnerCoupons({ spa }: { spa: string }) {
     maxUsesPerUser: toInt(d.perCustomer),
     maxUsesGlobal: toInt(d.total),
     serviceIds: d.serviceIds,
+    showOnOffers: d.showOnOffers,
     active
   });
   const done = (message: string) => {
@@ -206,6 +209,13 @@ export default function OwnerCoupons({ spa }: { spa: string }) {
               </div>
             </fieldset>
           )}
+          <label className="flex items-start gap-2 rounded-xl border bg-white px-3 py-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={draft.showOnOffers} onChange={(e) => set({ showOnOffers: e.target.checked })} />
+            <span>
+              <span className="font-medium">Show on the Nirvana Offers page</span>
+              <span className="block text-slate-600">Anyone can see this code there while it is live. Leave unticked to share it only yourself.</span>
+            </span>
+          </label>
           {problem && draft.code && <p className="text-sm text-rose-700">{problem}</p>}
           {save.isError && <p role="alert" className="text-sm text-rose-700">{errorMessage(save.error)}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -230,6 +240,7 @@ export default function OwnerCoupons({ spa }: { spa: string }) {
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="font-mono font-semibold">{c.code}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATE_STYLES[c.state]}`}>{STATE_LABELS[c.state]}</span>
+                  {c.showOnOffers && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-800">On Offers page</span>}
                 </p>
                 <p className="text-sm text-slate-700">{describeCoupon(c)}</p>
                 <p className="text-xs text-slate-500">

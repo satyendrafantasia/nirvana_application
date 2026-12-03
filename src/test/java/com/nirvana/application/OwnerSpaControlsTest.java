@@ -224,6 +224,30 @@ class OwnerSpaControlsTest {
         assertEquals(2, logged);
     }
 
+    @Test void onlyCodesTheOwnerPublishesAppearOnTheOffersPage() throws Exception {
+        String shown = "SHOWN-" + tag, hidden = "HIDDEN-" + tag;
+        var publish = coupon(shown);
+        publish.put("showOnOffers", true);
+        var created = call(post("/api/owner/spas/1/coupons"), owner(), publish);
+        assertEquals(200, created.status(), () -> String.valueOf(created.body()));
+        assertTrue(created.body().get("showOnOffers").asBoolean());
+        assertFalse(call(post("/api/owner/spas/1/coupons"), owner(), coupon(hidden)).body().get("showOnOffers").asBoolean(),
+                "codes stay private unless the owner opts in");
+
+        boolean bookable = Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT is_active=1 AND is_verified=1 AND kyc_status='APPROVED' FROM spa WHERE id=1", Boolean.class));
+        var offers = call(get("/api/offers"), null, null);
+        assertEquals(200, offers.status(), "anyone can read the offers page");
+        List<String> codes = offers.body().findValuesAsText("code");
+        assertEquals(bookable, codes.contains(shown), codes::toString);
+        assertFalse(codes.contains(hidden), codes::toString);
+
+        var withdraw = coupon(shown);
+        withdraw.put("showOnOffers", false);
+        call(put("/api/owner/spas/1/coupons/" + created.body().get("id").asLong()), owner(), withdraw);
+        assertFalse(call(get("/api/offers"), null, null).body().findValuesAsText("code").contains(shown));
+    }
+
     @Test void couponRulesAndBoundaries() throws Exception {
         String code = "RULES-" + tag;
         assertEquals(200, call(post("/api/owner/spas/1/coupons"), owner(), coupon(code)).status());
