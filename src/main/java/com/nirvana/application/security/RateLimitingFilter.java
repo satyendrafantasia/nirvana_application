@@ -47,7 +47,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         String bucket = operation == null ? path : operation;
         int max = properties.getRequests();
         if (operation != null) max = Math.min(max, properties.getAuthRequests());
-        else if (path.equals("/api/public/discovery/nearby") || path.startsWith("/api/public/support/") && "POST".equals(request.getMethod()))
+        else if (path.equals("/api/public/discovery/nearby") || (path.startsWith("/api/public/support/") || path.startsWith("/api/public/contact/")) && "POST".equals(request.getMethod()))
             max = Math.min(max, properties.getPublicDiscoveryRequests());
         // RemoteAddr comes from the container's trusted proxy configuration.
         try {

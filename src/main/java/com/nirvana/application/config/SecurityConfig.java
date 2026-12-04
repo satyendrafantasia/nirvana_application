@@ -78,6 +78,8 @@ public class SecurityConfig {
                                 // The owner of an imported spa opens a private claim invite before signing in.
                                 "/api/public/claim-invites/**",
                                 "/api/public/support/**",
+                                // The public Contact us form.
+                                "/api/public/contact/**",
                                 // Unsubscribe from checkout reminders with the signed link in the email.
                                 "/api/public/checkout-reminders/**",
                                 "/v3/api-docs/**",

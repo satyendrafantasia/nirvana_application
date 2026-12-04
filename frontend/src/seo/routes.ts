@@ -32,6 +32,7 @@ const paths = new Set([
   '/me/settings',
   '/support',
   '/admin/support',
+  '/admin/contact-messages',
   '/gift-cards',
   '/admin/gift-cards',
   '/privacy',

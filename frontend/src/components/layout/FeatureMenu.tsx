@@ -33,6 +33,7 @@ export const ADMIN_MENU: { group: string; items: { to: string; label: string; ne
       { to: '/admin/spa-leads', label: 'Spa leads' },
       { to: '/admin/listing-claims', label: 'Listing claims' },
       { to: '/admin/support', label: 'Support inbox', need: 'support' },
+      { to: '/admin/contact-messages', label: 'Contact messages', need: 'support' },
       { to: '/features/administration', label: 'Approvals, refunds & support' }
     ]
   },

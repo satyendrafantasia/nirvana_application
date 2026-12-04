@@ -55,6 +55,7 @@ const AdminDeploymentStatus = lazy(() => import('../pages/Staff/AdminDeploymentS
 const AdminIntegrations = lazy(() => import('../pages/Staff/AdminIntegrations'));
 const AdminGoogleData = lazy(() => import('../pages/Staff/AdminGoogleData'));
 const AdminBroadcasts = lazy(() => import('../pages/Staff/AdminBroadcasts'));
+const ContactMessages = lazy(() => import('../pages/Staff/ContactMessages'));
 const SavedSpas = lazy(() => import('../pages/Profile/SavedSpas'));
 const ResumeCheckout = lazy(() => import('../pages/Booking/ResumeCheckout'));
 const StopReminders = lazy(() => import('../pages/Booking/StopReminders'));
@@ -305,6 +306,7 @@ function PageRoutes({ location }: { location: Location }) {
       />
       <Route path="/support" element={<Support />} />
       <Route path="/admin/support" element={<RequireAuth allowed={isSupport}><Support staff /></RequireAuth>} />
+      <Route path="/admin/contact-messages" element={<RequireAuth allowed={isSupport}><ContactMessages /></RequireAuth>} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/privacy" element={<TrustPage kind="privacy" />} />
