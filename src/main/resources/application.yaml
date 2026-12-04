@@ -183,6 +183,10 @@ email:
   fromAddress: ${EMAIL_FROM_ADDRESS:}
   fromName: ${EMAIL_FROM_NAME:Nirvana Wellness}
 
+# Messages from the public Contact us form are emailed here when email delivery is enabled.
+contact:
+  team-email: ${CONTACT_TEAM_EMAIL:contact@nirvana-spa.in}
+
 payments:
   razorpay:
     enabled: ${RAZORPAY_ENABLED:false}

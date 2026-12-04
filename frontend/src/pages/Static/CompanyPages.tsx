@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import Button from '../../components/common/Button';
 import { ProductAttribution, SupportEmailLink } from '../../components/common/CompanyInfo';
+import ContactForm from './ContactForm';
 
 const GUEST_FEATURES = [
   {
@@ -129,18 +130,36 @@ export function AboutPage() {
 
 export function ContactPage() {
   return (
-    <article className="mx-auto max-w-2xl space-y-5 px-5 py-10">
-      <h1 className="text-3xl">Contact us</h1>
-      <ProductAttribution />
-      <section className="space-y-2">
-        <h2 className="text-xl font-semibold">General and privacy enquiries</h2>
-        <p>Email us at <SupportEmailLink />.</p>
+    <div className="about-page contact-page mx-auto max-w-6xl px-4">
+      <section className="about-hero contact-hero">
+        <p className="about-eyebrow">Contact us</p>
+        <h1>Talk to the Nirvana team</h1>
+        <p className="about-lead">
+          Questions about Nirvana, your data, or listing your spa? Send us a message and a real person will reply,
+          usually within one working day.
+        </p>
+        <div className="about-attribution"><ProductAttribution /></div>
       </section>
-      <section className="space-y-2">
-        <h2 className="text-xl font-semibold">Help with a booking</h2>
-        <p>For help with an appointment, payment or refund, open a support case. Include your booking reference if you have one.</p>
-        <Link to="/support" className="inline-block underline">Contact booking support</Link>
-      </section>
-    </article>
+
+      <div className="contact-layout">
+        <ContactForm />
+        <aside className="contact-aside" aria-label="Other ways to reach us">
+          <div className="contact-option">
+            <h2>Help with a booking</h2>
+            <p>For an appointment, payment or refund, open a support case. Include your booking reference if you have one.</p>
+            <Link to="/support" className="about-link">Contact booking support</Link>
+          </div>
+          <div className="contact-option">
+            <h2>Email us</h2>
+            <p>For general and privacy enquiries you can also write to <SupportEmailLink />.</p>
+          </div>
+          <div className="contact-option">
+            <h2>Own a spa?</h2>
+            <p>List your spa on Nirvana and take bookings online.</p>
+            <Link to="/owner/signup" className="about-link">List your spa</Link>
+          </div>
+        </aside>
+      </div>
+    </div>
   );
 }

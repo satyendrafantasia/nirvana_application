@@ -610,6 +610,43 @@ main.guest-area { background:radial-gradient(1000px 360px at 10% -60px,#eaf3d9 0
 .about-cta p { margin-top:8px; }
 .about-cta .about-actions { margin-top:0; }
 @media(prefers-reduced-motion:reduce) { .about-card, .about-card:hover { transition:none; transform:none; } }
+/* Contact page: the form beside other ways to reach us. */
+.contact-layout { display:grid; gap:24px; margin-top:32px; }
+@media(min-width:1024px) { .contact-layout { grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); align-items:start; gap:32px; } }
+.contact-form, .contact-success { padding:clamp(20px,4vw,36px); border:1px solid #e3e8dc; border-radius:28px; background:#fff; box-shadow:0 1px 2px #2035230a,0 18px 40px -32px #20352366; }
+.contact-form { position:relative; display:grid; gap:18px; }
+.contact-form h2, .contact-success h2 { font-size:clamp(22px,2.6vw,28px); line-height:1.15; font-weight:600; letter-spacing:-.04em; color:#203523; }
+.contact-hint { margin-top:-10px; font-size:13px; color:#64715e; }
+.contact-row { display:grid; gap:18px; }
+@media(min-width:640px) { .contact-row { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.contact-field { display:flex; min-width:0; flex-direction:column; gap:6px; }
+.contact-field > label { font-size:14px; font-weight:600; color:#2f4430; }
+.contact-optional { font-weight:400; color:#64715e; }
+.contact-field input:not([type=checkbox]), .contact-field select, .contact-field textarea { width:100%; min-height:46px; padding:10px 14px; border:1px solid #d9e1d0; border-radius:14px; background:#fbfcf8;
+  font-size:16px; color:#203523; transition:border-color .15s,box-shadow .15s,background .15s; }
+.contact-field textarea { resize:vertical; min-height:140px; line-height:1.6; }
+.contact-field input:focus, .contact-field select:focus, .contact-field textarea:focus { outline:none; border-color:#84a772; background:#fff; box-shadow:0 0 0 4px #d6f69066; }
+/* Beats the site-wide .guest-area field rule, which is more specific. */
+.contact-field input[aria-invalid=true], .contact-field select[aria-invalid=true], .contact-field textarea[aria-invalid=true] { border-color:#c2410c !important; background:#fff8f5 !important; }
+.contact-error { font-size:13px; font-weight:500; color:#b42318; }
+.contact-send-error { padding:10px 14px; border-radius:12px; background:#fef3f2; }
+.contact-field-foot { display:flex; justify-content:space-between; gap:12px; }
+.contact-count { flex-shrink:0; font-size:12px; color:#8a9783; }
+.contact-note { padding:12px 16px; border-radius:14px; background:#f3f7ec; font-size:14px; line-height:1.6; color:#46573e; }
+.contact-consent { display:flex; align-items:flex-start; gap:12px; font-size:14px; font-weight:400; line-height:1.6; color:#46573e; cursor:pointer; }
+.contact-consent input { flex-shrink:0; width:20px; height:20px; margin-top:2px; accent-color:#34532e; }
+.contact-trap { position:absolute; left:-10000px; width:1px; height:1px; overflow:hidden; }
+.contact-submit .ui-button { min-height:50px; width:100%; border-radius:999px; background-image:linear-gradient(135deg,#34532e,#203523); box-shadow:0 12px 22px -14px #203523e6; }
+@media(min-width:640px) { .contact-submit .ui-button { width:auto; padding-inline:32px; } }
+.contact-success { display:grid; justify-items:start; gap:14px; }
+.contact-success:focus { outline:none; }
+.contact-success p { line-height:1.7; color:#46573e; }
+.contact-success-mark { display:grid; place-items:center; width:52px; height:52px; border-radius:50%; background:#d6f690; color:#203523; font-size:24px; font-weight:700; box-shadow:0 10px 20px -12px #203523b3; }
+.contact-aside { display:grid; gap:16px; }
+.contact-option { padding:22px; border:1px solid #e3e8dc; border-radius:24px; background:linear-gradient(180deg,#fff,#fbfcf8); }
+.contact-option h2 { font-size:18px; font-weight:600; letter-spacing:-.03em; color:#203523; }
+.contact-option p { margin:6px 0 10px; font-size:14.5px; line-height:1.7; color:#5b6956; }
+.contact-option p:last-child { margin-bottom:0; }
 /* Help, policy, partner and explore pages: built on the About page's look. */
 .info-page section[id], .info-page .faq-group { scroll-margin-top:96px; }
 .about-grid-2 { margin-top:24px; }
