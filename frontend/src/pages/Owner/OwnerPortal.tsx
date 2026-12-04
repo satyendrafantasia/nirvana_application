@@ -113,6 +113,7 @@ function Tabs({ section, full }: { section: string; full: boolean }) {
   );
 }
 import PushAlerts from './PushAlerts';
+import BrowserNotifications from './BrowserNotifications';
 import StorefrontSettings from './StorefrontSettings';
 
 export default function OwnerPortal() {
@@ -216,6 +217,9 @@ function Portal() {
 
               {section === 'overview' && user && full && (
                 <PushAlerts key={user.id} user={String(user.id)} spa={id} />
+              )}
+              {section === 'overview' && user && (
+                <BrowserNotifications key={'web-push-' + user.id + '-' + id} spa={id} />
               )}
               {(['overview', 'bookings', 'payments', 'customers', 'analytics'] as const).map(
                 (view) =>

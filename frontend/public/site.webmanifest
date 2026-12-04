@@ -2,7 +2,7 @@
   "name": "Nirvana Wellness",
   "short_name": "Nirvana",
   "start_url": "/",
-  "display": "browser",
+  "display": "standalone",
   "theme_color": "#203523",
   "icons": [
     {

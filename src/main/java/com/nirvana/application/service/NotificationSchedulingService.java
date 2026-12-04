@@ -14,4 +14,7 @@ public interface NotificationSchedulingService {
     default void bookingCancelled(Booking booking) {}
 
     default void bookingRescheduled(Booking booking) {}
+
+    /** The desk checked the guest in, completed the visit or marked a no-show. */
+    default void bookingStatusChanged(Booking booking) {}
 }

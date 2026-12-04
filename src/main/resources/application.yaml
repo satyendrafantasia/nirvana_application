@@ -316,6 +316,16 @@ gift-cards:
   # RBI requires gift instruments to stay valid for at least a year; lower values are raised to 365.
   validity-days: ${GIFT_CARD_VALIDITY_DAYS:365}
 
+# Browser notifications (VAPID Web Push) to spa owners and front-desk staff. Generate a key pair once
+# (`npx web-push generate-vapid-keys`, or the node one-liner in docs/operations.md) and keep it in the environment; never commit it. Changing
+# the keys invalidates every browser's subscription. Empty keys turn the feature off.
+web-push:
+  vapid:
+    public-key: ${WEB_PUSH_VAPID_PUBLIC_KEY:}
+    private-key: ${WEB_PUSH_VAPID_PRIVATE_KEY:}
+    # Contact for the push services: an https URL or mailto: address.
+    subject: ${WEB_PUSH_VAPID_SUBJECT:https://nirvana-spa.in}
+
 # Booking SMS to spas, with a private link to confirm or decline. Uses the sms settings above
 # (AWS SNS). Indian carriers need a DLT-registered sender and one template per message kind.
 spa-alerts:

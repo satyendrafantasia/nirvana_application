@@ -28,9 +28,10 @@ class BookingNotificationTest {
     com.nirvana.application.service.GuestWhatsApp guestWhatsApp = mock(com.nirvana.application.service.GuestWhatsApp.class);
     com.nirvana.application.service.OwnerPush push = mock(com.nirvana.application.service.OwnerPush.class);
     BookingRepository bookings = mock(BookingRepository.class);
+    com.nirvana.application.service.StaffWebPush webPush = mock(com.nirvana.application.service.StaffWebPush.class);
     org.springframework.jdbc.core.JdbcTemplate jdbc = mock(org.springframework.jdbc.core.JdbcTemplate.class);
     NotificationSchedulingServiceImpl service = new NotificationSchedulingServiceImpl(sender, jdbc, bookings,
-            mock(PlatformTransactionManager.class), mock(com.nirvana.application.service.SpaBookingAlerts.class), guestWhatsApp, push, mock(com.nirvana.application.service.AppointmentRequestAlerts.class));
+            mock(PlatformTransactionManager.class), mock(com.nirvana.application.service.SpaBookingAlerts.class), guestWhatsApp, push, mock(com.nirvana.application.service.AppointmentRequestAlerts.class), webPush);
     Booking booking;
 
     @BeforeEach void setUp() {
@@ -73,6 +74,56 @@ class BookingNotificationTest {
                 "booking_id",7L,"revision",0,"event_kind","CONFIRMED","audience","SPA_PUSH","device_id",42L)));
         service.drain();
         verify(push).send(42L,7L,0L,"CONFIRMED");
+    }
+
+    @Test void ownerAndDeskBrowsersAreQueuedForEachBookingChange() {
+        service.scheduleBookingNotifications(booking);
+        service.bookingRescheduled(booking);
+        booking.setStatus(BookingStatus.CANCELLED);
+        service.bookingCancelled(booking);
+        for (String event : List.of("CONFIRMED", "RESCHEDULED", "CANCELLED")) verify(webPush).enqueue(booking, event);
+        booking.setStatus(BookingStatus.NO_SHOW);
+        service.bookingStatusChanged(booking);
+        verify(webPush).enqueue(booking, "NO_SHOW");
+    }
+
+    @Test void unpaidBookingsDoNotReachStaffBrowsers() {
+        booking.setStatus(BookingStatus.PENDING_PAYMENT);
+        service.bookingRescheduled(booking);
+        booking.setCancellationReasonCode("PAYMENT_TIMEOUT");
+        booking.setStatus(BookingStatus.CANCELLED);
+        service.bookingCancelled(booking);
+        verifyNoInteractions(webPush);
+    }
+
+    private void pendingStaffPush(String event) {
+        when(jdbc.queryForList(contains("SELECT id FROM booking_alert_job"), eq(Long.class))).thenReturn(List.of(12L));
+        when(jdbc.queryForList(contains("FOR UPDATE"), eq(12L))).thenReturn(List.of(java.util.Map.of(
+                "booking_id",7L,"revision",0,"event_kind",event,"audience","STAFF_WEBPUSH","device_id",55L)));
+    }
+
+    @Test void staffBrowserJobIsDeliveredToItsSubscription() {
+        pendingStaffPush("CONFIRMED");
+        when(webPush.deliver(55L, booking, "CONFIRMED")).thenReturn(true);
+        service.drain();
+        verify(webPush).deliver(55L, booking, "CONFIRMED");
+        verify(jdbc).update(contains("SET state=?"), eq("DONE"), eq(12L));
+        verifyNoInteractions(sender, push);
+    }
+
+    @Test void staffBrowserJobForAStaleBookingIsDropped() {
+        pendingStaffPush("CONFIRMED");
+        booking.setStatus(BookingStatus.CANCELLED);
+        service.drain();
+        verify(webPush, never()).deliver(anyLong(), any(), anyString());
+        verify(jdbc).update(contains("SET state=?"), eq("OBSOLETE"), eq(12L));
+    }
+
+    @Test void pushServiceFailureRetriesTheStaffBrowserJob() {
+        pendingStaffPush("ARRIVED");
+        when(webPush.deliver(55L, booking, "ARRIVED")).thenThrow(new IllegalStateException("503"));
+        service.drain();
+        verify(jdbc).update(contains("attempts=attempts+1"), eq(12L));
     }
 
     @Test void guestsWhoAgreedGetAWhatsAppJobToo() {

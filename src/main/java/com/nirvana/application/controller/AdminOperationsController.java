@@ -55,7 +55,7 @@ public class AdminOperationsController {
             LEFT JOIN app_user u ON u.id=COALESCE(b.user_id,r.user_id)
             LEFT JOIN desk_guest g ON g.spa_id=s.id AND g.user_id=u.id
             LEFT JOIN app_user a ON a.id=j.assigned_to LEFT JOIN spa_booking_confirmation c ON c.booking_id=b.id
-            WHERE j.id>? AND ( (?=1 AND j.state='RESOLVED') OR (?=0 AND j.state IN ('FAILED','NEEDS_CONTACT')) )
+            WHERE j.id>? AND j.audience<>'STAFF_WEBPUSH' AND ( (?=1 AND j.state='RESOLVED') OR (?=0 AND j.state IN ('FAILED','NEEDS_CONTACT')) )
             ORDER BY j.id LIMIT 51
             """, after,resolved,resolved);
     }
