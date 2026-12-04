@@ -90,7 +90,11 @@ class ClaimInviteTest {
         v.setRegistrationConsumed(false); v.setLoginConsumed(false); v.setPasswordResetConsumed(false); otps.saveAndFlush(v);
         String body = json.writeValueAsString(Map.of("accountType", "CUSTOMER", "registrationToken", token, "fullName", "Asha Rao",
                 "password", "CustomerTest123!", "acceptPrivacyPolicy", true));
-        long id = json.readTree(mvc.perform(post("/api/auth/register/complete").contentType("application/json").content(body))
+        // Each sign-up comes from its own address: the sign-up rate limit is shared with other test classes.
+        int n = IPS.getAndIncrement();
+        String address = "10.78." + (n / 250) + "." + (n % 250 + 1);
+        long id = json.readTree(mvc.perform(post("/api/auth/register/complete").with(r -> { r.setRemoteAddr(address); return r; })
+                        .contentType("application/json").content(body))
                 .andReturn().getResponse().getContentAsString()).get("user").get("id").asLong();
         if (phone != null) jdbc.update("UPDATE app_user SET phone=?, phone_verified=1 WHERE id=?", phone, id);
         return id;
