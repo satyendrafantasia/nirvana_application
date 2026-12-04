@@ -102,7 +102,7 @@ describe('the notification control', () => {
   });
 
   it('is shown to owners and desk staff on the overview', () => {
-    expect(portal).toContain("{section === 'overview' && user && (\n                <BrowserNotifications");
+    expect(portal).toMatch(/\{section === 'overview' && user && \(\r?\n\s+<BrowserNotifications/);
   });
 });
 
