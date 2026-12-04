@@ -46,7 +46,8 @@ public class SpaAlertWhatsApp {
                             @Value("${spa-alerts.whatsapp.templates.new:nirvana_spa_booking_new}") String newTemplate,
                             @Value("${spa-alerts.whatsapp.templates.reminder:nirvana_spa_booking_reminder}") String reminderTemplate,
                             @Value("${spa-alerts.whatsapp.templates.cancelled:nirvana_spa_booking_cancelled}") String cancelledTemplate,
-                            @Value("${spa-alerts.whatsapp.templates.moved:nirvana_spa_booking_moved}") String movedTemplate) {
+                            @Value("${spa-alerts.whatsapp.templates.moved:nirvana_spa_booking_moved}") String movedTemplate,
+                            @Value("${spa-alerts.whatsapp.templates.claim-invite:}") String claimInviteTemplate) {
         this.http = builder.connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(15)).build();
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.apiVersion = apiVersion;
@@ -54,7 +55,8 @@ public class SpaAlertWhatsApp {
         this.accessToken = accessToken;
         this.language = language;
         this.templates = Map.of(SpaAlertSms.Kind.NEW, newTemplate, SpaAlertSms.Kind.REMINDER, reminderTemplate,
-                SpaAlertSms.Kind.CANCELLED, cancelledTemplate, SpaAlertSms.Kind.MOVED, movedTemplate);
+                SpaAlertSms.Kind.CANCELLED, cancelledTemplate, SpaAlertSms.Kind.MOVED, movedTemplate,
+                SpaAlertSms.Kind.CLAIM_INVITE, claimInviteTemplate);
         this.configured = StringUtils.hasText(phoneNumberId) && StringUtils.hasText(accessToken);
         this.on = "WHATSAPP".equalsIgnoreCase(channel) && configured;
         if ("WHATSAPP".equalsIgnoreCase(channel) && !on)
@@ -64,6 +66,11 @@ public class SpaAlertWhatsApp {
     /** Whether spa alerts go out on WhatsApp. */
     public boolean enabled() {
         return on;
+    }
+
+    /** Whether spa alerts go out on WhatsApp and an approved template exists for this kind. */
+    public boolean enabled(SpaAlertSms.Kind kind) {
+        return on && StringUtils.hasText(templates.get(kind));
     }
 
     /** Whether a WhatsApp business number is set up at all (guest messages use it too). */

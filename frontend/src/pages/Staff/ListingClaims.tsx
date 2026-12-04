@@ -15,7 +15,7 @@ export type Claim = {
   postalCode?: string;
   addressLine?: string;
   placeId: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
   consentedAt: string;
   termsVersion: string;
   ownerEmail: string;
@@ -33,7 +33,8 @@ export type Claim = {
 const statuses = [
   ['PENDING', 'Waiting for review'],
   ['APPROVED', 'Approved'],
-  ['REJECTED', 'Rejected']
+  ['REJECTED', 'Rejected'],
+  ['REVOKED', 'Owner removed']
 ] as const;
 
 export const googleListingUrl = (claim: Pick<Claim, 'spaName' | 'placeId'>) =>
@@ -68,6 +69,11 @@ export function ClaimCard({ claim }: { claim: Claim }) {
             ? { verificationNote: verificationNote.trim() }
             : undefined
       ),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['listing-claims'] })
+  });
+  const [revoking, setRevoking] = useState(false);
+  const revoke = useMutation({
+    mutationFn: async () => client.post(`/api/admin/listing-claims/${claim.id}/revoke`, { reason: reason.trim() }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['listing-claims'] })
   });
   const address = [claim.addressLine, claim.city, claim.state, claim.postalCode]
@@ -122,6 +128,46 @@ export function ClaimCard({ claim }: { claim: Claim }) {
           </>
         )}
       </dl>
+      {claim.status === 'APPROVED' && claim.existingInventory && (
+        <div className="space-y-3 border-t pt-4">
+          {revoking ? (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                revoke.mutate();
+              }}
+            >
+              <label className="block text-sm font-medium">
+                Why is this owner being removed?
+                <textarea
+                  className="mt-1 w-full rounded-lg border p-2 font-normal"
+                  required
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </label>
+              <p className="text-sm text-slate-600">
+                The spa stays live with its bookings, but this account can no longer manage it, and the spa can be claimed again.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={!reason.trim() || revoke.isPending}>
+                  {revoke.isPending ? 'Removing…' : 'Remove owner'}
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setRevoking(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button variant="secondary" onClick={() => setRevoking(true)}>
+              Remove this owner and reopen the spa for claiming
+            </Button>
+          )}
+          {revoke.isError && <p role="alert" className="text-rose-700">{errorMessage(revoke.error)}</p>}
+        </div>
+      )}
       {claim.status === 'PENDING' && (
         <div className="space-y-3 border-t pt-4">
           <p className="text-sm text-slate-600">

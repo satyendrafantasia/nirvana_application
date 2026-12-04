@@ -75,6 +75,8 @@ public class SecurityConfig {
                                 "/api/public/discovery/**",
                                 // A spa answers its booking SMS from a private link, without an account.
                                 "/api/public/spa-bookings/**",
+                                // The owner of an imported spa opens a private claim invite before signing in.
+                                "/api/public/claim-invites/**",
                                 "/api/public/support/**",
                                 // Unsubscribe from checkout reminders with the signed link in the email.
                                 "/api/public/checkout-reminders/**",

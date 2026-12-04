@@ -6,6 +6,7 @@ import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import { useAuth } from '../../hooks/useAuth';
 import { isAdmin } from '../../auth/roles';
+import { BulkInvite, InviteOwner, useClaimInvitesEnabled } from './ClaimInvites';
 
 export const STATUSES = ['NEW', 'CONTACTED', 'INTERESTED', 'ONBOARDED', 'NOT_INTERESTED'] as const;
 export type LeadStatus = (typeof STATUSES)[number];
@@ -33,6 +34,7 @@ export type Lead = {
   spaId?: number;
   published?: number;
   needsOwner?: number;
+  lastInviteAt?: string;
 };
 type Page = { content: Lead[]; total: number; page: number; counts: Record<string, number> };
 type ImportResult = { created: number; updated: number; skipped: number; problems: string[] };
@@ -155,7 +157,13 @@ function ImportLeads() {
   );
 }
 
-export function LeadCard({ lead }: { lead: Lead }) {
+export function LeadCard({ lead, invites = false, selected, onSelect }: {
+  lead: Lead;
+  /** Claim invites are configured, so owners can be texted a takeover link. */
+  invites?: boolean;
+  selected?: boolean;
+  onSelect?: (on: boolean) => void;
+}) {
   const qc = useQueryClient();
   const [status, setStatus] = useState<LeadStatus>(lead.status);
   const [notes, setNotes] = useState(lead.notes || '');
@@ -252,6 +260,17 @@ export function LeadCard({ lead }: { lead: Lead }) {
         <Button type="submit" disabled={assign.isPending}>Assign verified owner</Button>
         {assign.isError && <p role="alert">{errorMessage(assign.error)}</p>}
       </form>}
+      {!!lead.needsOwner && !!lead.published && invites && (
+        <div className="flex flex-wrap items-center gap-3">
+          {onSelect && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!selected} onChange={(e) => onSelect(e.target.checked)} />
+              Select for invites
+            </label>
+          )}
+          <InviteOwner leadId={lead.id} name={lead.name} lastInviteAt={lead.lastInviteAt} />
+        </div>
+      )}
       {lead.lastContactedAt && (
         <p className="text-xs text-slate-500">Last contacted {new Date(lead.lastContactedAt).toLocaleDateString()}</p>
       )}
@@ -266,6 +285,8 @@ export default function SpaLeads() {
   const [status, setStatus] = useState<string>('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(0);
+  const [selected, setSelected] = useState<Record<number, string>>({});
+  const invites = useClaimInvitesEnabled(allowed);
   const leads = useQuery({
     queryKey: ['spa-leads', status, q, page],
     queryFn: async () =>
@@ -310,8 +331,30 @@ export default function SpaLeads() {
       {leads.isPending && <p role="status">Loading leads…</p>}
       {leads.isError && <p role="alert" className="text-rose-700">{errorMessage(leads.error)}</p>}
       {leads.data?.content.length === 0 && <p className="card p-6 text-slate-600">No spas here yet.</p>}
+      {invites.data && leads.data?.content.some((l) => l.needsOwner && l.published) && (
+        <BulkInvite
+          leadIds={Object.keys(selected).map(Number)}
+          names={selected}
+          onDone={() => setSelected({})}
+        />
+      )}
       <div className="space-y-3">
-        {leads.data?.content.map((lead) => <LeadCard key={`${lead.id}-${lead.status}-${lead.notes || ''}`} lead={lead} />)}
+        {leads.data?.content.map((lead) => (
+          <LeadCard
+            key={`${lead.id}-${lead.status}-${lead.notes || ''}`}
+            lead={lead}
+            invites={!!invites.data}
+            selected={lead.id in selected}
+            onSelect={(on) =>
+              setSelected((current) => {
+                const next = { ...current };
+                if (on) next[lead.id] = lead.name;
+                else delete next[lead.id];
+                return next;
+              })
+            }
+          />
+        ))}
       </div>
       {pages > 1 && (
         <div className="flex items-center justify-between">

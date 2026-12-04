@@ -126,9 +126,7 @@ public class ListingClaimService {
         if (!SpaPlaceFilter.isSpa(places.claimDetails(request.placeId()))) throw notSpa();
         jdbc.queryForList("SELECT id FROM spa WHERE google_place_id=? FOR UPDATE", Long.class, request.placeId());
         var existing = inventory.available(request.placeId());
-        Long pending = jdbc.queryForObject("SELECT COUNT(*) FROM spa_listing_claim WHERE user_id=? AND status='PENDING'", Long.class, userId);
-        if (pending != null && pending >= MAX_PENDING_CLAIMS)
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You have " + pending + " claims waiting for review. Please wait for those to be reviewed.");
+        checkPendingLimit(userId);
         String phoneCheck = trim(request.phoneVerificationId());
         java.time.LocalDateTime phoneVerifiedAt = phoneCheck == null ? null : phoneChecks.consume(userId, request.placeId(), phoneCheck);
 
@@ -174,14 +172,28 @@ public class ListingClaimService {
 
     private Map<String, Object> recordClaim(long spaId, Long userId, ClaimRequest request,
             java.time.LocalDateTime phoneVerifiedAt, String phoneCheck, String clientIp, String userAgent, String profile) {
+        insertClaim(spaId, userId, request.placeId(), phoneVerifiedAt, phoneCheck, clientIp, userAgent, profile);
+        return Map.of("spaId", spaId, "name", request.name(), "status", "PENDING",
+                "phoneVerified", phoneVerifiedAt != null, "existingInventory", profile != null);
+    }
+
+    /** Records a PENDING claim with the owner's consent to the current terms, returning its id. */
+    long insertClaim(long spaId, Long userId, String placeId, java.time.LocalDateTime phoneVerifiedAt, String phoneCheck,
+            String clientIp, String userAgent, String profile) {
         jdbc.update("""
                 INSERT INTO spa_listing_claim (spa_id,user_id,google_place_id,terms_version,declaration,consented_at,
                     phone_verified_at,phone_verification_id,client_ip,user_agent,status,existing_inventory,submitted_profile)
                 VALUES (?,?,?,?,?,?,?,?,?,?,'PENDING',?,?)""",
-                spaId, userId, request.placeId(), TERMS_VERSION, DECLARATION, OffsetDateTime.now(ZoneOffset.UTC),
+                spaId, userId, placeId, TERMS_VERSION, DECLARATION, OffsetDateTime.now(ZoneOffset.UTC),
                 phoneVerifiedAt, phoneCheck, cut(clientIp, 64), cut(userAgent, 255), profile != null, profile);
-        return Map.of("spaId", spaId, "name", request.name(), "status", "PENDING",
-                "phoneVerified", phoneVerifiedAt != null, "existingInventory", profile != null);
+        return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+    }
+
+    /** Claims the user has waiting for review; past the limit they must wait. */
+    void checkPendingLimit(Long userId) {
+        Long pending = jdbc.queryForObject("SELECT COUNT(*) FROM spa_listing_claim WHERE user_id=? AND status='PENDING'", Long.class, userId);
+        if (pending != null && pending >= MAX_PENDING_CLAIMS)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "You have " + pending + " claims waiting for review. Please wait for those to be reviewed.");
     }
 
     /** Claims for the review queue, newest first. */
@@ -210,16 +222,7 @@ public class ListingClaimService {
             String note = trim(verificationNote);
             if (claim.get("phone_verified_at") == null && note == null)
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Verify ownership using the listing’s phone and record the callback before approving.");
-            jdbc.update("INSERT INTO spa_manager(user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)", claim.get("user_id"));
-            int assigned = jdbc.update("""
-                    UPDATE spa s JOIN spa_listing_claim c ON c.spa_id=s.id
-                    JOIN spa_manager m ON m.user_id=c.user_id JOIN app_user u ON u.id=m.user_id
-                    JOIN role r ON r.id=u.role_id AND r.role_type='Spa_MANAGER'
-                    SET s.spa_manager_id=m.id, s.owner_name=JSON_UNQUOTE(JSON_EXTRACT(c.submitted_profile,'$.ownerName')), s.version=s.version+1
-                    WHERE c.id=? AND s.google_place_id=c.google_place_id
-                      AND u.active=1 AND u.is_active=1 AND u.deleted_at IS NULL
-                    """ + " AND " + ClaimableInventory.UNASSIGNED_IMPORT, claimId);
-            if (assigned != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ownership or listing eligibility changed. Review this claim again.");
+            assignExisting(claimId, claim.get("user_id"));
             review(claimId, "APPROVED", adminId, note);
             return;
         }
@@ -232,6 +235,53 @@ public class ListingClaimService {
         spa.setKycApprovedAt(OffsetDateTime.now(ZoneOffset.UTC));
         spas.saveAndFlush(spa);
         review(claimId, "APPROVED", adminId, null);
+    }
+
+    /** Makes the claimant the manager of an imported spa that still has none. */
+    private void assignExisting(long claimId, Object userId) {
+        jdbc.update("INSERT INTO spa_manager(user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)", userId);
+        int assigned = jdbc.update("""
+                UPDATE spa s JOIN spa_listing_claim c ON c.spa_id=s.id
+                JOIN spa_manager m ON m.user_id=c.user_id JOIN app_user u ON u.id=m.user_id
+                JOIN role r ON r.id=u.role_id AND r.role_type='Spa_MANAGER'
+                SET s.spa_manager_id=m.id, s.owner_name=JSON_UNQUOTE(JSON_EXTRACT(c.submitted_profile,'$.ownerName')), s.version=s.version+1
+                WHERE c.id=? AND s.google_place_id=c.google_place_id
+                  AND u.active=1 AND u.is_active=1 AND u.deleted_at IS NULL
+                """ + " AND " + ClaimableInventory.UNASSIGNED_IMPORT, claimId);
+        if (assigned != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ownership or listing eligibility changed. Review this claim again.");
+    }
+
+    /**
+     * Approves an imported-spa claim made from a valid claim invite, with the same assignment an
+     * admin's approval runs. The caller has checked the invite and the account's verified phone.
+     */
+    void approveFromInvite(long claimId, String note) {
+        var claim = pendingClaim(claimId);
+        if (!isExisting(claim)) throw new IllegalStateException("Invites only cover imported spas");
+        assignExisting(claimId, claim.get("user_id"));
+        review(claimId, "APPROVED", null, note);
+    }
+
+    /**
+     * Takes an imported spa back from the owner an approved claim gave it to, so it can be claimed
+     * again. Their account stays; only this spa is unassigned. Open invites for it stop working.
+     */
+    @Transactional
+    public Map<String, Object> revokeOwner(long claimId, Long adminId, String reason) {
+        var rows = jdbc.queryForList("SELECT * FROM spa_listing_claim WHERE id=? FOR UPDATE", claimId);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Claim not found.");
+        var claim = rows.get(0);
+        if (!"APPROVED".equals(claim.get("status")) || !isExisting(claim))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an approved claim of an imported spa can be revoked.");
+        long spaId = ((Number) claim.get("spa_id")).longValue();
+        int changed = jdbc.update("""
+                UPDATE spa s JOIN spa_manager m ON m.id=s.spa_manager_id
+                SET s.spa_manager_id=NULL, s.version=s.version+1
+                WHERE s.id=? AND m.user_id=?""", spaId, claim.get("user_id"));
+        if (changed != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "This spa is no longer managed by that account.");
+        review(claimId, "REVOKED", adminId, reason);
+        jdbc.update("UPDATE spa_claim_invite SET revoked_at=UTC_TIMESTAMP(6) WHERE spa_id=? AND used_at IS NULL AND revoked_at IS NULL", spaId);
+        return Map.of("spaId", spaId, "userId", claim.get("user_id"));
     }
 
     /** Rejecting frees the listing so its real owner can claim it. */

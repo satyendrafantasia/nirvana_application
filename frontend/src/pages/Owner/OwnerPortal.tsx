@@ -24,6 +24,7 @@ import Payouts from './Payouts';
 import OwnerReviews from './OwnerReviews';
 import OwnerCoupons from './OwnerCoupons';
 import PaymentModeSetting from './PaymentModeSetting';
+import ClaimChecklist from './ClaimChecklist';
 type Spa = {
   id: number;
   name: string;
@@ -215,6 +216,7 @@ function Portal() {
                 </p>
               )}
 
+              {section === 'overview' && full && <ClaimChecklist key={'claim-checklist-' + id} spa={id} />}
               {section === 'overview' && user && full && (
                 <PushAlerts key={user.id} user={String(user.id)} spa={id} />
               )}

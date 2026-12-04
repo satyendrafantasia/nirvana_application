@@ -23,7 +23,8 @@ import java.util.Optional;
 @Component
 @RequiredArgsConstructor
 public class SpaAlertSms {
-    public enum Kind { NEW, REMINDER, CANCELLED, MOVED }
+    /** CLAIM_INVITE asks the owner of an imported spa to take it over; it is sent only when its template is set. */
+    public enum Kind { NEW, REMINDER, CANCELLED, MOVED, CLAIM_INVITE }
 
     private final SnsClient sns;
     private final SmsProperties sms;
@@ -40,6 +41,8 @@ public class SpaAlertSms {
     private String cancelledTemplate;
     @Value("${spa-alerts.sms.templates.moved:}")
     private String movedTemplate;
+    @Value("${spa-alerts.sms.templates.claim-invite:}")
+    private String claimInviteTemplate;
     @Value("${spa-alerts.sms.enabled:}")
     private String bookingSmsEnabled;
 
@@ -57,7 +60,14 @@ public class SpaAlertSms {
         return digits.matches("[6-9]\\d{9}") ? Optional.of("+91" + digits) : Optional.empty();
     }
 
+    /** Whether a DLT template is registered for claim invites; without one they are not sent. */
+    public boolean claimInvitesConfigured() {
+        return StringUtils.hasText(claimInviteTemplate);
+    }
+
     public void send(String to, Kind kind, String message) {
+        if (kind == Kind.CLAIM_INVITE && !claimInvitesConfigured())
+            throw new BookingContactUnavailable("Claim invite SMS template is not configured");
         if (!enabled()) throw new BookingContactUnavailable("Booking SMS transport unavailable");
         Map<String, MessageAttributeValue> attributes = new HashMap<>();
         attributes.put("AWS.SNS.SMS.SMSType", text("Transactional"));
@@ -68,6 +78,7 @@ public class SpaAlertSms {
             case REMINDER -> reminderTemplate;
             case CANCELLED -> cancelledTemplate;
             case MOVED -> movedTemplate;
+            case CLAIM_INVITE -> claimInviteTemplate;
         };
         if (StringUtils.hasText(template)) attributes.put("AWS.MM.SMS.TemplateId", text(template));
         sns.publish(PublishRequest.builder().phoneNumber(to).message(message).messageAttributes(attributes).build());

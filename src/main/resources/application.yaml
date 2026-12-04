@@ -340,6 +340,8 @@ spa-alerts:
       reminder: ${SPA_SMS_TEMPLATE_REMINDER:}
       cancelled: ${SPA_SMS_TEMPLATE_CANCELLED:}
       moved: ${SPA_SMS_TEMPLATE_MOVED:}
+      # DLT template id of the "take over your spa" invite. Blank keeps claim invites off.
+      claim-invite: ${SPA_SMS_TEMPLATE_CLAIM_INVITE:}
   # SMS, or WHATSAPP to send alerts with Meta's WhatsApp Cloud API (SMS stays the fallback).
   channel: ${SPA_ALERTS_CHANNEL:SMS}
   whatsapp:
@@ -353,6 +355,8 @@ spa-alerts:
       reminder: ${SPA_WHATSAPP_TEMPLATE_REMINDER:nirvana_spa_booking_reminder}
       cancelled: ${SPA_WHATSAPP_TEMPLATE_CANCELLED:nirvana_spa_booking_cancelled}
       moved: ${SPA_WHATSAPP_TEMPLATE_MOVED:nirvana_spa_booking_moved}
+      # Body {{1}} = spa name; URL button ends /owner/claim/invite/{{1}}. Blank sends claim invites by SMS.
+      claim-invite: ${SPA_WHATSAPP_TEMPLATE_CLAIM_INVITE:}
 
 # Booking updates to guests on WhatsApp, for guests who agreed to them. Uses the WhatsApp number set
 # up under spa-alerts.whatsapp; email updates continue as before.

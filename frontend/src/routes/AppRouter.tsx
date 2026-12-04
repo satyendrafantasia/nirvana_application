@@ -42,6 +42,7 @@ const AccountSettings = lazy(() => import('../pages/Profile/AccountSettings'));
 const OwnerPortal = lazy(() => import('../pages/Owner/OwnerPortal'));
 const NotFound = lazy(() => import('../pages/Static/NotFound'));
 const SpaBookingReply = lazy(() => import('../pages/SpaBookingReply/SpaBookingReply'));
+const ClaimInvite = lazy(() => import('../pages/Owner/ClaimInvite'));
 const GiftCards = lazy(() => import('../pages/GiftCards/GiftCards'));
 const GiftCardsAdmin = lazy(() => import('../pages/Staff/GiftCardsAdmin'));
 const UserAccounts = lazy(() => import('../pages/Staff/UserAccounts'));
@@ -227,6 +228,8 @@ function PageRoutes({ location }: { location: Location }) {
       <Route path="/owner/booking-alerts/:bookingId" element={
         <RequireAuth redirectTo="/owner/login"><SpaBookingReply owner /></RequireAuth>
       } />
+      {/* The owner of an imported spa opens this from an invite SMS; it asks for sign-in itself. */}
+      <Route path="/owner/claim/invite/:token" element={<ClaimInvite />} />
       <Route path="/owner/login" element={<Login owner />} />
       <Route path="/owner/signup" element={<Register owner />} />
       <Route

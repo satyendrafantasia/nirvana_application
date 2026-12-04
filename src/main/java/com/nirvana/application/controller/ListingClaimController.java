@@ -84,7 +84,7 @@ public class ListingClaimController {
     @GetMapping("/api/admin/listing-claims")
     @PreAuthorize("@staffAccess.admin()")
     public List<Map<String, Object>> list(@RequestParam(defaultValue = "PENDING") String status) {
-        if (!List.of("PENDING", "APPROVED", "REJECTED").contains(status))
+        if (!List.of("PENDING", "APPROVED", "REJECTED", "REVOKED").contains(status))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown status.");
         return claims.list(status);
     }

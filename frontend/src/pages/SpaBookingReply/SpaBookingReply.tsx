@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Button from '../../components/common/Button';
@@ -15,6 +15,8 @@ export type SpaBookingView = {
   /** PENDING, CONFIRMED, DECLINED, AUTO_CONFIRMED, NO_MOBILE or CLOSED */
   status: string;
   bookingStatus: string;
+  /** The spa has no owner account yet and can be taken over from here. */
+  canManage?: boolean;
 };
 
 export const DECLINE_REASONS = [
@@ -35,6 +37,32 @@ export function headline(b: SpaBookingView) {
 
 const answerable = (b: SpaBookingView) =>
   b.bookingStatus === 'CONFIRMED' || b.bookingStatus === 'PENDING_PAYMENT';
+
+/** Offers the spa's owner a way to take the spa over: this page already proves they read its SMS. */
+export function ManageOnNirvana({ token }: { token: string }) {
+  const navigate = useNavigate();
+  const start = useMutation({
+    mutationFn: async () =>
+      (await client.post<{ path: string }>(`/api/public/spa-bookings/${encodeURIComponent(token)}/claim-invite`)).data,
+    onSuccess: (data) => navigate(data.path)
+  });
+  return (
+    <section className="space-y-2 rounded-2xl border border-primary-100 bg-primary-50 p-5" aria-labelledby="manage-on-nirvana">
+      <h2 id="manage-on-nirvana" className="font-semibold text-primary-900">Is this your spa?</h2>
+      <p className="text-sm text-slate-700">
+        Set your own treatments, prices, hours and photos, and see every booking in one place. It’s free.
+      </p>
+      <Button variant="secondary" disabled={start.isPending} onClick={() => start.mutate()}>
+        {start.isPending ? 'Opening…' : 'Manage this spa on Nirvana'}
+      </Button>
+      {start.isError && (
+        <p role="alert" className="text-sm text-red-800">
+          {errorMessage(start.error)}
+        </p>
+      )}
+    </section>
+  );
+}
 
 /** The page a spa opens from its booking SMS: no sign-in, just confirm or decline. */
 const SpaBookingReply = ({ owner = false }: { owner?: boolean }) => {
@@ -178,6 +206,7 @@ const SpaBookingReply = ({ owner = false }: { owner?: boolean }) => {
               </div>
             </form>
           )}
+          {!owner && b.canManage && <ManageOnNirvana token={token} />}
         </div>
       )}
     </div>

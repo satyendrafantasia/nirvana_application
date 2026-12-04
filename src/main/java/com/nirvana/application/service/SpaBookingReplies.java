@@ -26,24 +26,43 @@ public class SpaBookingReplies {
     private final JdbcTemplate jdbc;
     private final BookingRepository bookings;
     private final BookingService bookingService;
+    private final ClaimInviteService claimInvites;
 
     public record View(String reference, String spaName, String service, String when, int guests, String guestName,
-                       String payment, String status, String bookingStatus) {}
+                       String payment, String status, String bookingStatus,
+                       /** The spa has no owner account yet and can be taken over from this page. */
+                       boolean canManage) {}
 
     @Transactional(readOnly = true)
     public View view(String token) {
         Map<String, Object> row = row(token, false);
         Booking b = booking(row);
-        return describe(b,(String) row.get("status"));
+        return describe(b,(String) row.get("status"), claimInvites.claimable(b.getSpa().getId()));
     }
 
-    private View describe(Booking b,String status) {
+    /**
+     * A claim invite for the spa this link was texted to: whoever reads the booking SMS holds the
+     * spa's listed phone, the same proof an invite sent to it gives.
+     */
+    @Transactional
+    public String claimInvite(String token, String clientIp) {
+        Map<String, Object> row = row(token, false);
+        Booking b = booking(row);
+        var phone = jdbc.queryForList("SELECT phone FROM spa_booking_confirmation WHERE token=?", String.class, token);
+        String sentTo = phone.isEmpty() || phone.get(0) == null ? b.getSpa().getPhone() : phone.get(0);
+        String path = claimInvites.fromBookingReply(b.getSpa().getId(), sentTo, clientIp);
+        if (path == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "This spa already has an owner account on Nirvana, or a claim for it is under review.");
+        return path;
+    }
+
+    private View describe(Booking b,String status,boolean canManage) {
         String guest = Optional.ofNullable(b.getUser()).map(u -> u.getName()).filter(n -> !n.isBlank())
                 .map(n -> n.strip().split("\\s+")[0]).orElse("Guest");
         String summary = SpaBookingAlerts.summary(b);
         return new View(b.getBookingReference(), b.getSpa().getName(), b.getService() != null ? b.getService().getName() : null,
                 SpaBookingAlerts.when(b.getStartTs(), b), Optional.ofNullable(b.getGuestCount()).orElse(1), guest,
-                summary.substring(summary.lastIndexOf(", ") + 2), status, b.getStatus().name());
+                summary.substring(summary.lastIndexOf(", ") + 2), status, b.getStatus().name(), canManage);
     }
 
     @Transactional
@@ -86,7 +105,7 @@ public class SpaBookingReplies {
         if (action == null) {
             var statuses = jdbc.queryForList("SELECT status FROM spa_booking_confirmation WHERE booking_id=?",
                     String.class,bookingId);
-            return describe(b,statuses.isEmpty() ? "PENDING" : statuses.get(0));
+            return describe(b,statuses.isEmpty() ? "PENDING" : statuses.get(0),false);
         }
         if (b.getStatus() != com.nirvana.application.model.enums.BookingStatus.CONFIRMED)
             throw new ResponseStatusException(HttpStatus.CONFLICT,"This booking can no longer be answered.");
