@@ -5,6 +5,12 @@ import com.nirvana.application.service.impl.BookingLifecycleService.StatusChange
 import com.nirvana.application.model.dto.BookingCancelResponse;
 import com.nirvana.application.security.StaffAccess;
 import com.nirvana.application.service.BookingService;
+import com.nirvana.application.service.InvoicePdf;
+import com.nirvana.application.service.InvoiceService;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -25,11 +31,23 @@ public class OwnerBookingController {
 
     private final BookingLifecycleService lifecycle;
     private final BookingService bookingService;
+    private final InvoiceService invoices;
     private final StaffAccess staffAccess;
     private final com.nirvana.application.service.AuditTrailService audit;
     private void record(Long id,String action,String reason){
         audit.record(com.nirvana.application.model.enums.AdminActionType.STATUS_CHANGE,"BOOKING",id,
             com.nirvana.application.security.SecurityUtils.getCurrentUserId(),null,java.util.Map.of("action",action),reason);
+    }
+
+    @GetMapping(value = "/invoice/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    @PreAuthorize("@staffAccess.spa(#spaId)")
+    public ResponseEntity<byte[]> issuedInvoice(@PathVariable Long spaId, @PathVariable Long bookingId) throws java.io.IOException {
+        var invoice = invoices.issuedForSpa(spaId, bookingId);
+        if (invoice.isEmpty()) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_PDF)
+                .header("Content-Disposition", "inline; filename=invoice-" + bookingId + ".pdf")
+                .body(InvoicePdf.render(invoice.get()));
     }
 
     @org.springframework.transaction.annotation.Transactional

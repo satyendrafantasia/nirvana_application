@@ -322,6 +322,49 @@ class GstInvoiceTest {
         return new UsernamePasswordAuthenticationToken(p, null, p.getAuthorities());
     }
 
+    @Test void ownerBookingOpensOnlyAnIssuedInvoiceForTheirSpa() throws Exception {
+        long b = booking(100000, 0, 18000);
+        long manager = db.queryForObject("SELECT spa_manager_id FROM spa WHERE id=?", Long.class, spa);
+        long owner = db.queryForObject("SELECT user_id FROM spa_manager WHERE id=?", Long.class, manager);
+        long other = db.queryForObject("""
+                SELECT MIN(id) FROM app_user WHERE id<>(SELECT user_id FROM booking WHERE id=?)
+                AND id NOT IN (SELECT user_id FROM spa_manager WHERE user_id IS NOT NULL)
+                """, Long.class, b);
+        long otherManager = GstRows.copy(db, "spa_manager", manager, Map.of("user_id", other));
+        long otherSpa = GstRows.copy(db, "spa", spa, Map.of("spa_manager_id", otherManager));
+        var own = authentication(as(owner, "ROLE_SPA_OWNER"));
+        var foreign = authentication(as(other, "ROLE_SPA_OWNER"));
+        String path = "/api/owner/spas/" + spa + "/bookings/" + b + "/invoice/pdf";
+        db.update("UPDATE booking SET start_ts=UTC_TIMESTAMP(), end_ts=UTC_TIMESTAMP()+INTERVAL 1 HOUR WHERE id=?", b);
+        String reference = db.queryForObject("SELECT booking_reference FROM booking WHERE id=?", String.class, b);
+        var details = get("/api/owner/spas/" + spa + "/desk/records").param("search", reference).with(own);
+        paid(b, 118000, now());
+        mvc.perform(details).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].reference").value(reference))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].invoiceFormat").isEmpty());
+        mvc.perform(get(path).with(own)).andExpect(status().isNotFound());
+        mvc.perform(get(path.replace("/pdf", "/html")).with(own)).andExpect(status().isNotFound());
+        assertTrue(gst.forBooking(b).isEmpty());
+        var issued = gst.issueForBooking(b).orElseThrow();
+        mvc.perform(details).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].invoiceFormat").value("html"));
+        var html = mvc.perform(get(path.replace("/pdf", "/html")).with(own)).andExpect(status().isOk()).andReturn();
+        assertTrue(html.getResponse().getContentAsString().contains(issued.documentNumber()));
+        var receipt = invoices.generateInvoiceForBooking(b);
+        em.flush();
+        mvc.perform(details).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.items[0].invoiceFormat").value("pdf"));
+        var pdf = mvc.perform(get(path).with(own)).andExpect(status().isOk()).andReturn().getResponse();
+        assertEquals("application/pdf", pdf.getContentType());
+        try (var document = org.apache.pdfbox.Loader.loadPDF(pdf.getContentAsByteArray())) {
+            assertTrue(new org.apache.pdfbox.text.PDFTextStripper().getText(document).contains(receipt.invoiceNumber()));
+        }
+        for (String format : List.of("pdf", "html")) {
+            mvc.perform(get(path.replace("/pdf", "/" + format)).with(foreign)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/owner/spas/" + otherSpa + "/bookings/" + b + "/invoice/" + format).with(foreign))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/api/gst-documents/" + gst.forBooking(b).get(0).id() + "/html").with(foreign))
+                .andExpect(status().isNotFound());
+    }
+
     @Test void theGuestAndTheSpaMayOpenTheInvoiceButNoOneElse() throws Exception {
         long b = booking(250000, 10000, 43200);
         paid(b, 283200, now());

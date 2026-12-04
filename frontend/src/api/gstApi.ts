@@ -42,17 +42,25 @@ export const commissionInvoice = async (spa: string, month: string) => {
  * Opens the document as a printable page in a new tab (the reader prints or saves it as a PDF). The
  * tab is opened before the download so pop-up blockers allow it; without one the page downloads.
  */
-export const openGstDocument = async (doc: Pick<GstDocumentView, 'htmlUrl' | 'documentNumber'>) => {
+export const openGstDocument = (doc: Pick<GstDocumentView, 'htmlUrl' | 'documentNumber'>) =>
+  openInvoiceFile(doc.htmlUrl, `${doc.documentNumber.replaceAll('/', '-')}.html`, 'text/html');
+
+export const openOwnerInvoice = (spa: string, booking: number, format: 'pdf' | 'html') =>
+  openInvoiceFile(`/api/owner/spas/${spa}/bookings/${booking}/invoice/${format}`,
+    `invoice-${booking}.${format}`, format === 'pdf' ? 'application/pdf' : 'text/html');
+
+async function openInvoiceFile(path: string, filename: string, mediaType: string) {
   const tab = window.open('', '_blank');
   try {
-    const response = await client.get<string>(doc.htmlUrl, { responseType: 'text' });
-    const url = URL.createObjectURL(new Blob([response.data], { type: 'text/html' }));
+    if (tab) tab.opener = null;
+    const response = await client.get<Blob>(path, { responseType: 'blob' });
+    const url = URL.createObjectURL(new Blob([response.data], { type: mediaType }));
     if (tab) {
       tab.location.href = url;
     } else {
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${doc.documentNumber.replaceAll('/', '-')}.html`;
+      link.download = filename;
       link.click();
     }
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -60,7 +68,7 @@ export const openGstDocument = async (doc: Pick<GstDocumentView, 'htmlUrl' | 'do
     tab?.close();
     throw error;
   }
-};
+}
 
 export const rupees = (cents: number, currency = 'INR') =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency }).format(cents / 100);

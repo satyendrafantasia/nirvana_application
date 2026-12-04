@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import { getSlots } from '../../api/bookingApi';
+import { openOwnerInvoice } from '../../api/gstApi';
 import { bookingActions, canSpaCancel } from './bookingActions';
 import HealthFormPanel from './HealthFormPanel';
 import OwnerRefund, { REFUNDABLE_STATES } from './OwnerRefund';
@@ -74,6 +75,7 @@ type Row = {
   customer: string;
   service: string;
   reference: string;
+  invoiceFormat?: 'pdf' | 'html' | null;
   therapist?: string;
   therapistId?: number;
   therapistType?: string;
@@ -996,6 +998,9 @@ function Appointment({
   owner: boolean;
 }) {
   const [showHistory, setShowHistory] = useState(false);
+  const invoice = useMutation({
+    mutationFn: (format: 'pdf' | 'html') => openOwnerInvoice(spa, b.id, format)
+  });
   const history = useQuery({
     queryKey: ['desk', spa, 'history', b.id],
     enabled: showHistory,
@@ -1182,6 +1187,14 @@ function Appointment({
           </button>
         ))}
       </div>
+      {owner && b.invoiceFormat && (
+        <div>
+          <button type="button" className={button} disabled={invoice.isPending} onClick={() => b.invoiceFormat && invoice.mutate(b.invoiceFormat)}>
+            {invoice.isPending ? 'Opening invoice…' : 'View invoice'}
+          </button>
+          {invoice.isError && <p role="alert">{errorMessage(invoice.error)}</p>}
+        </div>
+      )}
       <DeskGroupBadge spa={spa} booking={b.id} />
       <HealthFormPanel spa={spa} booking={b.id} />
       {owner && !!b.gatewayStatus && REFUNDABLE_STATES.includes(b.gatewayStatus) && (

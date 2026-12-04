@@ -77,6 +77,17 @@ public class GstDocumentController {
     public ResponseEntity<String> html(@PathVariable Long id) {
         GstDocument d = gst.find(id).filter(this::mayRead)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+        return printable(d);
+    }
+
+    @GetMapping(value = "/api/owner/spas/{spa}/bookings/{booking}/invoice/html", produces = MediaType.TEXT_HTML_VALUE)
+    @PreAuthorize("@staffAccess.spa(#spa)")
+    public ResponseEntity<String> ownerBookingInvoice(@PathVariable Long spa, @PathVariable Long booking) {
+        return printable(gst.issuedBookingInvoice(spa, booking)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Issued invoice not found")));
+    }
+
+    private ResponseEntity<String> printable(GstDocument d) {
         GstDocument original = d.originalDocumentId() == null ? null : gst.find(d.originalDocumentId()).orElse(null);
         String file = d.documentNumber().replace('/', '-') + ".html";
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

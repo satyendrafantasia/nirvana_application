@@ -194,6 +194,12 @@ public class OwnerDeskController {
         String sql=switch(view) {
             case TRANSACTIONS -> "";
             case APPOINTMENTS -> "SELECT b.id,b.booking_reference AS reference,"+CUSTOMER+" AS customer,s.name AS service,"
+                + (access.spa(spa) ? """
+                    CASE WHEN EXISTS (SELECT 1 FROM invoice i WHERE i.booking_id=b.id AND i.spa_id=b.spa_id AND i.issued_at IS NOT NULL) THEN 'pdf'
+                         WHEN EXISTS (SELECT 1 FROM gst_document g WHERE g.source_key=CONCAT('BOOKING:',b.id)
+                              AND g.booking_id=b.id AND g.spa_id=b.spa_id AND g.doc_type IN ('TAX_INVOICE','BILL_OF_SUPPLY')) THEN 'html'
+                    END AS invoiceFormat,
+                    """ : "")
                 + " (SELECT o.channel FROM desk_origin o WHERE o.booking_id=b.id) AS deskSource, b.service_id AS serviceId,b.therapist_id AS therapistId,b.therapist_preference AS preference,b.therapist_type AS therapistType,"
                 + " b.guest_count AS guests,t.name AS therapist,r.name AS room,b.status,c.status AS confirmation,"
                 + " b.start_ts AS startUtc,b.end_ts AS endUtc,b.currency,"+OUTSTANDING+" AS payable,COALESCE(d.paid,0) AS deskPaid,COALESCE(d.tips,0) AS deskTips,"

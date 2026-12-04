@@ -95,6 +95,14 @@ const partPaid = {
 };
 
 describe('Owner and front desk', () => {
+  it('offers the owner only issued booking invoices, including GST-only documents', () => {
+    const summary = { ...base, access: 'OWNER' };
+    for (const invoiceFormat of ['pdf', 'html']) {
+      expect(render(summary, [{ ...partPaid, invoiceFormat }], true)).toContain('View invoice');
+      expect(render({ ...base, access: 'DESK' }, [{ ...partPaid, invoiceFormat }], false)).not.toContain('View invoice');
+    }
+    expect(render(summary, [{ ...partPaid, payment: 'PAID' }], true)).not.toContain('View invoice');
+  });
   it('splits desk money from online money held by Nirvana and estimates the payout', () => {
     const html = render(
       {

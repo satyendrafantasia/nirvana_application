@@ -21,6 +21,8 @@ public interface InvoiceService {
      */
     InvoiceResponseDto getInvoiceForBooking(Long bookingId);
 
+    java.util.Optional<InvoiceResponseDto> issuedForSpa(Long spaId, Long bookingId);
+
     /**
      * Get invoice by invoice number.
      */

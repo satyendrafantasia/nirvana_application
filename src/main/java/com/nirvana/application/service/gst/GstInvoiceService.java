@@ -78,6 +78,13 @@ public class GstInvoiceService {
         return db.query("SELECT * FROM gst_document WHERE booking_id=? ORDER BY issued_at,id", ROW, bookingId);
     }
 
+    public Optional<GstDocument> issuedBookingInvoice(long spaId, long bookingId) {
+        return db.query("""
+                SELECT g.* FROM gst_document g JOIN booking b ON b.id=g.booking_id AND b.spa_id=g.spa_id
+                WHERE g.source_key=? AND g.booking_id=? AND g.spa_id=? AND g.doc_type IN ('TAX_INVOICE','BILL_OF_SUPPLY')
+                """, ROW, "BOOKING:" + bookingId, bookingId, spaId).stream().findFirst();
+    }
+
     public List<GstDocument> forSubscription(long subscriptionId) {
         return db.query("SELECT * FROM gst_document WHERE subscription_id=? ORDER BY issued_at,id", ROW, subscriptionId);
     }

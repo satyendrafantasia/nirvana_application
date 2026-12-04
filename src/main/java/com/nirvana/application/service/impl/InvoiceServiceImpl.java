@@ -125,6 +125,12 @@ public class InvoiceServiceImpl implements InvoiceService {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Optional<InvoiceResponseDto> issuedForSpa(Long spaId, Long bookingId) {
+        return invoiceRepository.findIssuedForSpa(spaId, bookingId).map(this::toDto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public InvoiceResponseDto getByInvoiceNumber(String invoiceNumber) {
         Invoice invoice = invoiceRepository.findByInvoiceNumber(invoiceNumber)
                 .orElseThrow(() -> new EntityNotFoundException("Invoice not found: " + invoiceNumber));
