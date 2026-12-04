@@ -135,6 +135,7 @@ Any other Spring property can also be set with Spring's relaxed binding (for exa
 | Firebase | `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN` |
 | Browser notifications (owners and desk staff) | `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` (base64url public and private key: `node -e "const c=require('crypto').createECDH('prime256v1');c.generateKeys();console.log(c.getPublicKey('base64url'),c.getPrivateKey('base64url'))"` prints both; keep the pair fixed, a new pair drops every subscription), `WEB_PUSH_VAPID_SUBJECT` |
 | Spa booking alerts | `SPA_ALERTS_ENABLED`, `SPA_BOOKING_SMS_ENABLED` (SNS independently of phone OTP), `SPA_ALERTS_CHANNEL` (`SMS`/`WHATSAPP`), `SPA_SMS_SENDER_ID`, `SPA_SMS_DLT_ENTITY_ID`, `SPA_SMS_TEMPLATE_NEW`, `SPA_SMS_TEMPLATE_REMINDER`, `SPA_SMS_TEMPLATE_CANCELLED`, `SPA_SMS_TEMPLATE_MOVED` |
+| Spa claim invites | `SPA_SMS_TEMPLATE_CLAIM_INVITE` (DLT template id; blank keeps invites off), optional `SPA_WHATSAPP_TEMPLATE_CLAIM_INVITE` (body `{{1}}` = spa name, URL button ending `/owner/claim/invite/{{1}}`) |
 | WhatsApp | `SPA_WHATSAPP_PHONE_NUMBER_ID`, `SPA_WHATSAPP_ACCESS_TOKEN`, `SPA_WHATSAPP_API_VERSION`, `SPA_WHATSAPP_LANGUAGE`, `SPA_WHATSAPP_TEMPLATE_*`, `GUEST_WHATSAPP_ENABLED`, `GUEST_WHATSAPP_TEMPLATE_*` |
 | SendGrid | `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_FROM_NAME`, `SPA_OWNER_EMAIL` |
 | Google | `GOOGLE_PLACES_API_KEY`, `GOOGLE_MAPS_API_KEY`, `MAP_PROVIDER` (`google`/`mapbox`), `MAPBOX_ACCESS_TOKEN` |

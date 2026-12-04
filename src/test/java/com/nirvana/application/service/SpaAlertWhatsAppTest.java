@@ -53,7 +53,7 @@ class SpaAlertWhatsAppTest {
     private SpaAlertWhatsApp whatsApp(String channel, String phoneNumberId) {
         return new SpaAlertWhatsApp(new RestTemplateBuilder(), channel, "http://127.0.0.1:" + server.getAddress().getPort(),
                 "v23.0", phoneNumberId, TOKEN, "en", "nirvana_spa_booking_new", "nirvana_spa_booking_reminder",
-                "nirvana_spa_booking_cancelled", "nirvana_spa_booking_moved");
+                "nirvana_spa_booking_cancelled", "nirvana_spa_booking_moved", "");
     }
 
     @Test void sendsTheApprovedTemplateWithTheBookingAndTheReplyLink() {

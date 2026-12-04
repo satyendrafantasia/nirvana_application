@@ -30,6 +30,13 @@ public class SpaBookingReplyController {
         return replies.confirm(token);
     }
 
+    /** Starts taking over the spa on Nirvana: returns the path of a fresh claim invite page. */
+    @PostMapping("/claim-invite")
+    public ResponseEntity<java.util.Map<String, String>> claimInvite(@PathVariable String token, jakarta.servlet.http.HttpServletRequest http) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(java.util.Map.of("path", replies.claimInvite(token, http.getRemoteAddr())));
+    }
+
     @PostMapping("/decline")
     public SpaBookingReplies.View decline(@PathVariable String token, @Valid @RequestBody(required = false) DeclineRequest request) {
         return replies.decline(token, request == null ? null : request.reason());

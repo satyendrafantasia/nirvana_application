@@ -14,8 +14,16 @@ import ContactChoice, { ContactKind } from '../../components/common/ContactChoic
 export default function OtpVerification() {
   const mode = usePhoneCodeMode();
   const phone = usePhoneCode();
-  const [kind, setKind] = useState<ContactKind>('email');
-  const [contact, setContact] = useState('');
+  // A claim invite passes the spa's listed mobile so the owner signs in with it.
+  const [prefill] = useState(() => {
+    try {
+      return sessionStorage.getItem('nirvana_prefill_phone') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [kind, setKind] = useState<ContactKind>(prefill ? 'phone' : 'email');
+  const [contact, setContact] = useState(prefill);
   const [sentTo, setSentTo] = useState('');
   const [otp, setOtp] = useState('');
   const [verificationId, setVerificationId] = useState(sessionStorage.getItem('nirvana_mfa') || '');
@@ -54,6 +62,11 @@ export default function OtpVerification() {
   const verify = useMutation({
     mutationFn: async () => verifyOtp(verificationId, await phone.proof(otp)),
     onSuccess: (r) => {
+      try {
+        sessionStorage.removeItem('nirvana_prefill_phone');
+      } catch {
+        /* storage unavailable */
+      }
       acceptAuth(r);
       showToast('Verification complete. You’re signed in.', 'success');
       navigate(returnPath(params.get('redirect'), '/me/bookings'));
