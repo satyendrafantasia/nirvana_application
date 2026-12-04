@@ -33,12 +33,22 @@ public class NotificationSchedulingServiceImpl implements NotificationScheduling
 
     private final com.nirvana.application.service.OwnerPush ownerPush;
     private final com.nirvana.application.service.AppointmentRequestAlerts requestAlerts;
+    private final com.nirvana.application.service.StaffWebPush staffWebPush;
+
+    @Override public void bookingStatusChanged(Booking booking) {
+        String event = booking.getStatus().name();
+        if (com.nirvana.application.service.StaffWebPush.STATUS_EVENTS.contains(event)) staffWebPush.enqueue(booking, event);
+    }
 
     enum Audience { CUSTOMER_EMAIL, CUSTOMER_WHATSAPP, SPA_EMAIL, SPA_MOBILE, SPA_PUSH }
 
     private void enqueue(Booking booking, Event event) {
         int revision = booking.getNotificationRevision();
         if (event != Event.CANCELLED && booking.getStatus() == BookingStatus.CONFIRMED) spaAlerts.prepare(booking);
+        // Owner and desk browsers hear about the same changes the spa does by email and SMS.
+        boolean unpaidMove = event == Event.RESCHEDULED && booking.getStatus() == BookingStatus.PENDING_PAYMENT;
+        boolean unpaidExpiry = event == Event.CANCELLED && BookingLifecycleService.PAYMENT_TIMEOUT.equals(booking.getCancellationReasonCode());
+        if (!unpaidMove && !unpaidExpiry) staffWebPush.enqueue(booking, event.name());
         for (Audience audience : Audience.values()) {
             boolean spaAudience = audience == Audience.SPA_EMAIL || audience == Audience.SPA_MOBILE || audience == Audience.SPA_PUSH;
             if (spaAudience && event == Event.RESCHEDULED && booking.getStatus() == BookingStatus.PENDING_PAYMENT) continue;
@@ -96,6 +106,13 @@ public class NotificationSchedulingServiceImpl implements NotificationScheduling
             return;
         }
         var booking = bookingRepository.findById(((Number)row.get("booking_id")).longValue()).orElse(null);
+        if (com.nirvana.application.service.StaffWebPush.AUDIENCE.equals(row.get("audience"))) {
+            // A push service failure throws, so drain() retries this browser only.
+            boolean sent = com.nirvana.application.service.StaffWebPush.current(booking, kind, ((Number)row.get("revision")).intValue())
+                    && staffWebPush.deliver(((Number)row.get("device_id")).longValue(), booking, kind);
+            jdbc.update("UPDATE booking_alert_job SET state=? WHERE id=?", sent ? "DONE" : "OBSOLETE", id);
+            return;
+        }
         if ("REMINDER".equals(kind)) {
             String state = "OBSOLETE";
             if (booking != null && booking.getStatus() == BookingStatus.CONFIRMED && sameRevision(booking,row)) {

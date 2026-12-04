@@ -201,6 +201,7 @@ public class BookingLifecycleService {
         }
         booking.setStatus(BookingStatus.ARRIVED);
         booking.setArrivedAt(now);
+        notifications.bookingStatusChanged(booking);
         return saved(booking, now);
     }
 
@@ -213,6 +214,7 @@ public class BookingLifecycleService {
         booking.setStatus(BookingStatus.COMPLETED);
         booking.setCompletedAt(now);
         loyalty.awardFor(booking);
+        notifications.bookingStatusChanged(booking);
         return saved(booking, now);
     }
 
@@ -224,6 +226,7 @@ public class BookingLifecycleService {
         requireStarted(booking, now, "marked as a no-show");
         booking.setStatus(BookingStatus.NO_SHOW);
         booking.setNoShowMarkedAt(now);
+        notifications.bookingStatusChanged(booking);
         return saved(booking, now);
     }
 
