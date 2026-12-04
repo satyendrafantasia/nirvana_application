@@ -79,6 +79,7 @@ const Navbar = () => {
             <div className="nav-links">
               <NavLink to="/" end>Home</NavLink>
               <NavLink to="/spas">Browse Spas</NavLink>
+              <NavLink to="/treatments">Services</NavLink>
               <NavLink to="/packages">Packages</NavLink>
               <NavLink to="/discover">Discover nearby</NavLink>
               {/* Admin-only accounts own no spa: their tools are in the Admin menu instead. */}

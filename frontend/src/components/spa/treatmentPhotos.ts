@@ -10,7 +10,7 @@ export const pexelsPhoto = (id: number, width = 800) =>
 const TREATMENT_PHOTOS: [RegExp, number][] = [
   [/couple|duo|partner/i, 19695952],
   [/thai/i, 6186750],
-  [/hot\s*stone|stone/i, 6187652],
+  [/hot\s*stone|stone/i, 36593691],
   [/deep\s*tissue|sports?\b|trigger/i, 5240678],
   [/swedish/i, 6629608],
   [/aroma|essential\s*oil/i, 19641816],

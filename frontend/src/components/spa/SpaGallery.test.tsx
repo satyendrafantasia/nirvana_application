@@ -10,7 +10,7 @@ describe('treatment photos', () => {
     expect(treatmentPhotoId('Traditional Thai Massage')).toBe(6186750);
     expect(treatmentPhotoId('Swedish Massage 60')).toBe(6629608);
     expect(treatmentPhotoId('Deep Tissue Massage')).toBe(5240678);
-    expect(treatmentPhotoId('Hot Stone Therapy')).toBe(6187652);
+    expect(treatmentPhotoId('Hot Stone Therapy')).toBe(36593691);
     expect(treatmentPhotoId('Foot Reflexology')).toBe(19695978);
     expect(treatmentPhotoId('Couples Aromatherapy')).toBe(19695952);
     expect(treatmentPhotoId('Head and Shoulder Massage')).toBe(6629556);

@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
 import { pexelsPhoto } from '../spa/treatmentPhotos';
 
-export type Feature = { title: string; text: string; photo: number };
+/** With `to`, the whole card is a link, ending in `more` ("Read more"). */
+export type Feature = { title: string; text: string; photo: number; to?: string; more?: string };
 
 /**
  * A dark band of numbered cards, each with a photo. "why" cards sit on their photo, for a short
@@ -21,7 +23,18 @@ export default function FeatureBand({ id, eyebrow, title, intro, items, variant 
       {intro && <p className="feature-band-intro">{intro}</p>}
       <ol className="feature-band-grid" data-count={items.length}>
         {items.map((item, i) => (
-          <li key={item.title} className="feature-card">
+          <li key={item.title} className="feature-band-item">
+            <Card item={item} index={i} />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Card({ item, index }: { item: Feature; index: number }) {
+  const content = (
+    <>
             <img
               src={pexelsPhoto(item.photo, 600)}
               srcSet={`${pexelsPhoto(item.photo, 400)} 400w, ${pexelsPhoto(item.photo, 800)} 800w`}
@@ -32,13 +45,14 @@ export default function FeatureBand({ id, eyebrow, title, intro, items, variant 
               className="feature-card-photo"
             />
             <div className="feature-card-body">
-              <span className="feature-card-num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <span className="feature-card-num" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
               <h3>{item.title}</h3>
               <p>{item.text}</p>
+              {item.to && <span className="feature-card-more">{item.more ?? 'Read more'} <span aria-hidden="true">→</span></span>}
             </div>
-          </li>
-        ))}
-      </ol>
-    </section>
+    </>
   );
+  return item.to
+    ? <Link to={item.to} className="feature-card">{content}</Link>
+    : <div className="feature-card">{content}</div>;
 }

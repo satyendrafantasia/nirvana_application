@@ -5,6 +5,8 @@ import { searchSpasPage } from '../../api/spaApi';
 import client from '../../api/client';
 import SpaCard from '../../components/spa/SpaCard';
 import Button from '../../components/common/Button';
+import FeatureBand from '../../components/common/FeatureBand';
+import { treatmentPhotoId } from '../../components/spa/treatmentPhotos';
 import NotFound from '../Static/NotFound';
 import { CITIES, TREATMENTS } from './exploreData';
 
@@ -89,17 +91,15 @@ export function TreatmentsIndex() {
         <h1>Spa treatments</h1>
         <p className="about-lead">Not sure what to book? A quick guide to common treatments, and the spas that offer them.</p>
       </section>
-      <ul className="about-grid about-section">
-        {TREATMENTS.map((t) => (
-          <li key={t.slug}>
-            <Link to={`/treatments/${t.slug}`} className="about-card explore-treatment">
-              <h3>{t.name}</h3>
-              <p>{t.short}</p>
-              <span className="about-link">Read more</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <FeatureBand
+        id="treatment-guide"
+        eyebrow="TREATMENT GUIDE"
+        title="Find the treatment that suits you"
+        intro="What each treatment feels like, who it suits, and the spas on Nirvana that offer it."
+        items={TREATMENTS.map((t) => ({
+          title: t.name, text: t.short, photo: treatmentPhotoId(t.name), to: `/treatments/${t.slug}`, more: 'Read more'
+        }))}
+      />
     </div>
   );
 }
@@ -110,6 +110,7 @@ export function TreatmentPage() {
   if (!t) return <NotFound />;
   return (
     <div className="about-page info-page mx-auto max-w-6xl px-4">
+      <Link to="/treatments" className="spa-back mt-6">← All services</Link>
       <section className="about-hero">
         <p className="about-eyebrow"><Link to="/treatments">Treatments</Link></p>
         <h1>{t.name}</h1>
