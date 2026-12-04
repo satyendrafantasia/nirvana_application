@@ -33,7 +33,7 @@ class WebPushCryptoTest {
         assertTrue(header.startsWith("vapid t="));
         assertTrue(header.endsWith(", k=" + WebPushCrypto.base64Url(pub)));
         String jwt = header.substring("vapid t=".length(), header.indexOf(", k="));
-        String[] parts = jwt.split("\.");
+        String[] parts = jwt.split("[.]");
         String claims = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
         assertEquals("{\"aud\":\"https://fcm.googleapis.com\",\"exp\":44200,\"sub\":\"https://nirvana-spa.in\"}", claims);
         var verify = Signature.getInstance("SHA256withECDSAinP1363Format");
