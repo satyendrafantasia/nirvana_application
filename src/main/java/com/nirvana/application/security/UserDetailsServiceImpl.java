@@ -78,7 +78,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 user.getEmail(),
                 user.getPassword(),
                 Boolean.TRUE.equals(user.getIsActive()),
-                authorities
+                authorities, family
         );
     }
 }

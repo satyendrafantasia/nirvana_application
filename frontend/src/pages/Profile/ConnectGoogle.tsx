@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Account } from '../../api/accountApi';
 import { requestOtp } from '../../api/authApi';
+import { sendEmailLink } from '../../api/emailLinks';
+import { isAxiosError } from 'axios';
 import client, { errorMessage } from '../../api/client';
 import { useGoogleAuth } from '../../api/googleAuth';
 import { otpBody, usePhoneCode } from '../../api/phoneCodes';
@@ -15,21 +17,27 @@ export default function ConnectGoogle({ account }: { account: Account }) {
   const status = useQuery({
     queryKey: key,
     queryFn: async () =>
-      (await client.get<{ customer: boolean; email: string | null }>('/api/me/account/google')).data
+      (
+        await client.get<{ customer: boolean; email: string | null; recentEmailLink: boolean }>(
+          '/api/me/account/google'
+        )
+      ).data
   });
   const phone = usePhoneCode();
   const [challenge, setChallenge] = useState('');
   const [code, setCode] = useState('');
   const [proof, setProof] = useState('');
+  const [linkSent, setLinkSent] = useState(false);
+  const ready = !!proof || !!status.data?.recentEmailLink;
   const mobile = account.phoneVerified && account.phone;
   const email = account.emailVerified && account.email;
   const action = useMutation({
     mutationFn: async () => {
-      if (proof) {
+      if (ready) {
         const idToken = await google.data!();
         const { data } = await client.post('/api/me/account/google', {
           idToken,
-          loginToken: proof
+          loginToken: proof || undefined
         });
         qc.setQueryData(key, data);
         setProof('');
@@ -40,14 +48,20 @@ export default function ConnectGoogle({ account }: { account: Account }) {
         });
         setProof(data.loginToken);
         setCode('');
+      } else if (email) {
+        await sendEmailLink(email, 'connect-google', '/me/settings');
+        setLinkSent(true);
       } else {
-        if (!mobile && !email)
-          throw new Error('Verify an account contact before connecting Google.');
-        const result = await requestOtp(
-          mobile ? { phoneNumber: mobile } : { email: String(email) }
-        );
-        if (mobile) await phone.start(mobile);
+        if (!mobile) throw new Error('Verify an account contact before connecting Google.');
+        const result = await requestOtp({ phoneNumber: mobile });
+        await phone.start(mobile);
         setChallenge(result.verificationId);
+      }
+    },
+    onError: async (error) => {
+      if (isAxiosError(error) && error.response?.status === 428) {
+        setLinkSent(false);
+        await status.refetch();
       }
     }
   });
@@ -59,14 +73,18 @@ export default function ConnectGoogle({ account }: { account: Account }) {
         <p>Google connected as {status.data.email}</p>
       ) : (
         <>
-          <p>
-            {proof
+          <p aria-live="polite">
+            {ready
               ? 'Choose the Google account you want to use for Nirvana.'
-              : challenge
-                ? 'Enter the verification code sent to your account contact.'
-                : 'Verify your existing account to use Google with your bookings and packages.'}
+              : linkSent
+                ? `Open the verification link sent to ${email} in this browser, then choose your Google account.`
+                : challenge
+                  ? 'Enter the verification code sent to your account contact.'
+                  : email
+                    ? `Verify ${email} by email link to connect Google to this account.`
+                    : 'Verify your mobile number to connect Google to this account.'}
           </p>
-          {challenge && !proof && (
+          {challenge && !ready && (
             <Input
               label="Verification code"
               value={code}
@@ -77,10 +95,16 @@ export default function ConnectGoogle({ account }: { account: Account }) {
           )}
           <Button
             type="button"
-            disabled={action.isPending || (!!challenge && !proof && code.length !== 6)}
+            disabled={action.isPending || (!!challenge && !ready && code.length !== 6)}
             onClick={() => action.mutate()}
           >
-            {proof ? 'Choose Google account' : challenge ? 'Verify code' : 'Connect Google'}
+            {ready
+              ? 'Choose Google account'
+              : challenge
+                ? 'Verify code'
+                : linkSent
+                  ? 'Resend verification link'
+                  : 'Connect Google'}
           </Button>
           {challenge && (
             <Button

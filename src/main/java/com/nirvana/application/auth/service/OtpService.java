@@ -165,7 +165,7 @@ public class OtpService {
         OffsetDateTime expires = OffsetDateTime.now().plusMinutes(15);
         String ticket = UUID.randomUUID().toString();
         otpVerificationRepository.save(OtpVerification.builder()
-                .verificationId(UUID.randomUUID().toString()).email(email)
+                .verificationId("firebase-email:" + UUID.randomUUID()).email(email)
                 .otpCode(generateOtpCode()).expiresAt(expires).attempts(0).maxAttempts(0)
                 .purpose(OtpPurpose.REGISTRATION).verified(true)
                 .registrationToken(ticket).registrationTokenExpiresAt(expires)

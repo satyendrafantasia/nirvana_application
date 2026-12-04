@@ -1,6 +1,13 @@
 package com.nirvana.application.auth.controller;
 
 import com.nirvana.application.auth.service.OtpAuthService;
+import com.nirvana.application.auth.service.FirebaseEmailLinks;
+import com.nirvana.application.model.RefreshToken;
+import com.nirvana.application.repository.RefreshTokenRepository;
+import com.nirvana.application.security.UserPrincipal;
+import org.springframework.security.core.context.SecurityContextHolder;
+import java.time.OffsetDateTime;
+import java.util.Optional;
 import com.nirvana.application.model.User;
 import com.nirvana.application.model.dto.AuthResponse;
 import com.nirvana.application.model.enums.RoleType;
@@ -28,10 +35,12 @@ public class FirebaseGoogleController {
     private final JdbcTemplate jdbc;
     private final AuthServiceImpl auth;
     private final OtpAuthService otp;
+    private final FirebaseEmailLinks emailLinks;
+    private final RefreshTokenRepository sessions;
 
     public record SignIn(@NotBlank @Size(max=8192) String idToken, boolean createCustomer) {}
-    public record Connect(@NotBlank @Size(max=8192) String idToken, @NotBlank @Size(max=128) String loginToken) {}
-    public record Status(boolean customer, String email) {}
+    public record Connect(@NotBlank @Size(max=8192) String idToken, @Size(max=128) String loginToken) {}
+    public record Status(boolean customer, String email, boolean recentEmailLink) {}
 
     @PostMapping("/api/auth/firebase/google")
     @Transactional
@@ -48,23 +57,51 @@ public class FirebaseGoogleController {
     }
 
     @GetMapping("/api/me/account/google")
+    @Transactional
     public Status status() {
         long id = SecurityUtils.getCurrentUserId();
         var user = users.findById(id).orElseThrow();
         var email = jdbc.queryForList("SELECT google_email FROM customer_google_identity WHERE user_id=?", String.class, id);
-        return new Status(user.getRole().getRoleType() == RoleType.CUSTOMER, email.stream().findFirst().orElse(null));
+        boolean customer = user.getRole().getRoleType() == RoleType.CUSTOMER;
+        boolean recent = customer && email.isEmpty() && Boolean.TRUE.equals(user.getEmailVerified())
+                && currentSession(id).filter(s -> s.recentlyVerified(user.getEmail())).isPresent();
+        return new Status(customer, email.stream().findFirst().orElse(null), recent);
+    }
+
+    @PostMapping("/api/me/account/google/verify-email")
+    @Transactional
+    public void verifyEmail(@Valid @RequestBody FirebaseEmailLinkController.Proof proof) {
+        var user = customer(SecurityUtils.getCurrentUserId());
+        if (!Boolean.TRUE.equals(user.getEmailVerified()) || !proof.email().equalsIgnoreCase(user.getEmail()))
+            throw conflict("Open this link in the browser signed in to the account that requested it.");
+        var email = emailLinks.redeem(user.getEmail(), proof.code());
+        currentSession(user.getId()).orElseThrow(() -> conflict("Sign in again and request a fresh email link."))
+                .recordEmailLink(email, OffsetDateTime.now());
+    }
+
+    private Optional<RefreshToken> currentSession(long id) {
+        var principal = (UserPrincipal) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        if (principal.getSessionFamily() == null) return Optional.empty();
+        return sessions.findByUser_IdAndSessionFamilyAndRevokedAtIsNullAndExpiresAtAfter(
+                id, principal.getSessionFamily(), OffsetDateTime.now());
     }
 
     @PostMapping("/api/me/account/google")
     @Transactional
     public Status connect(@Valid @RequestBody Connect request) {
         long id = SecurityUtils.getCurrentUserId();
-        customer(id);
+        var user = customer(id);
         var identity = tokens.verifiedGoogle(request.idToken());
-        if (!otp.consumeLoginProof(request.loginToken()).getId().equals(id))
+        if (request.loginToken() == null || request.loginToken().isBlank()) {
+            var session = currentSession(id).filter(s -> Boolean.TRUE.equals(user.getEmailVerified())
+                    && s.recentlyVerified(user.getEmail())).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "Request a fresh verification link to connect Google."));
+            session.recordEmailLink(null, null);
+        } else if (!otp.consumeLoginProof(request.loginToken()).getId().equals(id)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verify the contact on your current account.");
+        }
         saveLink(id, identity);
-        return new Status(true, identity.email());
+        return new Status(true, identity.email(), false);
     }
 
     private User customer(long id) {

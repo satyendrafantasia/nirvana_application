@@ -5,6 +5,8 @@ import com.nirvana.application.auth.service.FirebaseEmailLinks;
 import com.nirvana.application.auth.service.OtpService;
 import com.nirvana.application.model.dto.AuthResponse;
 import com.nirvana.application.repository.UserRepository;
+import com.nirvana.application.repository.RefreshTokenRepository;
+import java.time.OffsetDateTime;
 import com.nirvana.application.service.impl.AuthServiceImpl;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -22,6 +24,7 @@ public class FirebaseEmailLinkController {
     private final OtpService registration;
     private final UserRepository users;
     private final AuthServiceImpl auth;
+    private final RefreshTokenRepository sessions;
 
     public record Proof(@NotBlank @Email @Size(max=254) String email, @NotBlank @Size(max=2048) String code) {}
 
@@ -39,6 +42,10 @@ public class FirebaseEmailLinkController {
         if (!user.isActive() || !Boolean.TRUE.equals(user.getIsActive()) || user.getDeletedAt() != null)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account is unavailable.");
         user.setEmailVerified(true);
-        return auth.finishSignIn(user);
+        var result = auth.finishSignIn(user);
+        if (result.getRefreshToken() != null)
+            sessions.findByTokenAndRevokedAtIsNull(result.getRefreshToken()).orElseThrow()
+                    .recordEmailLink(email, OffsetDateTime.now());
+        return result;
     }
 }

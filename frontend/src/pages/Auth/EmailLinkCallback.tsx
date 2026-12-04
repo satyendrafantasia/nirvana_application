@@ -1,7 +1,7 @@
 import { showToast } from '../../components/common/Toast';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cachedEmail } from '../../api/emailLinks';
 import { authView } from '../../api/authApi';
 import client, { errorMessage } from '../../api/client';
@@ -17,6 +17,8 @@ export default function EmailLinkCallback() {
   const request = params.get('request') ?? '';
   const owner = flow === 'owner-register';
   const registration = owner || flow === 'register';
+  const linking = flow === 'connect-google';
+  const qc = useQueryClient();
   const start = owner ? '/owner/signup' : registration ? '/auth/register' : '/auth/otp';
   const destination = returnPath(
     params.get('redirect'),
@@ -27,11 +29,14 @@ export default function EmailLinkCallback() {
   const [email, setEmail] = useState(() => cachedEmail(request));
   const { acceptAuth } = useAuth();
   const navigate = useNavigate();
-  const valid = params.get('mode') === 'signIn' && !!code && (registration || flow === 'login');
+  const valid =
+    params.get('mode') === 'signIn' && !!code && (registration || flow === 'login' || linking);
   const finish = useMutation({
     mutationFn: async () => {
       const { data } = await client.post(
-        '/api/auth/firebase/email-link/' + (registration ? 'register' : 'login'),
+        linking
+          ? '/api/me/account/google/verify-email'
+          : '/api/auth/firebase/email-link/' + (registration ? 'register' : 'login'),
         { email: email.trim(), code }
       );
       try {
@@ -39,7 +44,11 @@ export default function EmailLinkCallback() {
       } catch {
         /* Storage is optional. */
       }
-      if (registration) {
+      if (linking) {
+        await qc.invalidateQueries({ queryKey: ['google-link'] });
+        showToast('Email verified. Choose the Google account to connect.', 'success');
+        navigate('/me/settings', { replace: true });
+      } else if (registration) {
         navigate(start + next, {
           replace: true,
           state: { emailRegistrationToken: data.registrationToken }
@@ -57,7 +66,11 @@ export default function EmailLinkCallback() {
   return (
     <section className="card mx-auto my-10 max-w-md p-6 space-y-4">
       <h1 className="text-2xl font-bold">
-        {registration ? 'Verify your email' : 'Sign in by email'}
+        {linking
+          ? 'Verify your email to connect Google'
+          : registration
+            ? 'Verify your email'
+            : 'Sign in by email'}
       </h1>
       {valid ? (
         <form
@@ -76,7 +89,7 @@ export default function EmailLinkCallback() {
             onChange={(e) => setEmail(e.target.value)}
           />
           <Button type="submit" disabled={finish.isPending}>
-            {registration ? 'Continue registration' : 'Sign in'}
+            {linking ? 'Verify email' : registration ? 'Continue registration' : 'Sign in'}
           </Button>
           {finish.isError && <p role="alert">{errorMessage(finish.error)}</p>}
         </form>
@@ -85,7 +98,7 @@ export default function EmailLinkCallback() {
           This link is incomplete. Open the full link in your email or request another.
         </p>
       )}
-      <Link className="underline" to={start + next}>
+      <Link className="underline" to={linking ? '/me/settings' : start + next}>
         Request a new email link
       </Link>
     </section>

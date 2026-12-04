@@ -84,6 +84,8 @@ public class RegistrationService {
         // A new owner supplied their password and has just proved the registered contact.
         boolean verifiedOwner = request.getAccountType() == CompleteRegistrationRequest.AccountType.SPA_OWNER;
         RefreshToken refreshToken = refreshTokenService.issue(user, fingerprint, resolveUserAgent(), resolveIp(), verifiedOwner);
+        if (!verifiedOwner && verification.getVerificationId().startsWith("firebase-email:"))
+            refreshToken.recordEmailLink(user.getEmail(), verification.getCreatedAt());
         String accessToken = jwtTokenService.generateToken(user, fingerprint, verifiedOwner, refreshToken.getSessionFamily());
 
         return RegistrationAuthResponse.builder()

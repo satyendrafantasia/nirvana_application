@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 public class UserPrincipal implements UserDetails {
 
     private final Long id;
+    private final String sessionFamily;
     private final String username;
     private final String email;
     private final String password;
@@ -22,6 +23,12 @@ public class UserPrincipal implements UserDetails {
 
     public UserPrincipal(Long id, String username, String email, String password, boolean active,
                          Collection<? extends GrantedAuthority> authorities) {
+        this(id, username, email, password, active, authorities, null);
+    }
+
+    public UserPrincipal(Long id, String username, String email, String password, boolean active,
+                         Collection<? extends GrantedAuthority> authorities, String sessionFamily) {
+        this.sessionFamily = sessionFamily;
         this.id = id;
         this.username = username;
         this.email = email;
@@ -57,6 +64,10 @@ public class UserPrincipal implements UserDetails {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getSessionFamily() {
+        return sessionFamily;
     }
 
     @Override

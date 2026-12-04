@@ -1,7 +1,7 @@
 import client from './client';
 import { loadFirebase, PhoneCodeConfig } from './phoneCodes';
 
-export type EmailFlow = 'login' | 'register' | 'owner-register';
+export type EmailFlow = 'login' | 'register' | 'owner-register' | 'connect-google';
 
 export async function sendEmailLink(email: string, flow: EmailFlow, redirect: string) {
   const address = email.trim();

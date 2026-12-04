@@ -52,6 +52,19 @@ public class RefreshToken {
     @Column(name = "session_family", length = 36)
     private String sessionFamily;
 
+    private String verifiedLinkEmail;
+    private OffsetDateTime linkVerifiedAt;
+
+    public void recordEmailLink(String email, OffsetDateTime verifiedAt) {
+        verifiedLinkEmail = email;
+        linkVerifiedAt = verifiedAt;
+    }
+
+    public boolean recentlyVerified(String email) {
+        return email != null && email.equalsIgnoreCase(verifiedLinkEmail) && linkVerifiedAt != null
+                && linkVerifiedAt.isAfter(OffsetDateTime.now().minusMinutes(10));
+    }
+
     @Column(name = "mfa_verified", nullable = false)
     private boolean mfaVerified;
 

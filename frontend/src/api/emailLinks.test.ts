@@ -11,7 +11,7 @@ beforeEach(() => {
   mocks.get.mockResolvedValue({ data: { apiKey: 'test' } });
   mocks.load.mockResolvedValue({ auth: {}, sdk: { sendSignInLinkToEmail: mocks.send } });
 });
-it.each(['login', 'register', 'owner-register'] as const)(
+it.each(['login', 'register', 'owner-register', 'connect-google'] as const)(
   'sends a %s callback without the recipient in the URL',
   async (flow) => {
     await sendEmailLink(' user@example.test ', flow, '/me/bookings');
