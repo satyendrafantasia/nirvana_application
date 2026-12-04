@@ -64,10 +64,10 @@ const Home = () => {
         ))}
       </section>
 
+      <FeaturedSpas key={user?.id ?? 'guest'} userId={user?.id} />
+
       <FeatureBand id="why-nirvana" eyebrow="WHY CHOOSE NIRVANA" title="Spa time, made simple"
         intro="Find, book and enjoy a spa visit, all in one place." items={WHY_NIRVANA} />
-
-      <FeaturedSpas key={user?.id ?? 'guest'} userId={user?.id} />
     </div>
   );
 };

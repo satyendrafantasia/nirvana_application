@@ -58,6 +58,17 @@ describe('the spa page', () => {
     expect(html).toContain('Navigate with Google Maps');
     expect(html).toContain('destination_place_id=ChIJ_test-1');
   });
+  it('puts why guests choose the spa just before reviews, and visit tips just before location', () => {
+    const page = render(
+      <SpaProfile {...placeProfile(place)} back={{ to: '/discover', label: 'Search spas' }} media={<div />}
+        highlights={<section id="why-choose" />} visitTips={<section id="visit-tips" />} />
+    );
+    const at = (id: string) => page.indexOf(`id="${id}"`);
+    expect(at('packages')).toBeLessThan(at('why-choose'));
+    expect(at('why-choose')).toBeLessThan(at('reviews'));
+    expect(at('reviews')).toBeLessThan(at('visit-tips'));
+    expect(at('visit-tips')).toBeLessThan(at('location'));
+  });
   it('keeps the phone number out of the page until more details are opened', () => {
     expect(html).toContain('View more details');
     expect(html).toContain('aria-expanded="false"');

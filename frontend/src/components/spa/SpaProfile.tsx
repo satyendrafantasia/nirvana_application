@@ -43,7 +43,7 @@ export type SpaProfileProps = {
   source?: ReactNode;
   storefrontActions?: ReactNode;
   media: ReactNode;
-  /** Reasons to choose this spa, shown after About. */
+  /** Reasons to choose this spa, shown just before Reviews. */
   highlights?: ReactNode;
   /** Tips for before and after a visit, shown before Location. */
   visitTips?: ReactNode;
@@ -398,8 +398,6 @@ export default function SpaProfile(p: SpaProfileProps) {
         )}
       </Section>
 
-      {p.highlights}
-
       <Section id="services" eyebrow="THE MENU" title="Services and prices">
         {p.spaId ? (
           <>
@@ -446,6 +444,8 @@ export default function SpaProfile(p: SpaProfileProps) {
           <NotListed what="packages" placeId={p.googlePlaceId} />
         )}
       </Section>
+
+      {p.highlights}
 
       <Section id="reviews" eyebrow="WHAT GUESTS SAY" title={p.reviewsTitle}>
         {p.rating != null && (
