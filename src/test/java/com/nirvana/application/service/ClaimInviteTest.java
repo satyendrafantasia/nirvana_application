@@ -247,7 +247,7 @@ class ClaimInviteTest {
         mvc.perform(post("/api/admin/claim-invites").with(admin).contentType("application/json").content("{\"leadIds\":[" + tooMany + "]}"))
                 .andExpect(status().isBadRequest());
 
-        jdbc.update("UPDATE spa SET phone='080 2345 6789' WHERE id=?", spa);
+        jdbc.update("UPDATE spa SET phone='+44 20 7946 0000' WHERE id=?", spa);
         jdbc.update("DELETE FROM spa_claim_invite WHERE spa_id=?", spa);
         assertEquals("NO_MOBILE", invites.send(List.of(lead), 1L).get(0).outcome());
     }

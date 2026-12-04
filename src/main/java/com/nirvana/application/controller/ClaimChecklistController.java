@@ -52,13 +52,13 @@ public class ClaimChecklistController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 
-    /** The owner has checked a step with a working default (hours, payment modes). */
+    /** The owner has checked a step with a working default (hours, payment modes). Flat keys: JSON_SET adds no parents. */
     @PostMapping("/{step}")
     public Map<String, Object> tick(@PathVariable long spaId, @PathVariable String step) {
         if (!MANUAL.contains(step)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That step is ticked automatically.");
         if (approvedAt(spaId) == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Spa not found.");
         jdbc.update("""
-                UPDATE spa SET meta=JSON_SET(COALESCE(meta, JSON_OBJECT()), CONCAT('$.claimChecklist.', ?), UTC_TIMESTAMP(6))
+                UPDATE spa SET meta=JSON_SET(COALESCE(meta, JSON_OBJECT()), CONCAT('$.claimChecklist_', ?), UTC_TIMESTAMP(6))
                 WHERE id=?""", step, spaId);
         return Map.of("step", step, "done", true);
     }
@@ -75,7 +75,7 @@ public class ClaimChecklistController {
     }
 
     private boolean ticked(long spaId, String step) {
-        return yes("SELECT JSON_EXTRACT(meta, CONCAT('$.claimChecklist.', ?)) IS NOT NULL FROM spa WHERE id=?", step, spaId);
+        return yes("SELECT JSON_EXTRACT(meta, CONCAT('$.claimChecklist_', ?)) IS NOT NULL FROM spa WHERE id=?", step, spaId);
     }
 
     private boolean yes(String sql, Object... args) {
