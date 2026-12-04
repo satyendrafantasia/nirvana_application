@@ -1,11 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { rememberSearch } from './lastSearch';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
-import Discovery from '../Discovery/Discovery';
-import SearchSource, { type SpaSource } from '../../components/spa/SearchSource';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useAuth } from '../../hooks/useAuth';
 import { searchSpasPage } from '../../api/spaApi';
 import SpaCard from '../../components/spa/SpaCard';
 import Button from '../../components/common/Button';
@@ -19,15 +16,8 @@ export function resultsSummary(shown: number, total: number) {
 
 const SpaSearch = () => {
   const [params, setParams] = useSearchParams();
-  const [nearby, setNearby] = useState(false);
-  const { user } = useAuth();
-  const source = params.get('source') === 'google' ? 'google' : 'nirvana';
-  const switchSource = (next: SpaSource) => {
-    const filters = new URLSearchParams(params);
-    if (next === 'google') filters.set('source', next);
-    else filters.delete('source');
-    setParams(filters);
-  };
+  const navigate = useNavigate();
+  // Old links may still carry source=google; only Nirvana's own, bookable spas are searched now.
   const filters = new URLSearchParams(params);
   filters.delete('source');
   const city = params.get('city')?.trim();
@@ -35,10 +25,9 @@ const SpaSearch = () => {
   const queryParams = Object.fromEntries(filters);
   // "All spas" on a spa page comes back to this search.
   const remembered = filters.toString();
-  useEffect(() => { if (source === 'nirvana') rememberSearch(remembered); }, [remembered, source]);
+  useEffect(() => { rememberSearch(remembered); }, [remembered]);
 
   const results = useInfiniteQuery({
-    enabled: source === 'nirvana',
     queryKey: ['spas', queryParams],
     queryFn: ({ pageParam }) => searchSpasPage({ ...queryParams, page: pageParam, size: PAGE_SIZE }),
     initialPageParam: 0,
@@ -57,27 +46,12 @@ const SpaSearch = () => {
             <p className="spa-listing-eyebrow">Spas on Nirvana</p>
             <h1 className="text-3xl font-semibold text-primary-900 sm:text-4xl">Find your next spa</h1>
           </div>
-          <SearchSource value={source} onChange={(next) => { setNearby(false); switchSource(next); }} />
         </div>
-        {source === 'google' && !user ? (
-          // Google Maps search runs on Nirvana's paid Google quota, so it stays for signed-in guests.
-          <p className="text-sm">
-            <Link className="font-semibold underline" to={`/auth/login?redirect=${encodeURIComponent('/spas?' + params.toString())}`}>
-              Sign in to search Google Maps
-            </Link>{' '}
-            or{' '}
-            <button type="button" className="underline" onClick={() => switchSource('nirvana')}>
-              browse Nirvana spas
-            </button>
-            .
-          </p>
-        ) : source === 'google' ? <Discovery embedded startNearby={nearby} initialCity={params.get('city') || ''} initialSpaName={params.get('spaName') || ''} /> :
-          <CatalogueSearch key={params.toString()} params={params} onSearch={setParams} instant
-            onNearby={() => { setNearby(true); switchSource('google'); }} />}
+        <CatalogueSearch key={filters.toString()} params={filters} onSearch={setParams} instant
+          onNearby={() => navigate('/discover', { state: { locate: true } })} />
       </div>
 
-      {source === 'nirvana' && (
-        <>
+      <>
           {note && total > 0 && (
             <p className="mt-6 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-900">{note}</p>
           )}
@@ -108,14 +82,10 @@ const SpaSearch = () => {
                     ? `No listed spas${where ? ' in ' + where : ''} match your filters.`
                     : `No spas are listed on Nirvana${where ? ' in ' + where : ''} yet.`}
                 </p>
-                {city && (
-                  <Button onClick={() => {
-                    setNearby(false);
-                    setParams(new URLSearchParams({ source: 'google', city }));
-                  }}>
-                    Search Google Places in {city}
-                  </Button>
-                )}
+                <div className="flex flex-wrap gap-3">
+                  <Button as={Link} to="/discover" state={{ locate: true }}>Find spas near you</Button>
+                  {(narrowed || city) && <Button as={Link} to="/spas" variant="secondary">Browse all spas</Button>}
+                </div>
               </section>
             )}
             {spas.map((spa: Spa) => (
@@ -132,8 +102,7 @@ const SpaSearch = () => {
           {results.isFetchNextPageError && (
             <p role="alert" className="mt-4 text-center">Couldn't load more spas. Try again.</p>
           )}
-        </>
-      )}
+      </>
     </div>
   );
 };

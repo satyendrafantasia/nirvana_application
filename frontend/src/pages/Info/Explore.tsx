@@ -76,7 +76,7 @@ export function CityPage() {
       <section className="about-section" aria-label={`Spas in ${name}`}>
         <SpaResults params={{ city: search }} empty={<>
           <p>No spas in {name} take bookings on Nirvana yet.</p>
-          <p><Link className="underline" to={`/spas?${new URLSearchParams({ city: search, source: 'google' })}`}>See spas in {name} on Google Maps</Link> or <Link className="underline" to="/cities">choose another city</Link>.</p>
+          <p><Link className="underline" to="/discover">Find spas near you</Link> or <Link className="underline" to="/cities">choose another city</Link>.</p>
         </>} />
       </section>
     </div>

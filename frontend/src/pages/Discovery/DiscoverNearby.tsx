@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import { searchSpasPage } from '../../api/spaApi';
 import Button from '../../components/common/Button';
@@ -24,6 +24,7 @@ export const spasAround = (at: Point, radiusKm: number, page = 0, search = searc
  */
 export default function DiscoverNearby({ search = searchSpasPage }: { search?: typeof searchSpasPage }) {
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [radiusKm, setRadiusKm] = useState(10);
   // Coordinates and results stay in component memory only: never in storage, the URL or the query cache.
   const [found, setFound] = useState<Found>();
@@ -76,6 +77,15 @@ export default function DiscoverNearby({ search = searchSpasPage }: { search?: t
     setRadiusKm(radius);
     if (found) void load(found.at, radius, 0);
   };
+
+  // "Spas near me" elsewhere on the site opens this page and asks for the location straight away.
+  const askedOnArrival = useRef(false);
+  useEffect(() => {
+    if ((state as { locate?: boolean } | null)?.locate && !askedOnArrival.current) {
+      askedOnArrival.current = true;
+      locate();
+    }
+  }, [state]);
 
   const more = found && found.page + 1 < found.totalPages;
 

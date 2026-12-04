@@ -234,18 +234,6 @@
 .search-panel .search-heading { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
 .search-panel .search-heading h2 { margin:0; }
 .browse-search-panel { margin-top:0; }
-/* Two-way toggle with an indicator that slides under the chosen source. */
-.spa-source { position:relative; display:inline-grid; grid-template-columns:1fr 1fr; padding:5px; border-radius:999px; background:#2035230d; box-shadow:inset 0 1px 2px #2035231a; }
-.spa-source::before { content:''; position:absolute; top:5px; bottom:5px; left:5px; width:calc(50% - 5px); border-radius:999px; background:linear-gradient(135deg,#2c4a2f,#203523); box-shadow:0 6px 16px -6px #203523b3,inset 0 1px 0 #ffffff1f; transition:transform .35s cubic-bezier(.2,.8,.2,1); }
-.spa-source:has(button:last-child[aria-pressed="true"])::before { transform:translateX(100%); }
-.spa-source button { position:relative; z-index:1; padding:9px 20px; border-radius:999px; font-size:14px; font-weight:600; color:#53614e; white-space:nowrap; transition:color .25s; }
-.spa-source button:hover { color:#203523; }
-.spa-source button[aria-pressed="true"] { color:white; }
-.spa-source button:focus-visible { outline-offset:2px; }
-@media (max-width:640px) {
-  .spa-source { display:grid; width:100%; }
-  .spa-source button { padding:9px 8px; }
-}
 
 /* The menu is part of the same disclosure as the account actions. */
 .nav-toggle { display:none; }

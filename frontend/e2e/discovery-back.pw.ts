@@ -1,14 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Google Places search is only for admins importing cities; guests search Nirvana's own spas. */
+const ADMIN_SEARCH = '/admin/city-discovery';
+
 async function mockDiscovery(page: Page) {
   const requests: { city: string; pageToken?: string }[] = [];
-  const user = { userId: 4, username: 'guest@example.test', roles: ['ROLE_CUSTOMER'] };
+  const user = { userId: 4, username: 'admin@example.test', roles: ['ROLE_ADMIN'] };
   const place = { id: 'lotus', displayName: { text: 'Lotus Spa' }, photos: [{ name: 'places/lotus/photos/cover' }] };
   await page.addInitScript(() => localStorage.setItem('nirvana_session_present', 'browser-fixture'));
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/auth/browser-session')) return route.fulfill({ json: { ...user, accessToken: 'fixture' } });
     if (path.endsWith('/auth/me')) return route.fulfill({ json: user });
+    if (path.endsWith('/city-discovery/status')) return route.fulfill({ json: { configured: true } });
     if (path.endsWith('/discovery/status')) return route.fulfill({ json: { configured: true } });
     if (path.endsWith('/discovery/search')) {
       const request = route.request().postDataJSON();
@@ -25,12 +29,11 @@ async function mockDiscovery(page: Page) {
   return requests;
 }
 
-for (const entry of ['/spas?source=google', '/']) {
+for (const entry of [ADMIN_SEARCH]) {
   test('return to paginated Google results from ' + entry, async ({ page }) => {
     const requests = await mockDiscovery(page);
     await page.goto(entry);
-    if (entry === '/') await page.getByRole('button', { name: 'Google Places', exact: true }).click();
-    const city = page.getByLabel('City', { exact: true });
+    const city = page.getByRole('region', { name: 'Google spa discovery' }).getByLabel('City', { exact: true });
     await city.fill('Lucknow');
     await page.getByRole('button', { name: 'Search Google Places' }).click();
     await page.getByRole('button', { name: 'Next Google page' }).click();
@@ -74,7 +77,9 @@ test('a direct Google listing opens a fresh search', async ({ page }) => {
 test('opening a photo on a narrow screen returns to the same card and allows a new search', async ({ page }) => {
   const requests = await mockDiscovery(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/spas?source=google&city=Lucknow');
+  await page.goto(ADMIN_SEARCH);
+  const form = page.getByRole('region', { name: 'Google spa discovery' });
+  await form.getByLabel('City', { exact: true }).fill('Lucknow');
   const search = page.getByRole('button', { name: 'Search Google Places' });
   await search.click();
   await page.getByRole('button', { name: 'Next Google page' }).click();
@@ -85,10 +90,21 @@ test('opening a photo on a narrow screen returns to the same card and allows a n
   await page.getByRole('button', { name: 'Back to results' }).click();
   await expect(photo).toBeFocused();
   expect(requests).toHaveLength(2);
-  await page.getByLabel('City', { exact: true }).fill('Noida');
+  await form.getByLabel('City', { exact: true }).fill('Noida');
   await expect(results).toHaveCount(0);
   await search.click();
   await expect(results.getByRole('heading', { name: 'First Spa' })).toBeVisible();
   expect(requests[2]).toMatchObject({ city: 'Noida' });
   expect(requests[2]).not.toHaveProperty('pageToken');
+});
+
+test('home and browse spas offer no Google Places search', async ({ page }) => {
+  const requests = await mockDiscovery(page);
+  for (const entry of ['/', '/spas?source=google&city=Lucknow']) {
+    await page.goto(entry);
+    await expect(page.getByRole('form', { name: 'Find a spa' }).or(page.getByRole('search', { name: 'Find a spa' }))).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Google Places', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Search Google Places/ })).toHaveCount(0);
+  }
+  expect(requests).toHaveLength(0);
 });
