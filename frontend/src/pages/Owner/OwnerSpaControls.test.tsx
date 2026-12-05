@@ -63,7 +63,7 @@ describe('discount codes', () => {
     client.setQueryData(['owner-coupons', '1'], [coupon, { ...coupon, id: 8, code: 'OLD10', active: false, state: 'OFF', serviceIds: [] }]);
     client.setQueryData(['owner-coupon-services', '1'], [{ id: 3, name: 'Deep tissue massage' }]);
     const html = render(<OwnerCoupons spa="1" />, client);
-    for (const text of ['Discount codes', 'LOTUS20', 'Live', 'used 4 of 50 times', 'Deep tissue massage', 'OLD10', 'all treatments',
+    for (const text of ['Offers &amp; discounts', 'LOTUS20', 'Live', 'used 4 of 50 times', 'Deep tissue massage', 'OLD10', 'all treatments',
       'Turn off', 'Turn on', 'New code'])
       expect(html).toContain(text);
   });

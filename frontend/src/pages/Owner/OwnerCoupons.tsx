@@ -127,7 +127,7 @@ export default function OwnerCoupons({ spa }: { spa: string }) {
     <section className="card space-y-4 p-5" aria-labelledby={`coupons-${spa}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id={`coupons-${spa}`} className="text-xl font-semibold">Discount codes</h2>
+          <h2 id={`coupons-${spa}`} className="text-xl font-semibold">Offers &amp; discounts</h2>
           <p className="text-sm text-slate-600">Customers enter a code at checkout. Codes work at your spa only, and the discount comes out of your takings.</p>
         </div>
         {!draft && <Button onClick={() => { save.reset(); setEditing(null); setDraft(blank()); }}>New code</Button>}
@@ -212,7 +212,7 @@ export default function OwnerCoupons({ spa }: { spa: string }) {
           <label className="flex items-start gap-2 rounded-xl border bg-white px-3 py-2 text-sm">
             <input type="checkbox" className="mt-0.5" checked={draft.showOnOffers} onChange={(e) => set({ showOnOffers: e.target.checked })} />
             <span>
-              <span className="font-medium">Show on the Nirvana Offers page</span>
+              <span className="font-medium">Show on my city’s homepage and Offers page</span>
               <span className="block text-slate-600">Anyone can see this code there while it is live. Leave unticked to share it only yourself.</span>
             </span>
           </label>

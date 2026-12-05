@@ -54,7 +54,7 @@ export const ownerTabs: { label: string; to: string; sections: string[]; pages?:
     ]
   },
   { label: 'Packages', to: '/owner/packages', sections: ['packages'] },
-  { label: 'Discount codes', to: '/owner/offers', sections: ['offers'] },
+  { label: 'Offers & discounts', to: '/owner/offers', sections: ['offers'] },
   {
     label: 'Settings',
     to: '/owner/settings',

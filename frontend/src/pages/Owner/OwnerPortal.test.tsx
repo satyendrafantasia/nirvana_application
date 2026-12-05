@@ -93,7 +93,7 @@ describe('Owner entry and access boundaries', () => {
       'Schedule',
       'Services & team',
       'Packages',
-      'Discount codes',
+      'Offers & discounts',
       'Settings'
     ]);
     for (const tab of ownerTabs) expect(html).toContain(`href="${tab.to}"`);
