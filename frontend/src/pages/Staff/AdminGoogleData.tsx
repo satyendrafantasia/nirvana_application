@@ -5,6 +5,7 @@ import Button from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { isAdmin } from '../../auth/roles';
 import GooglePhotoPrefetchPanel from './GooglePhotoPrefetchPanel';
+import SpaWebsitePanel from './SpaWebsitePanel';
 
 export type GoogleDataStatus = {
   configured: boolean; running: boolean; scope?: 'ALL' | 'SELECTED'; autoOnboard: boolean; creditFloor: number;
@@ -249,6 +250,7 @@ export default function AdminGoogleData() {
           )}
 
           <GooglePhotoPrefetchPanel />
+          <SpaWebsitePanel />
 
           <section className="card space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">

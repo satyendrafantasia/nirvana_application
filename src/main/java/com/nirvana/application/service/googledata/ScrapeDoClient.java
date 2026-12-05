@@ -199,6 +199,18 @@ public class ScrapeDoClient {
         return send(renderUrl, p, Duration.ofSeconds(150), GALLERY_COST);
     }
 
+    /**
+     * Any web page through scrape.do's general API, for a site that refuses a plain request: 1 credit,
+     * 5 with {@code render} (scrape.do's browser, for pages that only show their text after JavaScript).
+     */
+    public String webPage(String url, boolean render) {
+        Map<String, String> p = new LinkedHashMap<>();
+        p.put("url", url);
+        if (render) p.put("render", "true");
+        p.put("timeout", "60000");
+        return send(renderUrl, p, Duration.ofSeconds(90), render ? 5 : 1);
+    }
+
     private String jsonString(String s) {
         try {
             return json.writeValueAsString(s);
