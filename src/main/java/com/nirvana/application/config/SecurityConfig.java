@@ -98,6 +98,7 @@ public class SecurityConfig {
                                 "/api/spas/featured",
                                 "/api/spas/{id:\\d+}",
                                 "/api/spas/{id:\\d+}/services",
+                                "/api/spas/{id:\\d+}/services/{serviceId}/slots/next",
                                 "/api/spas/{id:\\d+}/add-ons",
                                 "/api/spas/{id:\\d+}/storefront",
                                 "/api/spas/{id:\\d+}/reviews",

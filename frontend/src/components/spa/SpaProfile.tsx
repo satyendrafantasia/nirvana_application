@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getSpaServices } from '../../api/spaApi';
 import { SpaPackages } from './SpaPackages';
 import { useBookingFlow } from '../../hooks/useBookingFlow';
-import { track } from '../../telemetry';
+import { track, trackSearch } from '../../telemetry';
 import { Service } from '../../types/spa';
 import Button from '../common/Button';
 import RatingBadge from './RatingBadge';
@@ -156,6 +156,7 @@ function SpaServices({ spaId, spaName, canBook }: {
   canBook: boolean;
 }) {
   const navigate = useNavigate();
+  const searchEntry = useLocation().state?.searchEntry;
   const { setSpa, setService } = useBookingFlow();
   const services = useQuery({
     queryKey: ['spa-services', spaId],
@@ -165,6 +166,7 @@ function SpaServices({ spaId, spaName, canBook }: {
     setSpa(spaId, spaName);
     setService(service);
     track('select_service');
+    trackSearch('search_booking_start', searchEntry);
     navigate('/booking');
   };
   return (
@@ -498,4 +500,4 @@ export default function SpaProfile(p: SpaProfileProps) {
     </div>
   );
 }
-
+

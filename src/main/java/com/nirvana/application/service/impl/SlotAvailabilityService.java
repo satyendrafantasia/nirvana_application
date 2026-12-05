@@ -51,6 +51,29 @@ public class SlotAvailabilityService {
         return week.days().isEmpty() ? List.of() : week.days().get(0).slots();
     }
 
+    public record NextAppointment(OffsetDateTime start, String timezone, int guests) {}
+
+    /** Public summary for a single requested treatment, using the same capacity rules as checkout. */
+    @Transactional
+    public NextAppointment nextPublicAppointment(Long spaId, Long serviceId) {
+        var service = serviceRepository.findByIdAndSpa_Id(serviceId, spaId)
+                .orElseThrow(() -> new EntityNotFoundException("Treatment unavailable"));
+        var spa = service.getSpa();
+        if (!Boolean.TRUE.equals(service.getIsActive()) || !Boolean.TRUE.equals(service.getIsVisibleOnMarketplace())
+                || !Boolean.TRUE.equals(spa.getIsActive()) || !Boolean.TRUE.equals(spa.getIsVerified())
+                || spa.getKycStatus() != com.nirvana.application.model.enums.KycStatus.APPROVED
+                || !"INSTANT".equals(spa.getBookingMode()))
+            throw new EntityNotFoundException("Treatment unavailable");
+        var zone = TherapistRoster.zone(spa);
+        int guests = Math.max(1, service.getMinPersons() == null ? 1 : service.getMinPersons());
+        var week = getAvailableSlotsForServiceRange(spaId, serviceId, LocalDate.now(zone),
+                BookingWindow.days(spa.getMaxAdvanceBookingDays()), guests);
+        var next = week.days().stream().flatMap(d -> d.slots().stream())
+                .filter(slot -> "AVAILABLE".equals(slot.status()) && slot.remainingCapacityUnits() >= guests)
+                .map(SlotAvailabilityResponse::startTs).findFirst().orElse(null);
+        return new NextAppointment(next, zone.getId(), guests);
+    }
+
     // ---------- WEEK / RANGE VIEW (for Fresha-style UI) ----------
 
     @Transactional

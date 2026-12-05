@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { rememberPosition } from '../../pages/SpaSearch/searchLocation';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 import Button from '../common/Button';
@@ -6,10 +7,7 @@ import Button from '../common/Button';
 type Option = { name: string; spas: number };
 type Options = { cities: Option[]; treatments: Option[] };
 
-const TEXT = ['spaName', 'city', 'serviceName'] as const;
 const FILTERS = ['openNow', 'minRating', 'maxPrice', 'sort'] as const;
-type Key = (typeof TEXT)[number] | (typeof FILTERS)[number];
-type Values = Record<Key, string>;
 
 const RATINGS: [string, string][] = [['', 'Any rating'], ['4', '4★ & up'], ['4.5', '4.5★ & up'], ['3', '3★ & up']];
 const PRICES: [string, string][] = [['', 'Any price'], ['1000', 'Up to ₹1,000'], ['2000', 'Up to ₹2,000'], ['3500', 'Up to ₹3,500'], ['5000', 'Up to ₹5,000']];
@@ -24,12 +22,6 @@ export function useSearchOptions() {
     queryFn: async () => (await client.get<Options>('/api/spas/search-options')).data
   });
 }
-
-export const toParams = (v: Values) => {
-  const out = new URLSearchParams();
-  for (const k of [...TEXT, ...FILTERS]) if (v[k].trim()) out.set(k, v[k].trim());
-  return out;
-};
 
 const pill = (on: boolean) =>
   `inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[13px] font-medium sm:px-4 sm:text-sm transition duration-200 focus-within:ring-2 focus-within:ring-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${on
@@ -70,33 +62,33 @@ function PillSelect({ name, label, value, options, onChange }: {
 let refocus: string | null = null;
 
 /** A search box with a × that empties it, shown once there is something to clear. */
-function Field({ id, label, icon, list, value, placeholder, onChange, onClear }: {
+function Field({ id, label, icon, list, value, placeholder, onChange, onClear, action }: {
   id: string; label: string; icon: keyof typeof ICONS; list?: string; value: string; placeholder: string;
-  onChange: (v: string) => void; onClear: () => void;
+  onChange: (v: string) => void; onClear: () => void; action?: ReactNode;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (refocus === id) { refocus = null; input.current?.focus(); }
   }, [id]);
   return (
-    <div className="group relative min-w-0 rounded-2xl px-4 py-2.5 transition-colors duration-200 hover:bg-primary-50/70 focus-within:bg-white focus-within:shadow-[0_10px_30px_-12px_rgba(32,53,35,0.35)] focus-within:ring-1 focus-within:ring-primary-200 md:rounded-full md:px-6">
-      <label htmlFor={id} className="block cursor-text text-[11px] font-bold uppercase tracking-[0.14em] text-primary-900/70">{label}</label>
-      <span aria-hidden="true" className="pointer-events-none absolute bottom-[13px] left-4 text-primary-500 transition-colors group-focus-within:text-primary-700 md:left-6">
-        <Icon name={icon} />
-      </span>
-      <input ref={input} id={id} list={list} value={value} placeholder={placeholder} autoComplete="off"
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); refocus = id; onClear(); } }}
-        className="mt-0.5 w-full border-0 bg-transparent py-1 pl-6 pr-8 text-[15px] font-medium text-primary-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-0" />
-      {value && (
-        <button type="button" aria-label={`Clear ${label.toLowerCase()}`} title="Clear"
-          onClick={() => { refocus = id; onClear(); input.current?.focus(); }}
-          className="absolute right-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-primary-50 text-primary-700 hover:bg-primary-100 hover:text-primary-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300">
-          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <path d="M5 5l10 10M15 5L5 15" />
-          </svg>
-        </button>
-      )}
+    <div className="catalogue-field">
+      <label htmlFor={id}>{label}</label>
+      <div className="catalogue-input-line">
+        {action || <Icon name={icon} />}
+        <input ref={input} id={id} list={list} value={value} placeholder={placeholder} autoComplete="off"
+          onFocus={e => e.currentTarget.select()} onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); refocus = id; onClear(); } }}
+          className="catalogue-input" />
+        {value && (
+          <button type="button" aria-label={`Clear ${label.toLowerCase()}`} title="Clear"
+            onClick={() => { refocus = id; onClear(); input.current?.focus(); }}
+            className="catalogue-clear">
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M5 5l10 10M15 5L5 15" />
+            </svg>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -109,79 +101,142 @@ function Field({ id, label, icon, list, value, placeholder, onChange, onClear }:
 export default function CatalogueSearch({ params, onSearch, onNearby, instant = false }: {
   params?: URLSearchParams;
   onSearch: (filters: URLSearchParams) => void;
-  onNearby: () => void;
+  onNearby?: () => void;
   instant?: boolean;
 }) {
-  const get = (k: string) => params?.get(k) ?? '';
-  const [v, setV] = useState<Values>({
-    spaName: get('spaName'), city: get('city'), serviceName: get('serviceName') || get('q'),
-    openNow: get('openNow'), minRating: get('minRating'), maxPrice: get('maxPrice'), sort: get('sort')
-  });
+  const applied = params?.toString() || '';
+  const [draft, setDraft] = useState(() => new URLSearchParams(applied));
+  useEffect(() => { setDraft(new URLSearchParams(applied)); }, [applied]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const listId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const termKeys = ['term', 'serviceName', 'spaName', 'q'];
+  const query = termKeys.map(k => draft.get(k)).find(Boolean) || '';
+  const city = draft.get('city') || '';
+  const near = draft.has('near') || (draft.has('centerLat') && draft.has('centerLon'));
   const options = useSearchOptions();
-  const set = (k: Key, value: string, apply = false) => {
-    const next = { ...v, [k]: value };
-    setV(next);
-    if (apply && instant) onSearch(toParams(next));
+  const [needle, setNeedle] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setNeedle(query.trim()), 220);
+    return () => clearTimeout(timer);
+  }, [query]);
+  const suggestions = useQuery({
+    queryKey: ['spa-suggestions', needle], enabled: showSuggestions && needle.length >= 2,
+    staleTime: 60000, retry: false,
+    queryFn: async ({ signal }) => (await client.get<{ spas: string[]; treatments: string[] }>('/api/spas/search-options',
+      { params: { term: needle }, signal })).data
+  });
+  const groups = [
+    { label: 'Treatments', key: 'serviceName', names: suggestions.data?.treatments },
+    { label: 'Spas', key: 'spaName', names: suggestions.data?.spas }
+  ];
+  const choices = showSuggestions && needle === query.trim() && needle.length >= 2
+    ? groups.flatMap(g => (Array.isArray(g.names) ? g.names : []).map(name => ({ name, key: g.key, label: g.label }))) : [];
+  const change = (updates: Record<string, string>, apply = false) => {
+    const next = new URLSearchParams(draft);
+    next.delete('page');
+    for (const [k, v] of Object.entries(updates)) {
+      if (v.trim()) next.set(k, v); else next.delete(k);
+    }
+    setDraft(next);
+    if (apply) onSearch(next);
   };
-  // On the results page, clearing a box that was part of the search updates the results.
-  const clear = (k: Key) => set(k, '', instant && !!get(k).trim());
-  const narrowed = FILTERS.some((k) => v[k]) || TEXT.some((k) => v[k].trim());
+  const setTerm = (key: string, name: string, apply = false) => {
+    change({ term: '', q: '', serviceName: '', spaName: '', [key]: name }, apply);
+    setActive(-1);
+  };
+  const select = (i: number) => {
+    const choice = choices[i];
+    if (choice) { setTerm(choice.key, choice.name, instant); setShowSuggestions(false); }
+  };
+  const geoRun = useRef(0);
+  useEffect(() => () => { geoRun.current++; }, []);
+  const locate = () => {
+    if (!navigator.geolocation) { setError('Location is unavailable. Enter an area or city.'); return; }
+    const run = ++geoRun.current;
+    setError(''); setBusy(true);
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      if (run !== geoRun.current) return;
+      setBusy(false);
+      change({city: '', near: rememberPosition(coords), centerLat: '', centerLon: '',
+        radiusKm: '3', sort: 'distance'}, true);
+    }, () => {
+      if (run !== geoRun.current) return;
+      setBusy(false); setError('Location is unavailable. Enter an area or city to search.');
+    }, {timeout: 10000, maximumAge: 300000});
+  };
+  const count = FILTERS.filter(k => draft.get(k) && (k !== 'openNow' || draft.get(k) === 'true')).length;
   const cities = Array.isArray(options.data?.cities) ? options.data.cities : [];
-  const treatments = Array.isArray(options.data?.treatments) ? options.data.treatments : [];
-  const popular = treatments.slice(0, 6);
-  return (
-    <form role="search" aria-label="Find a spa" className="space-y-5" onSubmit={(e) => { e.preventDefault(); onSearch(toParams(v)); }}>
-      <div className="grid gap-1 rounded-[28px] border border-[#2035231a] bg-white/90 p-2 shadow-[0_18px_40px_-20px_rgba(32,53,35,0.35)] backdrop-blur md:grid-cols-[1.3fr_1fr_1fr_auto] md:items-center md:gap-0 md:rounded-full [&>div+div]:before:absolute [&>div+div]:before:border-[#2035231a] [&>div+div]:before:content-[''] max-md:[&>div+div]:before:inset-x-4 max-md:[&>div+div]:before:top-0 max-md:[&>div+div]:before:border-t md:[&>div+div]:before:left-0 md:[&>div+div]:before:top-1/2 md:[&>div+div]:before:h-8 md:[&>div+div]:before:-translate-y-1/2 md:[&>div+div]:before:border-l">
-        <Field id="search-spa" label="Spa" icon="search" value={v.spaName} placeholder="Spa name"
-          onChange={(x) => set('spaName', x)} onClear={() => clear('spaName')} />
-        <Field id="search-city" label="Area or city" icon="pin" list="search-cities" value={v.city} placeholder="Sector 46, Gurgaon"
-          onChange={(x) => set('city', x)} onClear={() => clear('city')} />
-        <Field id="search-treatment" label="Treatment" icon="spark" list="search-treatments" value={v.serviceName} placeholder="Massage, facial…"
-          onChange={(x) => set('serviceName', x)} onClear={() => clear('serviceName')} />
-        <Button type="submit" className="mt-1 h-14 !rounded-full bg-gradient-to-br from-primary-700 to-primary-900 px-8 text-[15px] shadow-[0_12px_24px_-10px_rgba(32,53,35,0.8)] hover:from-primary-600 hover:to-primary-800 md:ml-2 md:mt-0">
-          <Icon name="search" className="h-[18px] w-[18px]" />Search
-        </Button>
+  const popular = Array.isArray(options.data?.treatments) ? options.data.treatments.slice(0, 6) : [];
+  const sorts: [string,string][] = [...SORTS, ['price_asc','Lowest treatment price']];
+  if (near) sorts.push(['distance','Nearest']);
+  return <form role="search" aria-label="Find a spa" className="catalogue-form" onSubmit={e => {
+    e.preventDefault(); setShowSuggestions(false); onSearch(draft);
+  }}>
+    <div className="catalogue-bar">
+      <div className="catalogue-field" onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setShowSuggestions(false);
+      }}>
+        <label htmlFor="search-term">Treatment or spa name</label>
+        <div className="catalogue-input-line">
+          <Icon name="search" />
+          <input id="search-term" ref={input} role="combobox" aria-autocomplete="list" aria-controls={listId}
+            aria-expanded={choices.length > 0} aria-activedescendant={choices[active] ? listId + active : undefined}
+            maxLength={100} autoComplete="off" placeholder="e.g. Deep tissue massage" value={query}
+            className="catalogue-input"
+            onFocus={() => setShowSuggestions(true)} onChange={e => { setTerm('term', e.target.value); setShowSuggestions(true); }}
+            onKeyDown={e => {
+              if (e.key === 'Escape') { e.preventDefault(); setShowSuggestions(false); setActive(-1); }
+              if (choices.length && ['ArrowDown', 'ArrowUp'].includes(e.key)) {
+                e.preventDefault(); setActive(e.key === 'ArrowDown' ? (active + 1) % choices.length : (active <= 0 ? choices.length - 1 : active - 1));
+              }
+              if (e.key === 'Enter' && choices[active]) { e.preventDefault(); select(active); }
+            }} />
+          {query && <button type="button" aria-label="Clear treatment or spa name" className="catalogue-clear"
+            onClick={() => { setTerm('term', '', instant); input.current?.focus(); }}>×</button>}
+        </div>
+        <div id={listId} role="listbox" aria-label="Search suggestions" hidden={!choices.length}
+          className="absolute inset-x-0 top-full z-30 max-h-64 overflow-auto rounded-2xl border bg-white p-2 shadow-lg">
+          {groups.map(g => choices.some(c => c.key === g.key) && <div role="group" aria-label={g.label} key={g.key}>
+            <p className="px-3 pt-2 text-xs font-semibold text-slate-500">{g.label}</p>
+            {choices.map((c, i) => c.key === g.key && <button key={c.name} id={listId+i} role="option" aria-selected={active === i}
+              tabIndex={-1} type="button" onMouseDown={e => e.preventDefault()} onClick={() => select(i)}
+              className={'block w-full rounded-lg px-3 py-2 text-left hover:bg-primary-50 ' + (active === i ? 'bg-primary-50' : '')}>{c.name}</button>)}
+          </div>)}
+        </div>
       </div>
-      <datalist id="search-cities">
-        {cities.map((c) => <option key={c.name} value={c.name}>{`${c.spas} spa${c.spas === 1 ? '' : 's'}`}</option>)}
-      </datalist>
-      <datalist id="search-treatments">
-        {treatments.map((t) => <option key={t.name} value={t.name} />)}
-      </datalist>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-pressed={v.openNow === 'true'} className={pill(v.openNow === 'true')}
-          onClick={() => set('openNow', v.openNow === 'true' ? '' : 'true', true)}>
-          <span className="relative flex">
-            <Icon name="clock" />
-            {v.openNow === 'true' && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[#d6f690]" />}
-          </span>Open now
-        </button>
-        <PillSelect name="minRating" label="Minimum rating" value={v.minRating} options={RATINGS} onChange={(x) => set('minRating', x, true)} />
-        <PillSelect name="maxPrice" label="Starting price" value={v.maxPrice} options={PRICES} onChange={(x) => set('maxPrice', x, true)} />
-        <PillSelect name="sort" label="Sort by" value={v.sort} options={SORTS} onChange={(x) => set('sort', x, true)} />
-        {narrowed && (
-          <button type="button" className="rounded-full px-3 py-2 text-sm font-medium text-slate-500 underline-offset-4 transition hover:text-primary-900 hover:underline"
-            onClick={() => { const clear = { spaName: '', city: '', serviceName: '', openNow: '', minRating: '', maxPrice: '', sort: '' }; setV(clear); if (instant) onSearch(new URLSearchParams()); }}>
-            Clear all
-          </button>
-        )}
-        <button type="button" className="group ml-auto inline-flex items-center gap-2 rounded-full py-2 pl-2 pr-3 text-sm font-semibold text-primary-700 transition hover:bg-[#d6f690]/50 hover:text-primary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300" onClick={onNearby}>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#d6f690] text-primary-900 transition group-hover:scale-110"><Icon name="pin" /></span>Spas near me
-        </button>
+      <div className="catalogue-area">
+        <Field id="search-city" label="Area or city" icon="pin" list="search-cities" value={near ? 'Current location' : city}
+          action={<button type="button" onClick={locate} disabled={busy} aria-label="Use my location" title="Use my location" className="catalogue-location-pin"><Icon name="pin" /></button>}
+          placeholder="e.g. Sector 46, Gurgaon" onChange={x => { geoRun.current++; setBusy(false); change({
+            city: near ? x.replace('Current location','') : x, near:'', centerLat:'', centerLon:'', radiusKm:'',
+            sort: draft.get('sort') === 'distance' ? '' : draft.get('sort') || '' }); }}
+          onClear={() => change({city:'', near:'', centerLat:'', centerLon:'', radiusKm:'', sort: draft.get('sort') === 'distance' ? '' : draft.get('sort') || ''}, instant)} />
       </div>
-
-      {popular.length > 0 && !v.serviceName && (
-        <p className="flex flex-wrap items-center gap-2 border-t border-dashed border-[#2035231a] pt-4 text-sm text-slate-600">
-          <span className="mr-1 text-[11px] font-bold uppercase tracking-[0.14em] text-primary-900/60">Popular:</span>
-          {popular.map((t) => (
-            <button key={t.name} type="button" className="rounded-full border border-primary-100 bg-primary-50/60 px-3.5 py-1.5 text-primary-800 transition duration-200 hover:-translate-y-px hover:border-[#c6ed76] hover:bg-[#d6f690]/60 hover:text-primary-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
-              onClick={() => { const next = { ...v, serviceName: t.name }; setV(next); onSearch(toParams(next)); }}>
-              {t.name}
-            </button>
-          ))}
-        </p>
-      )}
-    </form>
-  );
+      <Button type="submit" className="catalogue-submit !rounded-full"><Icon name="search" />Search</Button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <datalist id="search-cities">{cities.map(c => <option key={c.name} value={c.name}>{c.spas} {c.spas === 1 ? 'spa' : 'spas'}</option>)}</datalist>
+    <div className="catalogue-tools">
+      <button type="button" className={pill(!!count) + ' md:hidden'} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>Filters ({count})</button>
+      <div className={(showFilters ? 'flex' : 'hidden') + ' order-last w-full flex-wrap items-center gap-2 md:order-none md:flex md:w-auto'}>
+        <button type="button" aria-pressed={draft.get('openNow') === 'true'} className={pill(draft.get('openNow') === 'true')}
+          onClick={() => change({openNow: draft.get('openNow') === 'true' ? '' : 'true'}, instant)}><Icon name="clock" />Open now</button>
+        <PillSelect name="minRating" label="Minimum rating" options={RATINGS} value={draft.get('minRating') || ''} onChange={x => change({minRating:x}, instant)} />
+        <PillSelect name="maxPrice" label="Treatment price" options={PRICES} value={draft.get('maxPrice') || ''} onChange={x => change({maxPrice:x}, instant)} />
+        <PillSelect name="sort" label="Sort by" options={sorts} value={draft.get('sort') || ''} onChange={x => change({sort:x}, instant)} />
+        {draft.size > 0 && <button type="button" className="rounded-full px-3 py-2 text-sm font-medium text-slate-600 hover:underline" onClick={() => { setDraft(new URLSearchParams()); if (instant) onSearch(new URLSearchParams()); }}>Clear all</button>}
+      </div>
+      <button type="button" onClick={onNearby || locate} disabled={!onNearby && busy} className="catalogue-nearby">
+        <span><Icon name="pin" /></span>Spas near me
+      </button>
+    </div>
+    {busy && <p role="status">Finding your location…</p>}
+    {!!popular.length && !query && <div className="catalogue-popular hidden md:flex"><span>Popular:</span>
+      {popular.map(t => <button key={t.name} type="button" onClick={() => setTerm('serviceName',t.name,true)}>{t.name}</button>)}</div>}
+  </form>;
 }

@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import client from '../../api/client';
 import { Link } from 'react-router-dom';
 import { Spa } from '../../types/spa';
 import RatingBadge from './RatingBadge';
@@ -11,6 +14,7 @@ interface SpaCardProps {
   showAction?: boolean;
   /** On the results list: the spa page then offers "Back to results". */
   fromResults?: boolean;
+  searchEntry?: string;
 }
 
 /** "Sector Alpha II · Greater Noida": the area guests recognise, then the city. */
@@ -80,9 +84,25 @@ export function SpaCardLayout({ cover, coverLinked = true, name, href, linkState
   );
 }
 
-const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) => {
+function NextAppointment({ spa, service }: {spa: string; service: number}) {
+  const [asked, setAsked] = useState(false);
+  const time = useQuery({
+    queryKey: ['next-appointment',spa,service], enabled: asked, retry: false,
+    queryFn: async () => (await client.get<{start: string | null; timezone: string; guests: number}>(
+      `/api/spas/${spa}/services/${service}/slots/next`)).data
+  });
+  if (!asked || time.isError) return <button type="button" className="text-sm font-medium underline"
+    onClick={() => { if (asked) void time.refetch(); else setAsked(true); }}>
+    {asked ? 'Couldn’t check times · Retry' : 'Check next appointment'}</button>;
+  return <p role="status" className="text-sm">{!time.data ? 'Checking times…' : time.data.start
+    ? 'Next appointment · ' + new Intl.DateTimeFormat('en-IN',{timeZone:time.data.timezone,weekday:'short',day:'numeric',
+        month:'short',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(time.data.start))
+    : 'No appointments in the booking window'}</p>;
+}
+const SpaCard = ({ spa, showAction = true, fromResults = false, searchEntry }: SpaCardProps) => {
   const page = `/spas/${spa.id}`;
-  const state = fromResults ? { fromResults: true } : undefined;
+  const match = spa.matchedTreatment;
+  const state = fromResults ? { fromResults: true, searchEntry } : undefined;
   return (
     // No reviews yet: show no stars rather than "0.0".
     <SpaCardLayout name={spa.name} href={page} linkState={state} location={locationLine(spa.area, spa.city)} fullAddress={spa.address}
@@ -100,12 +120,18 @@ const SpaCard = ({ spa, showAction = true, fromResults = false }: SpaCardProps) 
             {spa.distanceKm != null && <LocationChip distanceKm={spa.distanceKm} city={spa.city} />}
           </div>
         ) : null}
+        {match && <div className="rounded-xl bg-primary-50 px-3 py-2">
+          <p className="font-semibold text-primary-900">{match.name}</p>
+          <p className="text-sm text-primary-800">{match.durationMinutes} min · {new Intl.NumberFormat('en-IN',
+            {style:'currency', currency:match.currency, maximumFractionDigits:2}).format(match.priceCents / 100)}</p>
+          {spa.bookingMode === 'INSTANT' && <NextAppointment spa={spa.id} service={match.id} />}
+        </div>}
         {showAction && (
           <div className="spa-card-footer">
             <p className="text-sm text-slate-500">
-              {spa.startingPriceCents ? <>From <span className="block text-lg font-semibold tracking-tight text-primary-900">{inr(spa.startingPriceCents)}</span></> : null}
+              {!match && spa.startingPriceCents != null ? <>From <span className="block text-lg font-semibold tracking-tight text-primary-900">{inr(spa.startingPriceCents)}</span></> : null}
             </p>
-            <Button as={Link} to={`${page}#services`} state={state} size="sm" className="shrink-0 !rounded-full px-5 py-2.5"
+            <Button as={Link} to={match ? `${page}#treatment-${match.id}` : `${page}#services`} state={state} size="sm" className="shrink-0 !rounded-full px-5 py-2.5"
               aria-label={`${bookLabel(spa.bookingMode)} at ${spa.name}`}>
               {bookLabel(spa.bookingMode)} <span aria-hidden="true">→</span>
             </Button>

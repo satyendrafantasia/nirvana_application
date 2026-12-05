@@ -58,6 +58,25 @@ public class SpaSearchController {
                 .body(new SearchOptions(cities, treatments));
     }
 
+    public record Suggestions(java.util.List<String> treatments, java.util.List<String> spas) {}
+
+    @GetMapping(value = "/search-options", params = "term")
+    public Suggestions suggestions(@RequestParam @jakarta.validation.constraints.Size(min=2, max=100) String term) {
+        String needle = term.strip().toLowerCase(java.util.Locale.ROOT);
+        if (needle.length() < 2) return new Suggestions(java.util.List.of(), java.util.List.of());
+        var treatments = db.queryForList("""
+                SELECT TRIM(v.name) FROM service v JOIN spa s ON s.id=v.spa_id
+                 WHERE s.is_active AND s.is_verified AND s.kyc_status='APPROVED'
+                   AND v.is_active AND v.is_visible_on_marketplace AND (LOCATE(?, LOWER(v.name))>0 OR LOWER(v.name)=?)
+                 GROUP BY TRIM(v.name) ORDER BY COUNT(DISTINCT s.id) DESC, TRIM(v.name) LIMIT 6
+                """, String.class, needle, SpaSearchService.shortTreatmentName(needle));
+        var spas = db.queryForList("""
+                SELECT DISTINCT TRIM(name) FROM spa WHERE is_active AND is_verified AND kyc_status='APPROVED'
+                   AND LOCATE(?, LOWER(name))>0 ORDER BY TRIM(name) LIMIT 6
+                """, String.class, needle);
+        return new Suggestions(treatments, spas);
+    }
+
     @GetMapping("/featured")
     public PagedResponse<SpaSummaryResponse> featured(
             @RequestParam(defaultValue = "") @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100) String city,
@@ -81,6 +100,7 @@ public class SpaSearchController {
             @RequestParam(required = false, name = "locality") String localityLike,
 
             @RequestParam(required = false) String spaName,
+            @RequestParam(required = false) @jakarta.validation.constraints.Size(max=100) String term,
 
             // Free text over name/address/tags
             @RequestParam(required = false, name = "q") String freeText,
@@ -94,7 +114,7 @@ public class SpaSearchController {
             // Rating filter
             @RequestParam(required = false) Float minRating,
             // Cheapest treatment at most this many rupees
-            @RequestParam(required = false) @Positive Integer maxPrice,
+            @RequestParam(required = false) @Positive @Max(21474836) Integer maxPrice,
             // Only spas whose hours include now
             @RequestParam(required = false) Boolean openNow,
 
@@ -104,8 +124,8 @@ public class SpaSearchController {
             @RequestParam(required = false) String serviceCategory,
 
             // Geo distance search (if all three are present & sort=distance)
-            @RequestParam(required = false) Double centerLat,
-            @RequestParam(required = false) Double centerLon,
+            @RequestParam(required = false) @jakarta.validation.constraints.DecimalMin("-90") @jakarta.validation.constraints.DecimalMax("90") Double centerLat,
+            @RequestParam(required = false) @jakarta.validation.constraints.DecimalMin("-180") @jakarta.validation.constraints.DecimalMax("180") Double centerLon,
             @RequestParam(required = false) @Positive Double radiusKm,
 
             // Sorting & pagination
@@ -139,7 +159,7 @@ public class SpaSearchController {
                 page,
                 size,
                 maxPrice == null ? null : maxPrice * 100,
-                openNow);
+                openNow, term);
         var where = spaSearchService.readLocation(city);
         return new SpaSearchPage(found.content(), found.page(), found.size(), found.totalElements(), found.totalPages(),
                 where == null ? null : where.label(), where == null ? null : where.note());

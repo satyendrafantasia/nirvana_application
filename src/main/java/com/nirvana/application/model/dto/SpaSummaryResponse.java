@@ -13,4 +13,6 @@ public record SpaSummaryResponse(
         /** The neighbourhood, e.g. "Sector Alpha II", for a short location line; null when unclear. */
         String area,
         /** The full address, for a tooltip or screen readers. */
-        String address, boolean featured) {}
+        String address, boolean featured, MatchedTreatment matchedTreatment) {
+    public record MatchedTreatment(Long id, String name, Integer priceCents, String currency, Integer durationMinutes) {}
+}

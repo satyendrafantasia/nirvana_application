@@ -22,6 +22,7 @@ export interface Spa {
   area?: string;
   /** The cheapest treatment's price, from search results. */
   startingPriceCents?: number;
+  matchedTreatment?: { id: number; name: string; durationMinutes: number; priceCents: number; currency: string } | null;
   rating?: number;
   reviewCount?: number;
   coverImage?: string;

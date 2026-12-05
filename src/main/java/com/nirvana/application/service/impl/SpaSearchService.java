@@ -8,7 +8,8 @@ import com.nirvana.application.model.enums.MediaType;
 import com.nirvana.application.repository.MediaAssetRepository;
 import com.nirvana.application.repository.SpaRepository;
 import com.nirvana.application.repository.ServiceRepository;
-import com.nirvana.application.repository.projection.SpaDistanceProjection;
+import com.nirvana.application.model.dto.SpaSummaryResponse.MatchedTreatment;
+import jakarta.persistence.criteria.*;
 import com.nirvana.application.repository.projection.SpaStartingPriceProjection;
 import com.nirvana.application.service.S3Service;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
+
 import java.util.List;
 import java.util.Map;
 
@@ -38,8 +39,7 @@ import static com.nirvana.application.repository.spec.SpaSpecifications.*;
  *  - sorting (featured, rating, name, distance)
  *  - thumbnail via MediaAsset
  *
- * Distance sort uses native SQL Haversine (SpaRepository) when:
- *  sort = "distance" AND centerLat/centerLon/radiusKm are provided.
+ * Radius and treatment constraints apply before sorting, counting and pagination.
  */
 @Service
 @Slf4j
@@ -148,6 +148,33 @@ public class SpaSearchService {
             Integer size,
             Integer maxPriceCents,
             Boolean openNow) {
+        return searchSpas(city, countryCode, localityLike, freeText, spaName, minLat, maxLat, minLon, maxLon,
+                minRating, serviceId, serviceName, serviceCategory, centerLat, centerLon, radiusKm, sort, page, size,
+                maxPriceCents, openNow, null);
+    }
+
+    public PagedResponse<SpaSummaryResponse> searchSpas(
+            String city,
+            String countryCode,
+            String localityLike,
+            String freeText,
+            String spaName,
+            Double minLat,
+            Double maxLat,
+            Double minLon,
+            Double maxLon,
+            Float minRating,
+            Long serviceId,
+            String serviceName,
+            String serviceCategory,
+            Double centerLat,
+            Double centerLon,
+            Double radiusKm,
+            String sort,
+            Integer page,
+            Integer size,
+            Integer maxPriceCents,
+            Boolean openNow, String term) {
         int pageNumber = (page == null || page < 0) ? 0 : page;
         int pageSize = (size == null || size <= 0) ? 10 : Math.min(size, MAX_PAGE_SIZE);
 
@@ -181,18 +208,23 @@ public class SpaSearchService {
 
         // service-based filters
         spec = spec.and(hasServiceId(serviceId));
-        spec = spec.and(hasServiceNameLike(serviceName));
         spec = spec.and(hasServiceCategory(serviceCategory));
-        if (maxPriceCents != null && maxPriceCents > 0) {
+        String treatment = StringUtils.hasText(serviceName) ? serviceName.strip() :
+                StringUtils.hasText(term) ? term.strip() : "";
+        String needle = treatment.toLowerCase(java.util.Locale.ROOT);
+        if (!needle.isEmpty()) {
+            Specification<Spa> offers = (root, query, cb) -> cb.isNotNull(lowestPrice(root, query, cb, needle));
+            spec = spec.and(StringUtils.hasText(serviceName) ? offers : offers.or(named(term.strip())));
+        }
+        boolean priceOrder = "price_asc".equals(sort);
+        if (maxPriceCents != null || priceOrder) {
             spec = spec.and((root, query, cb) -> {
-                var sub = query.subquery(Long.class);
-                var svc = sub.from(com.nirvana.application.model.Service.class);
-                sub.select(svc.get("id")).where(
-                        cb.equal(svc.get("spa"), root),
-                        cb.isTrue(svc.get("isActive")),
-                        cb.isTrue(svc.get("isVisibleOnMarketplace")),
-                        cb.le(cb.coalesce(svc.get("priceCents"), svc.<Integer>get("basePriceCents")), maxPriceCents));
-                return cb.exists(sub);
+                Expression<Integer> price = lowestPrice(root, query, cb, needle);
+                if (!needle.isEmpty() && !StringUtils.hasText(serviceName))
+                    price = cb.coalesce(price, lowestPrice(root, query, cb, ""));
+                if (priceOrder && query.getResultType() != Long.class)
+                    query.orderBy(cb.asc(price), cb.asc(root.get("id")));
+                return maxPriceCents == null ? cb.isNotNull(price) : cb.le(price, maxPriceCents);
             });
         }
 
@@ -215,32 +247,36 @@ public class SpaSearchService {
             });
         }
 
-        boolean distanceSort =
-                "distance".equalsIgnoreCase(sort)
-                        && centerLat != null
-                        && centerLon != null
-                        && radiusKm != null
-                        && radiusKm > 0;
-
-        if (distanceSort) {
-            // Use native geo search + then enrich with Spa & thumbnail
-            return searchByGeoDistance(
-                    spec,
-                    centerLat,
-                    centerLon,
-                    radiusKm,
-                    pageNumber,
-                    pageSize
-            );
-        } else {
-            // Normal spec-based search with DB sorting
-            Sort springSort = buildSort(sort);
-            Pageable pageable = PageRequest.of(pageNumber, pageSize, springSort);
-
-            Page<Spa> pageResult = spaRepository.findAll(spec, pageable);
-
-            return summarize(pageResult);
+        boolean nearby = centerLat != null && centerLon != null && radiusKm != null && radiusKm > 0;
+        boolean nearest = nearby && "distance".equals(sort);
+        if (nearby) {
+            spec = spec.and((root, query, cb) -> {
+                var addr = root.get("address");
+                var here = cb.function("point", Object.class, cb.literal(centerLon), cb.literal(centerLat));
+                var there = cb.function("point", Object.class, addr.get("longitude"), addr.get("latitude"));
+                var meters = cb.function("st_distance_sphere", Double.class, here, there);
+                if (nearest && query.getResultType() != Long.class)
+                    query.orderBy(cb.asc(meters), cb.asc(root.get("id")));
+                return cb.le(meters, radiusKm * 1000);
+            });
         }
+        Sort order = priceOrder || nearest ? Sort.unsorted() : buildSort(sort);
+        var result = spaRepository.findAll(spec, PageRequest.of(pageNumber, pageSize, order));
+        return summarize(result, needle, nearby ? centerLat : null, centerLon);
+    }
+
+    public static String shortTreatmentName(String term) {
+        return term.endsWith(" massage") ? term.substring(0, term.length() - " massage".length()).strip() : term;
+    }
+
+    private static Subquery<Integer> lowestPrice(Root<Spa> spa, CriteriaQuery<?> query, CriteriaBuilder cb, String needle) {
+        var sub = query.subquery(Integer.class);
+        var svc = sub.from(com.nirvana.application.model.Service.class);
+        var price = cb.coalesce(svc.<Integer>get("priceCents"), svc.<Integer>get("basePriceCents"));
+        return sub.select(cb.min(price)).where(cb.equal(svc.get("spa"), spa), cb.isTrue(svc.get("isActive")),
+                cb.isTrue(svc.get("isVisibleOnMarketplace")), needle.isEmpty() ? cb.conjunction() :
+                        cb.or(cb.gt(cb.locate(cb.lower(svc.get("name")), needle), 0),
+                                cb.equal(cb.lower(svc.get("name")), shortTreatmentName(needle))));
     }
 
     /** What the "Area or city" text was read as: a label, and a note when the search was widened. */
@@ -290,120 +326,31 @@ public class SpaSearchService {
         var selection = isActiveAndVerifiedAndKycOk().and(cityEquals(city))
                 .and((root, query, cb) -> cb.isTrue(root.get("isFeatured")));
         var order = Sort.by(Sort.Order.desc("ratingAvg"), Sort.Order.desc("ratingCount"), Sort.Order.asc("id"));
-        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)));
+        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)), "", null, null);
     }
 
-    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> pageResult) {
-        Map<Long, Integer> startingPrices = fetchStartingPrices(
-                pageResult.getContent().stream().map(Spa::getId).toList()
-        );
-
-        List<SpaSummaryResponse> content = pageResult.getContent()
-                .stream()
-                .map(spa -> toSummary(spa, null, startingPrices.get(spa.getId())))
-                .toList();
-
-        return new PagedResponse<>(
-                content,
-                pageResult.getNumber(),
-                pageResult.getSize(),
-                pageResult.getTotalElements(),
-                pageResult.getTotalPages()
-        );
+    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> page, String needle, Double lat, Double lon) {
+        var ids = page.getContent().stream().map(Spa::getId).toList();
+        var prices = fetchStartingPrices(ids);
+        Map<Long, MatchedTreatment> matches = new java.util.HashMap<>();
+        if (!ids.isEmpty() && !needle.isEmpty()) {
+            for (var s : serviceRepository.matchingTreatments(ids, needle, shortTreatmentName(needle)))
+                matches.putIfAbsent(s.getSpa().getId(), new MatchedTreatment(s.getId(), s.getName(),
+                        s.getPriceCents() != null ? s.getPriceCents() : s.getBasePriceCents(), s.getCurrency(),
+                        s.getDurationMinutes() != null ? s.getDurationMinutes() : s.getDurationMin()));
+        }
+        var content = page.getContent().stream().map(s -> {
+            Double distance = lat == null ? null : distanceKm(lat, lon, s.getAddress().getLatitude().doubleValue(),
+                    s.getAddress().getLongitude().doubleValue());
+            return toSummary(s, distance, prices.get(s.getId()), matches.get(s.getId()));
+        }).toList();
+        return new PagedResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    /**
-     * Geo-distance mode using native Haversine query.
-     * NOTE:
-     *  - Applies basic active/kyc/rating filters via spec BEFORE calling this,
-     *    by constructing bounding box manually here.
-     *  - Service-based filters are NOT yet pushed into the native query; if you
-     *    need that, extend the query with JOINs on service.
-     */
-    private PagedResponse<SpaSummaryResponse> searchByGeoDistance(
-            Specification<Spa> baseSpec,
-            double centerLat,
-            double centerLon,
-            double radiusKm,
-            int pageNumber,
-            int pageSize
-    ) {
-        if (radiusKm <= 0) {
-            throw new IllegalArgumentException("radiusKm must be > 0 when sorting by distance");
-        }
-
-        // Rough conversion: 1 degree latitude â‰ˆ 111 km
-        double latRadius = radiusKm / 111.0;
-        double minLat = centerLat - latRadius;
-        double maxLat = centerLat + latRadius;
-
-        double lonRadius = radiusKm / (111.0 * Math.cos(Math.toRadians(centerLat)));
-        double minLon = centerLon - lonRadius;
-        double maxLon = centerLon + lonRadius;
-
-        Pageable pageable = PageRequest.of(pageNumber, pageSize);
-
-        // Native query: accurate Haversine distance + paging
-        Page<SpaDistanceProjection> geoPage =
-                spaRepository.findSpasWithinRadiusKmAndBoxPaged(
-                        centerLat, centerLon, radiusKm,
-                        minLat, maxLat, minLon, maxLon,
-                        pageable
-                );
-
-        if (geoPage.isEmpty()) {
-            return new PagedResponse<>(
-                    List.of(),
-                    geoPage.getNumber(),
-                    geoPage.getSize(),
-                    0L,
-                    0
-            );
-        }
-
-        // Collect ids in order of distance
-        List<Long> spaIdsInOrder = geoPage.getContent().stream()
-                .map(SpaDistanceProjection::getId)
-                .toList();
-
-        // Fetch full Spa entities in a single query, constrained by ids
-        Specification<Spa> specWithIds = baseSpec.and(
-                (root, query, cb) -> root.get("id").in(spaIdsInOrder)
-        );
-
-        List<Spa> spas = spaRepository.findAll(specWithIds);
-
-        Map<Long, Integer> startingPrices = fetchStartingPrices(spaIdsInOrder);
-
-        // index by id, then re-map in projection order
-        var spaById = spas.stream()
-                .collect(java.util.stream.Collectors.toMap(Spa::getId, s -> s));
-
-        List<SpaSummaryResponse> result = new ArrayList<>();
-
-        for (SpaDistanceProjection proj : geoPage.getContent()) {
-            Spa spa = spaById.get(proj.getId());
-            if (spa == null) {
-                // filtered out by spec (e.g., inactive/KYC/rating).
-                continue;
-            }
-            result.add(toSummary(spa, proj.getDistanceKm(), startingPrices.get(spa.getId())));
-        }
-
-        // NOTE:
-        // totalElements/totalPages come from the geo query,
-        // which does not know about all spec filters.
-        // For strict correctness you would push those filters into the SQL.
-        long totalElements = geoPage.getTotalElements();
-        int totalPages = geoPage.getTotalPages();
-
-        return new PagedResponse<>(
-                result,
-                geoPage.getNumber(),
-                geoPage.getSize(),
-                totalElements,
-                totalPages
-        );
+    private static double distanceKm(double lat, double lon, double otherLat, double otherLon) {
+        double h = Math.pow(Math.sin(Math.toRadians(otherLat - lat) / 2), 2) + Math.cos(Math.toRadians(lat))
+                * Math.cos(Math.toRadians(otherLat)) * Math.pow(Math.sin(Math.toRadians(otherLon - lon) / 2), 2);
+        return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, h)));
     }
 
     static Sort buildSort(String sort) {
@@ -426,7 +373,7 @@ public class SpaSearchService {
             );
             case "name_asc" -> Sort.by(Sort.Order.asc("name"));
             case "distance" ->
-                // actual distance sort handled in searchByGeoDistance; DB sort here is unused
+                // A radius search sets its distance order on the criteria query.
                     Sort.unsorted();
             default -> Sort.by(
                     Sort.Order.desc("isFeatured"),
@@ -449,7 +396,7 @@ public class SpaSearchService {
                 ));
     }
 
-    private SpaSummaryResponse toSummary(Spa spa, Double distanceKm, Integer startingPriceCents) {
+    private SpaSummaryResponse toSummary(Spa spa, Double distanceKm, Integer startingPriceCents, MatchedTreatment match) {
         var thumbnailAsset = mediaAssetRepository
                 .findFirstBySpaIdAndMediaTypeOrderByPositionAscIdAsc(spa.getId(), MediaType.IMAGE);
 
@@ -484,7 +431,7 @@ public class SpaSearchService {
                         : AddressArea.area(spa.getAddress().getLocality(), spa.getAddress().getAddressLine(), city),
                 spa.getAddress() == null ? null
                         : spa.getAddress().getFormattedAddress() != null ? spa.getAddress().getFormattedAddress() : spa.getAddress().getAddressLine(),
-                Boolean.TRUE.equals(spa.getIsFeatured())
+                Boolean.TRUE.equals(spa.getIsFeatured()), match
         );
     }
 }

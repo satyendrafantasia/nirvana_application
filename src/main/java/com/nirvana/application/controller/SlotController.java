@@ -29,6 +29,11 @@ public class SlotController {
     private final BookingHoldService bookingHoldService;
     private final com.nirvana.application.service.addons.BookingAddOns addOns;
 
+    @GetMapping("/next")
+    public SlotAvailabilityService.NextAppointment next(@PathVariable Long spaId, @PathVariable Long serviceId) {
+        return slotAvailabilityService.nextPublicAppointment(spaId, serviceId);
+    }
+
     @GetMapping("/week")
     public WeekSlotsResponse getWeekSlots(
             @PathVariable Long spaId,

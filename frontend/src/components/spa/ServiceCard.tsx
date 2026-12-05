@@ -29,7 +29,7 @@ const ServiceCard = ({ service, onBook }: ServiceCardProps) => {
     maximumFractionDigits: Number.isInteger(service.price) ? 0 : 2
   }).format(service.price);
   return (
-    <div ref={card} className="service-card">
+    <div ref={card} id={`treatment-${service.id}`} className="service-card scroll-mt-28">
       {/* An illustrative photo of the treatment, not of this spa. */}
       <div className="service-card-photo">
         <img {...photo} sizes="(min-width:1024px) 360px, (min-width:640px) 50vw, 100vw" alt="" loading="lazy" decoding="async" width="600" height="400" />

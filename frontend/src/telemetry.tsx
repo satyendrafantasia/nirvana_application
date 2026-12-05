@@ -1,5 +1,6 @@
 import { useState } from 'react';
 type EventName =
+  | SearchEvent
   | 'view_service'
   | 'select_service'
   | 'begin_booking'
@@ -40,6 +41,18 @@ export function track(event: EventName, bookingId?: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ event })
   }).catch(() => {});
+}
+type SearchEvent = 'search_results' | 'search_zero_results' | 'search_detail_view' | 'search_booking_start';
+const searches = new Map<string, Set<SearchEvent>>();
+/** Count each stage once per result set, even after Back or opening a second result. */
+export function trackSearch(event: SearchEvent, entry?: string) {
+  if (!entry || !enabled || !hasConsent()) return;
+  const sent = searches.get(entry) || new Set<SearchEvent>();
+  if (sent.has(event)) return;
+  if (!searches.has(entry) && searches.size >= 100) searches.delete(searches.keys().next().value!);
+  sent.add(event);
+  searches.set(entry, sent);
+  track(event);
 }
 export function TrackingChoice() {
   const [allowed, setAllowed] = useState(hasConsent);

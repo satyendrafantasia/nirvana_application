@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { trackSearch } from '../../telemetry';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { lastSearchPath, type FromResults } from '../SpaSearch/lastSearch';
@@ -93,6 +95,9 @@ const SpaDetails = ({ storefront }: { storefront?: Storefront }) => {
   });
 
 
+  useEffect(() => {
+    if (spa.isSuccess) trackSearch('search_detail_view', location.state?.searchEntry);
+  }, [spa.isSuccess, location.state?.searchEntry]);
   if (spa.isError)
     return (
       <p role="alert" className="p-10">

@@ -19,6 +19,12 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
     List<Service> findBySpaIdAndIsActiveTrueOrderByNameAsc(Long spaId);
 
     @Query("""
+            SELECT s FROM Service s WHERE s.spa.id IN :ids AND s.isActive=true AND s.isVisibleOnMarketplace=true
+            AND (LOCATE(:needle, LOWER(s.name))>0 OR LOWER(s.name)=:shortName) ORDER BY COALESCE(s.priceCents,s.basePriceCents), s.id
+            """)
+    List<Service> matchingTreatments(@Param("ids") Collection<Long> ids, @Param("needle") String needle, @Param("shortName") String shortName);
+
+    @Query("""
             SELECT s.spa.id AS spaId,
                    MIN(COALESCE(s.priceCents, s.basePriceCents)) AS startingPriceCents
             FROM Service s
