@@ -138,7 +138,7 @@ public class DynamicPricingService implements PricingService {
         }
     }
 
-    private boolean appliesToService(Coupon coupon, com.nirvana.application.model.Service service) {
+    public static boolean appliesToService(Coupon coupon, com.nirvana.application.model.Service service) {
         String json = coupon.getAppliesToServicesJson();
         if (json == null || json.isBlank()) {
             return true;
@@ -163,7 +163,7 @@ public class DynamicPricingService implements PricingService {
         }
     }
 
-    private int couponDiscount(Coupon coupon, int basePriceCents) {
+    public static int couponDiscount(Coupon coupon, int basePriceCents) {
         int value = coupon.getDiscountValue() == null ? 0 : coupon.getDiscountValue();
         int discount = coupon.getDiscountType() == DiscountType.FLAT
                 ? value

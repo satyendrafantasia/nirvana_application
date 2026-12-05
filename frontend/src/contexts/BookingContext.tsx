@@ -5,6 +5,7 @@ import { Slot } from '../types/booking';
 import { AddOn } from '../api/addOnApi';
 
 interface BookingState {
+  offerCoupon?: string;
   holdToken?: string;
   holdExpiresAt?: string;
   heldTherapistName?: string;
@@ -28,7 +29,7 @@ interface BookingState {
 interface BookingContextValue {
   state: BookingState;
   setSpa: (spaId: string, spaName?: string) => void;
-  setService: (service: Service) => void;
+  setService: (service: Service, offerCoupon?: string) => void;
   setAddOns: (addOns: AddOn[]) => void;
   setAvailabilityDate: (date: string) => void;
   setSlot: (slot?: Slot) => void;
@@ -71,16 +72,18 @@ export const BookingProvider = ({ children }: { children: ReactNode }) => {
       spaId,
       spaName,
       service: undefined,
+      offerCoupon: undefined,
       addOns: [],
       availabilityDate: undefined,
       preferredTherapistName: undefined,
       therapistId: undefined,
       therapistType: undefined
     }));
-  const setService = (service: Service) =>
+  const setService = (service: Service, offerCoupon?: string) =>
     setState((prev) => ({
       ...withSelectedSlot(prev),
       service,
+      offerCoupon,
       addOns: [],
       availabilityDate: new Date().toLocaleDateString('en-CA'),
       preferredTherapistName: undefined,

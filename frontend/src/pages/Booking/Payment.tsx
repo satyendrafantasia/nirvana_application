@@ -134,7 +134,7 @@ export default function Payment({
   const [created, setCreated] = useState<CreatedBooking>();
   const submitting = useRef(false);
   const [progress, setProgress] = useState('');
-  const [coupon, setCoupon] = useState('');
+  const [coupon, setCoupon] = useState(state.offerCoupon || '');
   const [loyalty, setLoyalty] = useState(false);
   const [giftCard, setGiftCard] = useState('');
   const [useWallet, setUseWallet] = useState(false);
@@ -143,7 +143,7 @@ export default function Payment({
     queryFn: async () => (await client.get<{currency: string; balance: number}[]>('/api/me/wallet')).data
   });
   // Codes are priced when the field is left, not on every key press.
-  const [applied, setApplied] = useState({ coupon: '', giftCard: '' });
+  const [applied, setApplied] = useState({ coupon: state.offerCoupon || '', giftCard: '' });
   const [usePackage, setUsePackage] = useState(false);
   const [useSpaPackage, setUseSpaPackage] = useState(false);
   const options = useQuery({ ...paymentOptionsQuery(state.spaId), enabled: !!state.spaId });

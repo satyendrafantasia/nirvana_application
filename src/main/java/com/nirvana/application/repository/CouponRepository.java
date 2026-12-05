@@ -22,6 +22,16 @@ public interface CouponRepository extends JpaRepository<Coupon, Long> {
 
     java.util.List<Coupon> findBySpa_IdOrderByIdDesc(Long spaId);
 
+    @Query("""
+            select c from Coupon c join fetch c.spa s
+            where lower(trim(s.address.city)) in :cities and s.bookingMode = 'INSTANT'
+              and c.showOnOffers = true and c.active = true and c.validFrom <= :now and c.validTo >= :now
+              and s.isActive = true and s.isVerified = true and s.kycStatus = com.nirvana.application.model.enums.KycStatus.APPROVED
+              and (c.maxUsesGlobal is null or c.maxUsesGlobal > (select count(b) from Booking b where b.coupon = c
+                   and b.status <> com.nirvana.application.model.enums.BookingStatus.CANCELLED))
+            order by c.validTo, c.id""")
+    java.util.List<Coupon> findCityOffers(@Param("cities") java.util.Set<String> cities, @Param("now") java.time.OffsetDateTime now);
+
     /** Spa codes their owners chose to publish, live right now, at spas that are open for bookings. */
     @Query("""
             select c from Coupon c join fetch c.spa s

@@ -1,6 +1,7 @@
 import { positionFor } from './searchLocation';
 import { useEffect, useLayoutEffect } from 'react';
 import { rememberSearch } from './lastSearch';
+import { rememberCity } from '../Info/cityOffers';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -47,6 +48,8 @@ const SpaSearch = () => {
   const spas = results.data?.pages.flatMap((p) => p.spas) ?? [];
   const total = results.data?.pages[0]?.total ?? 0;
   const where = results.data?.pages[0]?.location || city;
+  const resolvedCity = results.data?.pages[0]?.city;
+  useEffect(() => { if (city && resolvedCity) rememberCity(resolvedCity); }, [city, resolvedCity]);
   const note = results.data?.pages[0]?.note;
 
   const treatment = params.get('serviceName');

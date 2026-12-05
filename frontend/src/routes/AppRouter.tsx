@@ -31,6 +31,7 @@ const Home = lazy(() => import('../pages/Home/Home'));
 const SpaSearch = lazy(() => import('../pages/SpaSearch/SpaSearch'));
 const SpaDetails = lazy(() => import('../pages/SpaDetails/SpaDetails'));
 const ClaimedStorefront = lazy(() => import('../pages/SpaDetails/SpaDetails').then(m => ({default: m.ClaimedStorefront})));
+const OfferBooking = lazy(() => import('../pages/Booking/OfferBooking'));
 const Booking = lazy(() => import('../pages/Booking/Booking'));
 const Login = lazy(() => import('../pages/Auth/Login'));
 const Register = lazy(() => import('../pages/Auth/Register'));
@@ -224,6 +225,7 @@ function PageRoutes({ location }: { location: Location }) {
         }
       />
       {/* From a checkout reminder: the resume link needs the guest's account, the unsubscribe link doesn't. */}
+      <Route path="/booking/offer/:spaId/:serviceId" element={<RequireAuth redirectTo="/auth/login"><OfferBooking /></RequireAuth>} />
       <Route path="/booking/resume/:token" element={<RequireAuth redirectTo="/auth/login"><ResumeCheckout /></RequireAuth>} />
       <Route path="/booking/stop-reminders" element={<StopReminders />} />
       <Route path="/owner/booking-alerts/:bookingId" element={

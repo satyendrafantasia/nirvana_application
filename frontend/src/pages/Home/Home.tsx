@@ -1,9 +1,12 @@
 import HomeHero from './HomeHero';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import NearbySpas from './NearbySpas';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
+import HomeOffers from './HomeOffers';
+import { displayCity, rememberCity, lastCity } from '../Info/cityOffers';
 import FeaturedSpas from './FeaturedSpas';
+import { useHomepageCity } from './useHomepageCity';
 import { useAuth } from '../../hooks/useAuth';
 import FeatureBand, { type Feature } from '../../components/common/FeatureBand';
 
@@ -33,6 +36,12 @@ const Home = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
 
+  const [params] = useSearchParams();
+  const chosen = displayCity(params.get("city"));
+  const detected = useHomepageCity(user?.id);
+  const city = displayCity(chosen || lastCity() || detected);
+  useEffect(() => { if (chosen) rememberCity(chosen); }, [chosen]);
+
   return (
     <div className="home-shell mx-auto max-w-6xl px-4 py-10">
       <HomeHero />
@@ -42,7 +51,9 @@ const Home = () => {
         <CatalogueSearch onSearch={(filters) => navigate(`/spas?${filters}`)}
           onNearby={() => setNearbyAsk((n) => n + 1)} />
       </section>
+      {!nearbyAsk && <HomeOffers city={city} />}
       <NearbySpas ask={nearbyAsk} />
+      {!!nearbyAsk && <HomeOffers city={city} />}
       <div className="wellness-strip"><span>TIME WELL SPENT</span><p>Discover your space</p><span aria-hidden="true">✳</span><p>Choose your ritual</p><span aria-hidden="true">✳</span><p>Make it your moment</p></div>
       <section className="ritual-grid" aria-label="Explore wellness">
         {RITUALS.map((r) => (
@@ -59,7 +70,7 @@ const Home = () => {
         ))}
       </section>
 
-      <FeaturedSpas key={user?.id ?? 'guest'} userId={user?.id} />
+      <FeaturedSpas key={user?.id ?? 'guest'} city={city} />
 
       <FeatureBand id="why-nirvana" eyebrow="WHY CHOOSE NIRVANA" title="Spa time, made simple"
         intro="Find, book and enjoy a spa visit, all in one place." items={WHY_NIRVANA} />

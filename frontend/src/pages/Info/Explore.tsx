@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { searchSpasPage } from '../../api/spaApi';
-import client from '../../api/client';
 import SpaCard from '../../components/spa/SpaCard';
 import Button from '../../components/common/Button';
 import FeatureBand from '../../components/common/FeatureBand';
@@ -136,95 +134,5 @@ export function TreatmentPage() {
   );
 }
 
-export type Offer = {
-  code: string;
-  discountType: 'PERCENTAGE' | 'FLAT';
-  percentOff?: number;
-  amountOffCents?: number;
-  maxDiscountCents?: number;
-  minOrderCents?: number;
-  validTo: string;
-  someTreatmentsOnly: boolean;
-  spaId: number;
-  spaName: string;
-  spaCity?: string;
-};
-
-const inr = (cents: number) => '₹' + (cents / 100).toLocaleString('en-IN');
-/** "20% off" and "Up to ₹300 · bookings of ₹1,500 or more" for an offer card. */
-export function offerTerms(o: Offer) {
-  const headline = o.discountType === 'PERCENTAGE' ? `${o.percentOff}% off` : `${inr(o.amountOffCents ?? 0)} off`;
-  const terms = [
-    o.discountType === 'PERCENTAGE' && o.maxDiscountCents ? `Up to ${inr(o.maxDiscountCents)}` : '',
-    o.minOrderCents ? `Bookings of ${inr(o.minOrderCents)} or more` : '',
-    o.someTreatmentsOnly ? 'Selected treatments' : 'All treatments'
-  ].filter(Boolean);
-  return { headline, terms };
-}
-
-function CopyCode({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      className="offer-code"
-      onClick={() => {
-        void navigator.clipboard?.writeText(code).then(() => {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 2000);
-        });
-      }}
-      aria-label={`Copy code ${code}`}
-    >
-      <span className="font-mono">{code}</span>
-      <span className="offer-code-action" aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-    </button>
-  );
-}
-
-export function OffersPage() {
-  const offers = useQuery({ queryKey: ['public-offers'], queryFn: async () => (await client.get<Offer[]>('/api/offers')).data });
-  return (
-    <div className="about-page info-page mx-auto max-w-6xl px-4">
-      <section className="about-hero">
-        <p className="about-eyebrow">Offers</p>
-        <h1>Spa offers and discount codes</h1>
-        <p className="about-lead">Current offers from spas on Nirvana. Copy a code, book at that spa, and enter it at checkout.</p>
-      </section>
-      <section className="about-section" aria-label="Current offers">
-        {offers.isPending && <p role="status" className="text-sm text-slate-500">Loading offers…</p>}
-        {offers.isError && <p role="alert">Unable to load offers right now. Please try again shortly.</p>}
-        {offers.data && offers.data.length === 0 && (
-          <div className="listing-empty space-y-3 text-sm text-slate-600">
-            <p className="text-base font-semibold text-primary-900">No offers right now</p>
-            <p>Spas add new offers from time to time. In the meantime, <Link className="underline" to="/spas">browse spas</Link> or <Link className="underline" to="/packages">see wellness packages</Link>.</p>
-          </div>
-        )}
-        {!!offers.data?.length && (
-          <ul className="offer-grid">
-            {offers.data.map((o) => {
-              const { headline, terms } = offerTerms(o);
-              return (
-                <li key={o.code} className="offer-card">
-                  <p className="offer-headline">{headline}</p>
-                  <p className="offer-spa">
-                    <Link to={`/spas/${o.spaId}`}>{o.spaName}</Link>
-                    {o.spaCity && <span>{o.spaCity}</span>}
-                  </p>
-                  <ul className="offer-terms">{terms.map((t) => <li key={t}>{t}</li>)}</ul>
-                  <CopyCode code={o.code} />
-                  <p className="offer-ends">Ends {new Date(o.validTo).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                  <Button as={Link} to={`/spas/${o.spaId}#services`} size="sm" className="mt-3 w-full !rounded-full">Book at this spa</Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="mt-8 text-xs text-slate-500">
-          Each code works only at the spa shown and until its end date, and may have a limit per customer or a total number of uses. The final discount is shown at checkout before you pay.
-          Own a spa? <Link className="underline" to="/partners">List your offers on Nirvana</Link>.
-        </p>
-      </section>
-    </div>
-  );
-}
+export { offerTerms, type Offer } from './cityOffers';
+export { default as OffersPage } from './OffersPage';

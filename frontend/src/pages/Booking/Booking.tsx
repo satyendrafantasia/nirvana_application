@@ -69,7 +69,7 @@ const Booking = () => {
     return (
       <div className="appointment-shell">
         <div className="booking-step appointment-panel">
-          <GroupBooking spaId={state.spaId} spaName={state.spaName} size={party} firstService={state.service?.id}
+          <GroupBooking spaId={state.spaId} spaName={state.spaName} size={party} firstService={state.service?.id} initialCoupon={state.offerCoupon}
             onBack={() => setGrouping(false)} />
         </div>
       </div>

@@ -127,6 +127,7 @@ export default function GroupBooking({
   spaName,
   size,
   firstService,
+  initialCoupon,
   initialGuests,
   initialDate,
   onBack
@@ -135,6 +136,7 @@ export default function GroupBooking({
   spaName?: string;
   size: number;
   firstService?: string;
+  initialCoupon?: string;
   initialGuests?: GuestChoice[];
   initialDate?: string;
   onBack: () => void;
@@ -149,7 +151,7 @@ export default function GroupBooking({
   const [start, setStart] = useState<string>();
   const [hold, setHold] = useState<{ holdToken: string; expiresAt: string; therapists: (string | null)[] }>();
   const [mode, setMode] = useState<'ONLINE' | 'OFFLINE'>('ONLINE');
-  const [coupon, setCoupon] = useState('');
+  const [coupon, setCoupon] = useState(initialCoupon || '');
   const [loyalty, setLoyalty] = useState(false);
   const [giftCard, setGiftCard] = useState('');
   const [notes, setNotes] = useState('');

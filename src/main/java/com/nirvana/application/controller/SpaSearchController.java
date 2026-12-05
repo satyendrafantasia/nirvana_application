@@ -162,7 +162,7 @@ public class SpaSearchController {
                 openNow, term);
         var where = spaSearchService.readLocation(city);
         return new SpaSearchPage(found.content(), found.page(), found.size(), found.totalElements(), found.totalPages(),
-                where == null ? null : where.label(), where == null ? null : where.note());
+                where == null ? null : where.label(), where == null ? null : where.note(), where == null ? null : where.query().cityLabel());
     }
 
     /**
@@ -170,6 +170,6 @@ public class SpaSearchController {
      * nothing matched the area so the whole city is shown.
      */
     public record SpaSearchPage(java.util.List<SpaSummaryResponse> content, int page, int size, long totalElements, int totalPages,
-                                String location, String note) {}
+                                String location, String note, String city) {}
 }
 
