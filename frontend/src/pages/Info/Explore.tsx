@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { rememberCity } from './cityOffers';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { searchSpasPage } from '../../api/spaApi';
@@ -56,8 +58,9 @@ export function CitiesIndex() {
 export function CityPage() {
   const { city = '' } = useParams();
   const known = CITIES.find((c) => c.slug === city.toLowerCase());
-  if (!/^[a-z-]{2,40}$/i.test(city)) return <NotFound />;
-  const name = known?.name ?? titleCase(city);
+  const name = /^[a-z-]{2,40}$/i.test(city) ? known?.name ?? titleCase(city) : '';
+  useEffect(() => { if (name) rememberCity(name); }, [name]);
+  if (!name) return <NotFound />;
   const search = known?.search ?? titleCase(city);
   return (
     <div className="about-page info-page mx-auto max-w-6xl px-4">

@@ -127,5 +127,8 @@ test('a customer opening an administrative link gets an accessible recovery page
     'href',
     '/spas'
   );
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav.getByRole('link', { name: 'Offers', exact: true })).toBeVisible();
+  await expect(nav.locator('a[href="/partners"], a[href="/owner"]')).toHaveCount(0);
   expect(adminRequests).toBe(0);
 });

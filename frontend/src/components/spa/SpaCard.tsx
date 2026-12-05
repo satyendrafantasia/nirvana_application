@@ -39,7 +39,8 @@ function Pin() {
   );
 }
 
-export function SpaCardLayout({ cover, coverLinked = true, name, href, linkState, location, fullAddress, address, rating, count, children }: {
+export function SpaCardLayout({ cover, coverLinked = true, name, href, linkState, location, fullAddress, address, rating, count, offerLabel, children }: {
+  offerLabel?: string;
   cover: React.ReactNode;
   /** False when the cover carries its own links (the photo carousel). */
   coverLinked?: boolean;
@@ -60,9 +61,10 @@ export function SpaCardLayout({ cover, coverLinked = true, name, href, linkState
   const line = location || address;
   const whole = fullAddress || address;
   return (
-    <article className="spa-card flex min-w-0 flex-col">
+    <article className={`spa-card flex min-w-0 flex-col${offerLabel ? ' spa-card-offer' : ''}`}>
       <div className="spa-card-cover">
         {href && coverLinked ? <Link to={href} state={linkState} tabIndex={-1} aria-hidden="true" className="block h-full">{cover}</Link> : cover}
+        {offerLabel && <span className="spa-offer-ribbon">{offerLabel}</span>}
         {rating != null && <div className="spa-card-rating"><RatingBadge rating={rating} count={count} /></div>}
       </div>
       <div className="flex flex-1 flex-col gap-3 px-5 pb-5 pt-4">
@@ -101,11 +103,15 @@ function NextAppointment({ spa, service }: {spa: string; service: number}) {
 }
 const SpaCard = ({ spa, showAction = true, fromResults = false, searchEntry }: SpaCardProps) => {
   const page = `/spas/${spa.id}`;
+  const offer = fromResults ? spa.bookingOffer : undefined;
+  const formatPrice = (cents: number) => new Intl.NumberFormat('en-IN', {
+    style: 'currency', currency: offer?.currency || 'INR', minimumFractionDigits: 0, maximumFractionDigits: 2
+  }).format(cents / 100);
   const match = spa.matchedTreatment;
   const state = fromResults ? { fromResults: true, searchEntry } : undefined;
   return (
     // No reviews yet: show no stars rather than "0.0".
-    <SpaCardLayout name={spa.name} href={page} linkState={state} location={locationLine(spa.area, spa.city)} fullAddress={spa.address}
+    <SpaCardLayout offerLabel={offer ? `Save ${formatPrice(offer.savingCents)}` : undefined} name={spa.name} href={page} linkState={state} location={locationLine(spa.area, spa.city)} fullAddress={spa.address}
       rating={spa.reviewCount ? spa.rating : undefined} count={spa.reviewCount} coverLinked={false}
       // Swipe for more photos; they load only as the guest swipes.
       cover={<SpaPhotoCarousel spaId={spa.id} name={spa.name} cover={spa.coverImage} href={page} linkState={state} className="h-full"
@@ -120,7 +126,16 @@ const SpaCard = ({ spa, showAction = true, fromResults = false, searchEntry }: S
             {spa.distanceKm != null && <LocationChip distanceKm={spa.distanceKm} city={spa.city} />}
           </div>
         ) : null}
-        {match && <div className="rounded-xl bg-primary-50 px-3 py-2">
+        {offer && <div className="spa-offer-treatment">
+          <p className="font-semibold">{offer.treatment}</p>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span>{offer.minutes} min</span><span aria-hidden="true">·</span>
+            <strong className="text-lg"><span className="sr-only">Offer price </span>{formatPrice(offer.priceCents - offer.savingCents)}</strong>
+            <del><span className="sr-only">Regular price </span>{formatPrice(offer.priceCents)}</del>
+          </p>
+          {match && <NextAppointment spa={spa.id} service={offer.serviceId} />}
+        </div>}
+        {!offer && match && <div className="rounded-xl bg-primary-50 px-3 py-2">
           <p className="font-semibold text-primary-900">{match.name}</p>
           <p className="text-sm text-primary-800">{match.durationMinutes} min · {new Intl.NumberFormat('en-IN',
             {style:'currency', currency:match.currency, maximumFractionDigits:2}).format(match.priceCents / 100)}</p>
@@ -129,11 +144,12 @@ const SpaCard = ({ spa, showAction = true, fromResults = false, searchEntry }: S
         {showAction && (
           <div className="spa-card-footer">
             <p className="text-sm text-slate-500">
-              {!match && spa.startingPriceCents != null ? <>From <span className="block text-lg font-semibold tracking-tight text-primary-900">{inr(spa.startingPriceCents)}</span></> : null}
+              {offer && <span>Code <strong className="break-all text-primary-900">{offer.code}</strong></span>}
+              {!offer && !match && spa.startingPriceCents != null ? <>From <span className="block text-lg font-semibold tracking-tight text-primary-900">{inr(spa.startingPriceCents)}</span></> : null}
             </p>
-            <Button as={Link} to={match ? `${page}#treatment-${match.id}` : `${page}#services`} state={state} size="sm" className="shrink-0 !rounded-full px-5 py-2.5"
-              aria-label={`${bookLabel(spa.bookingMode)} at ${spa.name}`}>
-              {bookLabel(spa.bookingMode)} <span aria-hidden="true">→</span>
+            <Button as={Link} to={offer ? `/booking/offer/${spa.id}/${offer.serviceId}?${new URLSearchParams({ code: offer.code })}` : match ? `${page}#treatment-${match.id}` : `${page}#services`} state={state} size="sm" className="shrink-0 !rounded-full px-5 py-2.5"
+              aria-label={`${offer ? "Book with offer" : bookLabel(spa.bookingMode)} at ${spa.name}`}>
+              {offer ? "Book with offer" : bookLabel(spa.bookingMode)} <span aria-hidden="true">→</span>
             </Button>
           </div>
         )}

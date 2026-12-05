@@ -53,6 +53,7 @@ public class SpaSearchService {
     private final ServiceRepository serviceRepository;
     private final S3Service s3Service;
     private final SpaLocationIndex locations;
+    private final SearchBookingOffers bookingOffers;
 
     /**
      * Main search method to be wired to /api/spas.
@@ -261,8 +262,26 @@ public class SpaSearchService {
             });
         }
         Sort order = priceOrder || nearest ? Sort.unsorted() : buildSort(sort);
+        var location = readLocation(city);
+        var cities = location == null ? java.util.Set.<String>of() : location.query().cityNames();
+        var promotions = bookingOffers.matching(cities, needle, !StringUtils.hasText(serviceName),
+                serviceId, serviceCategory, maxPriceCents);
+        if (!promotions.isEmpty() && (sort == null || sort.isBlank() || "featured".equalsIgnoreCase(sort))) {
+            var tieBreakers = order;
+            spec = spec.and((root, query, cb) -> {
+                if (query.getResultType() != Long.class) {
+                    var orders = new java.util.ArrayList<jakarta.persistence.criteria.Order>();
+                    orders.add(cb.asc(cb.selectCase().when(root.get("id").in(promotions.keySet()), 0).otherwise(1)));
+                    orders.addAll(org.springframework.data.jpa.repository.query.QueryUtils.toOrders(tieBreakers, root, cb));
+                    if (tieBreakers.getOrderFor("id") == null) orders.add(cb.asc(root.get("id")));
+                    query.orderBy(orders);
+                }
+                return cb.conjunction();
+            });
+            order = Sort.unsorted();
+        }
         var result = spaRepository.findAll(spec, PageRequest.of(pageNumber, pageSize, order));
-        return summarize(result, needle, nearby ? centerLat : null, centerLon);
+        return summarize(result, needle, nearby ? centerLat : null, centerLon, promotions);
     }
 
     public static String shortTreatmentName(String term) {
@@ -326,10 +345,11 @@ public class SpaSearchService {
         var selection = isActiveAndVerifiedAndKycOk().and(cityEquals(city))
                 .and((root, query, cb) -> cb.isTrue(root.get("isFeatured")));
         var order = Sort.by(Sort.Order.desc("ratingAvg"), Sort.Order.desc("ratingCount"), Sort.Order.asc("id"));
-        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)), "", null, null);
+        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)), "", null, null, Map.of());
     }
 
-    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> page, String needle, Double lat, Double lon) {
+    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> page, String needle, Double lat, Double lon,
+                                                        Map<Long, SpaSummaryResponse.BookingOffer> promotions) {
         var ids = page.getContent().stream().map(Spa::getId).toList();
         var prices = fetchStartingPrices(ids);
         Map<Long, MatchedTreatment> matches = new java.util.HashMap<>();
@@ -342,7 +362,7 @@ public class SpaSearchService {
         var content = page.getContent().stream().map(s -> {
             Double distance = lat == null ? null : distanceKm(lat, lon, s.getAddress().getLatitude().doubleValue(),
                     s.getAddress().getLongitude().doubleValue());
-            return toSummary(s, distance, prices.get(s.getId()), matches.get(s.getId()));
+            return toSummary(s, distance, prices.get(s.getId()), matches.get(s.getId()), promotions.get(s.getId()));
         }).toList();
         return new PagedResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
@@ -396,7 +416,7 @@ public class SpaSearchService {
                 ));
     }
 
-    private SpaSummaryResponse toSummary(Spa spa, Double distanceKm, Integer startingPriceCents, MatchedTreatment match) {
+    private SpaSummaryResponse toSummary(Spa spa, Double distanceKm, Integer startingPriceCents, MatchedTreatment match, SpaSummaryResponse.BookingOffer offer) {
         var thumbnailAsset = mediaAssetRepository
                 .findFirstBySpaIdAndMediaTypeOrderByPositionAscIdAsc(spa.getId(), MediaType.IMAGE);
 
@@ -431,7 +451,7 @@ public class SpaSearchService {
                         : AddressArea.area(spa.getAddress().getLocality(), spa.getAddress().getAddressLine(), city),
                 spa.getAddress() == null ? null
                         : spa.getAddress().getFormattedAddress() != null ? spa.getAddress().getFormattedAddress() : spa.getAddress().getAddressLine(),
-                Boolean.TRUE.equals(spa.getIsFeatured()), match
+                Boolean.TRUE.equals(spa.getIsFeatured()), match, offer
         );
     }
 }

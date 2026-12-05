@@ -2,17 +2,22 @@ import NotificationBell from './NotificationBell';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import { isStaff, isAdmin, ownsSpas, isDeskStaff } from '../../auth/roles';
+import { isAdmin, ownsSpas, isDeskStaff } from '../../auth/roles';
 const FeatureMenu = lazy(() => import('./FeatureMenu'));
 import Button from '../common/Button';
+import { displayCity, offersUrl, useOffersMenuCity } from '../../pages/Info/cityOffers';
 
 const Navbar = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+  const browsingCity = useOffersMenuCity();
+  const pageCity = location.pathname === '/' || location.pathname === '/offers'
+    ? displayCity(new URLSearchParams(location.search).get('city')) : '';
+  const offerCity = pageCity || browsingCity;
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [location.key]);
   useEffect(() => {
@@ -81,12 +86,12 @@ const Navbar = () => {
               <NavLink to="/spas">Browse Spas</NavLink>
               <NavLink to="/treatments">Services</NavLink>
               <NavLink to="/packages">Packages</NavLink>
-              <NavLink to="/discover">Discover nearby</NavLink>
-              {/* Admin-only accounts own no spa: their tools are in the Admin menu instead. */}
-              {!(isAdmin(user?.roles) && !ownsSpas(user?.roles)) && (
-                <NavLink to={isStaff(user?.roles) || isDeskStaff(user?.roles) ? '/owner' : '/partners'}>
-                  {isStaff(user?.roles) ? 'Owner dashboard' : isDeskStaff(user?.roles) ? 'Front desk' : 'For spa owners'}
-                </NavLink>
+              <NavLink to={offerCity ? offersUrl(offerCity) : '/offers'}>Offers</NavLink>
+              {!isLoading && !user && <NavLink to="/partners">For spa owners</NavLink>}
+              {ownsSpas(user?.roles) ? (
+                <NavLink to="/owner">Owner dashboard</NavLink>
+              ) : isDeskStaff(user?.roles) && !isAdmin(user?.roles) && (
+                <NavLink to="/owner">Front desk</NavLink>
               )}
             </div>
             <div className="nav-account">

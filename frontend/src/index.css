@@ -119,6 +119,10 @@
 /* Spa cards: an inset photo frame, rating on the photo, price and button on a soft footer. */
 .spa-card { position:relative; border:1px solid #e3e8dc; border-radius:28px; background:linear-gradient(180deg,#fff 60%,#fbfcf8); box-shadow:0 1px 2px #2035230a,0 14px 34px -22px #20352340; transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-color .3s; }
 .spa-card:hover { transform:translateY(-4px); border-color:#cfdcc2; box-shadow:0 1px 2px #2035230a,0 26px 50px -24px #2035235c; }
+.spa-card.spa-card-offer { border-color:#a9b58e; background:linear-gradient(158deg,#fff 42%,#f4f6ea); }
+.spa-offer-ribbon { position:absolute; top:12px; right:12px; z-index:11; pointer-events:none; border-radius:999px; padding:5px 12px; background:#203c32; color:#faf5dc; font-size:.82rem; font-weight:650; }
+.spa-offer-treatment { border-left:3px solid #b59a56; background:#f1f1e4; color:#263d2e; border-radius:0 12px 12px 0; padding:10px 14px; }
+.spa-offer-treatment del { color:#576455; }
 .spa-card-cover { position:relative; height:224px; margin:8px 8px 0; overflow:hidden; border-radius:22px; background:#eef2e8; isolation:isolate; }
 .spa-card-cover img { transition:transform .7s cubic-bezier(.2,.8,.2,1); }
 .spa-card:hover .spa-card-cover img { transform:scale(1.045); }

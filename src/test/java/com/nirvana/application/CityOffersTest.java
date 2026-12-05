@@ -61,5 +61,34 @@ class CityOffersTest {
         assertTrue(offers.byCity("Delhi").stream().noneMatch(o -> o.coupon().spaId()==other));
     }
 
+    @Autowired com.nirvana.application.service.impl.SpaSearchService search;
+
+    private com.nirvana.application.model.dto.SpaSummaryResponse result(String treatment, String sort, int page) {
+        return search.searchSpas("SearchOfferCity", null, null, null, null, null, null, null, null, null,
+                null, treatment, null, null, null, null, sort, page, 1).content().get(0);
+    }
+
+    @Test void promotionRespectsFiltersSortAndPageBoundaries() {
+        long regular = spa("SearchOfferCity"), promoted = spa("SearchOfferCity"), outside = spa("OtherOfferCity");
+        db.update("UPDATE spa SET rating_avg=5 WHERE id=?", regular);
+        db.update("UPDATE spa SET rating_avg=3 WHERE id=?", promoted);
+        treatment(regular, "Deep tissue");
+        treatment(regular, "Facial");
+        treatment(promoted, "Facial");
+        coupon(promoted, treatment(promoted, "Deep tissue"), "SEARCH-LOCAL");
+        coupon(outside, treatment(outside, "Deep tissue"), "SEARCH-OUTSIDE");
+        var first = result("Deep tissue", "featured", 0);
+        assertEquals(promoted, first.id());
+        assertEquals("SEARCH-LOCAL", first.bookingOffer().code());
+        assertEquals(30000, first.bookingOffer().savingCents());
+        assertEquals(regular, result("Deep tissue", "featured", 1).id());
+        assertEquals(regular, result("Deep tissue", "rating_desc", 0).id());
+        assertNull(result("Facial", "featured", 1).bookingOffer());
+        db.update("UPDATE coupon SET show_on_offers=0 WHERE code='SEARCH-LOCAL'");
+        em.clear();
+        assertEquals(regular, result("Deep tissue", "featured", 0).id());
+        assertNull(result("Deep tissue", "featured", 1).bookingOffer());
+    }
+
     @Autowired jakarta.persistence.EntityManager em;
 }

@@ -9,6 +9,7 @@ interface SpaWire {
   /** Search results: the full address and the neighbourhood within the city. */
   address?: string;
   area?: string;
+  bookingOffer?: Spa['bookingOffer'];
   startingPriceCents?: number;
   ratingAvg?: number;
   ratingCount?: number;

@@ -11,6 +11,7 @@ async function fixtures(page: Page, roles: string[] = []) {
     switch (url.pathname) {
       case '/api/auth/browser-session': return route.fulfill({ json: { ...user, accessToken: 'fixture' } });
       case '/api/auth/me': return route.fulfill({ json: user });
+      case '/api/offers': return route.fulfill({ json: [] });
       case '/api/me/account': return route.fulfill({ json: { homeCity: 'Kanpur' } });
       case '/api/spas/search-options': return route.fulfill({ json: { cities: [{ name: 'Pune', spas: 1 }], treatments: [] } });
       case '/api/public/discovery/catalogue-city': return route.fulfill({ json: { city: 'Pune' } });
@@ -64,6 +65,8 @@ test('granted location automatically overrides the account city and unfeatured l
   await grantTestLocation(page);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Explore spas in Pune' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Offers', exact: true }))
+    .toHaveAttribute('href', '/offers?city=Pune');
   // Spas near you also lists it, from the same location, so look inside the featured section.
   await expect(page.locator('section[aria-labelledby=featured-heading]').getByRole('heading', { name: 'Lotus Spa' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Browse all spas in Pune' })).toHaveAttribute('href', '/spas?city=Pune');
@@ -87,4 +90,25 @@ test('admin can feature and unfeature a spa from the city list', async ({ page }
   await page.getByRole('button', { name: 'Feature Lotus Spa' }).click();
   await page.getByRole('button', { name: 'Remove feature from Lotus Spa' }).click();
   await expect(page.getByRole('button', { name: 'Feature Lotus Spa' })).toBeVisible();
+});
+
+
+test('the homepage Offers link follows the last city browsed in the same tab', async ({ page }) => {
+  await fixtures(page);
+  await page.route('**/api/spas/search?*', route => {
+    const city = new URL(route.request().url()).searchParams.get('city');
+    return route.fulfill({ json: { city: city === 'Sector 46, Gurgaon' ? 'Gurgaon' : city,
+      content: [], page: 0, totalElements: 0, totalPages: 0 } });
+  });
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const offers = nav.getByRole('link', { name: 'Offers', exact: true });
+  for (const [area, city] of [['Sector 46, Gurgaon', 'Gurugram'], ['New Delhi', 'Delhi']]) {
+    await page.goto('/spas?' + new URLSearchParams({ city: area }));
+    await expect(offers).toHaveAttribute('href', '/offers?city=' + city);
+    await nav.getByRole('link', { name: 'Home', exact: true }).click();
+    await offers.click();
+    await expect(page).toHaveURL(new RegExp('/offers\\?city=' + city + '$'));
+    await expect(page.getByRole('heading', { name: 'Spa offers in ' + city, exact: true })).toBeVisible();
+    await expect(page.getByLabel('City', { exact: true })).toHaveValue(city);
+  }
 });

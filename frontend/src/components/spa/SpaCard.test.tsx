@@ -10,8 +10,8 @@ const spa: Spa = {
   address: 'Shop No-123, 2nd Floor, Satyam Complex 2, Sector Alpha II, Greater Noida, Uttar Pradesh 201310',
   startingPriceCents: 129900, bookingMode: 'INSTANT'
 };
-const render = (s: Spa, showAction?: boolean) =>
-  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><StaticRouter location="/spas"><SpaCard spa={s} showAction={showAction} /></StaticRouter></QueryClientProvider>);
+const render = (s: Spa, showAction?: boolean, fromResults = false) =>
+  renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><StaticRouter location="/spas"><SpaCard spa={s} showAction={showAction} fromResults={fromResults} /></StaticRouter></QueryClientProvider>);
 
 describe('spa search card', () => {
   it('offers Book now with the starting price, instead of an "Instant booking" note', () => {
@@ -33,6 +33,16 @@ describe('spa search card', () => {
     expect(bookLabel('ENQUIRY')).toBe('Enquire');
     expect(bookLabel(undefined)).toBe('Book now');
     expect(render(spa, false)).not.toContain('Book now');
+  });
+  it('shows the discounted treatment and carries its code into booking from search', () => {
+    const promoted = { ...spa, bookingOffer: { code: 'SAVE20', serviceId: 42, treatment: 'Deep Tissue',
+      currency: 'INR', minutes: 60, priceCents: 200000, savingCents: 40000 } };
+    const html = render(promoted, true, true);
+    expect(html).toContain('Save ₹400');
+    expect(html).toContain('₹1,600');
+    expect(html).toContain('Deep Tissue');
+    expect(html).toContain('/booking/offer/7/42?code=SAVE20');
+    expect(render(promoted)).not.toContain('Book with offer');
   });
   it('falls back to the city alone', () => {
     expect(locationLine(undefined, 'Jaipur')).toBe('Jaipur');

@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import client from '../../api/client';
 
@@ -60,9 +61,34 @@ export function displayCity(value?: string | null) {
   if (/^(new delhi|delhi)$/i.test(city)) return 'Delhi';
   return city;
 }
-export function rememberCity(city: string) {
-  try { if (city) sessionStorage.setItem('nirvana.offerCity', displayCity(city)); } catch { /* Storage optional. */ }
+const cityListeners = new Set<() => void>();
+let sessionCity = '';
+let homepageCity = '';
+
+export function rememberCity(value: string) {
+  const city = displayCity(value);
+  if (!city || city === lastCity()) return;
+  sessionCity = city;
+  try { sessionStorage.setItem('nirvana.offerCity', city); } catch { /* Keep the city in memory. */ }
+  cityListeners.forEach(notify => notify());
 }
+
 export function lastCity() {
-  try { return displayCity(sessionStorage.getItem('nirvana.offerCity')); } catch { return ''; }
+  try { return displayCity(sessionStorage.getItem('nirvana.offerCity')) || sessionCity; } catch { return sessionCity; }
+}
+
+// A detected or profile city can change. Only an explicitly browsed city is saved for the tab.
+export function setHomepageCity(value: string) {
+  if (homepageCity === value) return;
+  homepageCity = value;
+  cityListeners.forEach(notify => notify());
+}
+
+function subscribeCity(notify: () => void) {
+  cityListeners.add(notify);
+  return () => { cityListeners.delete(notify); };
+}
+
+export function useOffersMenuCity() {
+  return useSyncExternalStore(subscribeCity, () => lastCity() || homepageCity, () => '');
 }

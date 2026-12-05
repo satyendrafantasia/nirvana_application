@@ -4,7 +4,7 @@ import NearbySpas from './NearbySpas';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import CatalogueSearch from '../../components/spa/CatalogueSearch';
 import HomeOffers from './HomeOffers';
-import { displayCity, rememberCity, lastCity } from '../Info/cityOffers';
+import { displayCity, rememberCity, lastCity, setHomepageCity } from '../Info/cityOffers';
 import FeaturedSpas from './FeaturedSpas';
 import { useHomepageCity } from './useHomepageCity';
 import { useAuth } from '../../hooks/useAuth';
@@ -41,6 +41,10 @@ const Home = () => {
   const detected = useHomepageCity(user?.id);
   const city = displayCity(chosen || lastCity() || detected);
   useEffect(() => { if (chosen) rememberCity(chosen); }, [chosen]);
+  useEffect(() => {
+    setHomepageCity(displayCity(detected));
+    return () => setHomepageCity('');
+  }, [detected]);
 
   return (
     <div className="home-shell mx-auto max-w-6xl px-4 py-10">
