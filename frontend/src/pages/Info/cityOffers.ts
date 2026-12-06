@@ -90,5 +90,5 @@ function subscribeCity(notify: () => void) {
 }
 
 export function useOffersMenuCity() {
-  return useSyncExternalStore(subscribeCity, () => lastCity() || homepageCity, () => '');
+  return useSyncExternalStore(subscribeCity, () => homepageCity || lastCity(), () => '');
 }

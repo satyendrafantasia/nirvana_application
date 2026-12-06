@@ -112,3 +112,36 @@ test('the homepage Offers link follows the last city browsed in the same tab', a
     await expect(page.getByLabel('City', { exact: true })).toHaveValue(city);
   }
 });
+
+
+for (const scenario of [
+  { name: 'agrees across Gurgaon aliases', cities: ['Gurgaon', 'GURUGRAM'], expected: 'Gurugram' },
+  { name: 'honors the selected city', cities: ['Gurgaon', 'Gurugram'], chosen: 'New Delhi', expected: 'Delhi' },
+  { name: 'keeps the fallback for mixed cities', cities: ['Gurugram', 'Delhi'], expected: 'Mumbai' },
+  { name: 'keeps the fallback for incomplete cities', cities: ['Gurugram', ''], expected: 'Mumbai' },
+  { name: 'keeps the fallback for a single listing', cities: ['Gurugram'], expected: 'Mumbai' }
+]) {
+  test('homepage offers city ' + scenario.name, async ({ page }) => {
+    await fixtures(page, ['ROLE_USER']);
+    await grantTestLocation(page);
+    await page.addInitScript(() => sessionStorage.setItem('nirvana.offerCity', 'Mumbai'));
+    await page.route('**/api/public/discovery/catalogue-city', r => r.fulfill({ json: { city: null } }));
+    await page.route('**/api/spas/search?*sort=distance*', route => {
+      const content = scenario.cities.map((city, i) => ({ id: 101 + i, name: 'Nearby Spa ' + i, city, distanceKm: 0.3 + i }));
+      return route.fulfill({ json: { content, page: 0, totalPages: 1, totalElements: content.length } });
+    });
+    await page.route('**/api/offers?*', route => {
+      const city = new URL(route.request().url()).searchParams.get('city');
+      return route.fulfill({ json: [{ coupon: { code: 'LOCAL', discountType: 'PERCENTAGE', percentOff: 20,
+        spaName: 'Spa in ' + city, spaId: 101, validTo: '2030-12-31', someTreatmentsOnly: true },
+        treatments: [{ id: 1, name: city + ' massage', currency: 'INR', minutes: 60, priceCents: 100000, offerPriceCents: 80000 }] }] });
+    });
+    await page.goto(scenario.chosen ? '/?city=' + encodeURIComponent(scenario.chosen) : '/');
+    await expect(page.locator('#nearby article')).toHaveCount(scenario.cities.length);
+    await expect(page.getByRole('heading', { name: 'Offers in ' + scenario.expected, exact: true })).toBeVisible();
+    await expect(page.locator('#offers')).toContainText(scenario.expected + ' massage');
+    const offersLink = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Offers', exact: true });
+    await expect(offersLink).toHaveAttribute('href', '/offers?city=' + scenario.expected);
+    expect(await page.evaluate(() => sessionStorage.getItem('nirvana.offerCity'))).toBe(scenario.chosen ? 'Delhi' : 'Mumbai');
+  });
+}

@@ -4,6 +4,7 @@ import { errorMessage } from '../../api/client';
 import { searchSpas } from '../../api/spaApi';
 import Button from '../../components/common/Button';
 import SpaCard from '../../components/spa/SpaCard';
+import { displayCity } from '../Info/cityOffers';
 import type { Spa } from '../../types/spa';
 
 /** How far to look, in km: the first circle with a bookable spa in it wins. */
@@ -31,8 +32,15 @@ export async function nearestSpas(latitude: number, longitude: number, search = 
   return { spas: [] as Spa[], radiusKm: WIDEST };
 }
 
+/** A single listing or a result set crossing city limits cannot corroborate the visitor's city. */
+export function commonNearbyCity(spas: Spa[]) {
+  if (spas.length < 2) return '';
+  const city = displayCity(spas[0].city);
+  return city && spas.every(spa => displayCity(spa.city).toLowerCase() === city.toLowerCase()) ? city : '';
+}
+
 /** Spas near the visitor on the home page. `ask` goes up each time the search panel's "Spas near me" is pressed. */
-export default function NearbySpas({ ask = 0 }: { ask?: number }) {
+export default function NearbySpas({ ask = 0, onCityChange }: { ask?: number; onCityChange?: (city: string) => void }) {
   // Results and coordinates stay in component memory only: never in storage, the URL or the query cache.
   const [found, setFound] = useState<{ spas: Spa[]; radiusKm: number }>();
   const [busy, setBusy] = useState(false);
@@ -40,12 +48,16 @@ export default function NearbySpas({ ask = 0 }: { ask?: number }) {
   const run = useRef(0);
   const section = useRef<HTMLElement>(null);
 
+  useEffect(() => { onCityChange?.(found ? commonNearbyCity(found.spas) : ''); }, [found, onCityChange]);
+
   const locate = () => {
+    const mine = ++run.current;
+    setFound(undefined);
     if (!navigator.geolocation) {
+      setBusy(false);
       setError('Location is unavailable in this browser. Search by city instead.');
       return;
     }
-    const mine = ++run.current;
     setBusy(true);
     setError('');
     navigator.geolocation.getCurrentPosition(

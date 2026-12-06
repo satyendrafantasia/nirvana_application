@@ -33,18 +33,19 @@ const WHY_NIRVANA: Feature[] = [
 const Home = () => {
   // Counts presses of the search panel's "Spas near me": each one runs the nearby search below.
   const [nearbyAsk, setNearbyAsk] = useState(0);
+  const [nearbyCity, setNearbyCity] = useState('');
   const navigate = useNavigate();
   const { user } = useAuth();
 
   const [params] = useSearchParams();
   const chosen = displayCity(params.get("city"));
   const detected = useHomepageCity(user?.id);
-  const city = displayCity(chosen || lastCity() || detected);
+  const city = displayCity(chosen || nearbyCity || lastCity() || detected);
   useEffect(() => { if (chosen) rememberCity(chosen); }, [chosen]);
   useEffect(() => {
-    setHomepageCity(displayCity(detected));
+    setHomepageCity(city);
     return () => setHomepageCity('');
-  }, [detected]);
+  }, [city]);
 
   return (
     <div className="home-shell mx-auto max-w-6xl px-4 py-10">
@@ -56,7 +57,7 @@ const Home = () => {
           onNearby={() => setNearbyAsk((n) => n + 1)} />
       </section>
       {!nearbyAsk && <HomeOffers city={city} />}
-      <NearbySpas ask={nearbyAsk} />
+      <NearbySpas ask={nearbyAsk} onCityChange={setNearbyCity} />
       {!!nearbyAsk && <HomeOffers city={city} />}
       <div className="wellness-strip"><span>TIME WELL SPENT</span><p>Discover your space</p><span aria-hidden="true">✳</span><p>Choose your ritual</p><span aria-hidden="true">✳</span><p>Make it your moment</p></div>
       <section className="ritual-grid" aria-label="Explore wellness">
