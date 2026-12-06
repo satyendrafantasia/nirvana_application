@@ -122,6 +122,27 @@ google-photos:
     # "See photos" gallery read through scrape.do's browser (about 25 more credits).
     gallery: ${GOOGLE_PHOTOS_PREFETCH_GALLERY:true}
 
+# Claude API, for reading spa websites into structured details (admin: Google data > Spa websites).
+anthropic:
+  api-key: ${ANTHROPIC_API_KEY:}
+
+# Spa website reader: each published spa's own website (the owner's, else its Google listing's) is read
+# (home page and up to 5 pages about prices, services, plans and contact), Claude records what it says,
+# and the spa page shows it at once, marked as from the spa's website.
+website-info:
+  model: ${WEBSITE_INFO_MODEL:claude-opus-5-5}
+  # low is enough to copy details off a page; raise for harder sites.
+  effort: ${WEBSITE_INFO_EFFORT:low}
+  # On a refusal, let the API answer with another model (server-side fallback, beta).
+  refusal-fallback: ${WEBSITE_INFO_REFUSAL_FALLBACK:true}
+  workers: ${WEBSITE_INFO_WORKERS:4}
+  refresh-days: ${WEBSITE_INFO_REFRESH_DAYS:60}
+  # A cron (Asia/Kolkata) that switches the reading on, e.g. "0 0 4 * * MON"; "-" = admin screen only.
+  cron: ${WEBSITE_INFO_CRON:-}
+  # Prices used for the spend estimate on the admin screen (USD per million tokens, Claude Opus 5.5).
+  input-usd-per-million: ${WEBSITE_INFO_INPUT_USD:4}
+  output-usd-per-million: ${WEBSITE_INFO_OUTPUT_USD:20}
+
 google:
   places:
     api-key: ${GOOGLE_PLACES_API_KEY:}
