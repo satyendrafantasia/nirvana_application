@@ -34,9 +34,10 @@ for (const width of [390, 1280]) {
     const card = page.getByRole('article').last();
     await expect(card).toContainText('60 min');
     await expect(card).toContainText('1,800');
-    expect(times).toBe(0);
-    await card.getByRole('button',{name:'Check next appointment'}).click();
-    await expect(card).toContainText('Next appointment ·');
+    expect(times).toBeLessThan(spas.length);
+    await card.scrollIntoViewIfNeeded();
+    await expect(card).toContainText('Next available ·');
+    expect(times).toBeGreaterThan(0);
     const link = card.getByRole('link',{name:'Lotus Spa 18',exact:true}).last();
     await link.scrollIntoViewIfNeeded();
     const y = await page.evaluate(() => window.scrollY);
@@ -72,4 +73,26 @@ test('location keeps the treatment and a wider radius can recover an empty searc
   await expect(page.getByText('No spas within 5 km match your filters.')).toBeVisible();
   expect(searches).toEqual(['3','5']);
   expect(page.url()).not.toContain('28.45');
+});
+
+test('availability failure can be retried and an empty booking window is shown accurately', async ({page}) => {
+  let attempts = 0;
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/search')) return route.fulfill({json:{content:[
+      {id:1,name:'Coral Spa',bookingMode:'INSTANT',menuTreatment:{id:10,name:'Swedish Massage',currency:'INR',priceCents:125000,durationMinutes:45},
+        googleRating:{stars:4.6,count:21}}],page:0,totalPages:1,totalElements:1}});
+    if (path.endsWith('/services/10/slots/next')) {
+      attempts++;
+      return attempts === 1 ? route.fulfill({status:503,json:{}}) : route.fulfill({json:{start:null,timezone:'Asia/Kolkata',guests:1}});
+    }
+    return route.fulfill({json:{cities:[],treatments:[]}});
+  });
+  await page.goto('/spas');
+  const card = page.getByRole('article').first();
+  await expect(card).toContainText('21 Google reviews');
+  await card.getByText('Swedish Massage', {exact:true}).scrollIntoViewIfNeeded();
+  await card.getByRole('button',{name:'Times unavailable · Retry'}).click();
+  await expect(card).toContainText('No slots in the booking window');
+  expect(attempts).toBe(2);
 });

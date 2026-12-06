@@ -16,6 +16,18 @@ import java.util.Optional;
 
 @Repository
 public interface SpaRepository extends JpaRepository<Spa, Long>, JpaSpecificationExecutor<Spa> {
+    interface GoogleRating {
+        Long getSpaId();
+        Float getRating();
+        Integer getReviewCount();
+    }
+
+    @Query(value = """
+            SELECT spa_id AS spaId, rating, review_count AS reviewCount FROM spa_google_profile
+            WHERE spa_id IN (:ids) AND rating BETWEEN 1 AND 5 AND review_count > 0
+            """, nativeQuery = true)
+    List<GoogleRating> storedRatings(@Param("ids") List<Long> ids);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select s from Spa s where s.id=:id")
     java.util.Optional<Spa> lockSchedule(@org.springframework.data.repository.query.Param("id") Long id);

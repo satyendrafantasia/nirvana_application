@@ -22,10 +22,11 @@ describe('spa search card', () => {
     expect(html).not.toContain('Instant booking');
     expect(html).not.toContain('View details');
   });
-  it('shows a short location, with the full address on hover', () => {
+  it('shows the locality once and omits the street address', () => {
     const html = render(spa);
     expect(html).toContain('Sector Alpha II · Greater Noida');
-    expect(html).toContain('title="Shop No-123, 2nd Floor');
+    expect(html).not.toContain('Shop No-123');
+    expect(render({...spa, distanceKm: 0.3})).toContain('Sector Alpha II · 0.3 km');
     expect(html).toContain('href="/spas/7"');
   });
   it('fits the button to how the spa takes bookings, and can leave it out', () => {
@@ -43,6 +44,19 @@ describe('spa search card', () => {
     expect(html).toContain('Deep Tissue');
     expect(html).toContain('/booking/offer/7/42?code=SAVE20');
     expect(render(promoted)).not.toContain('Book with offer');
+  });
+  it('labels the review source and only previews slots for instant bookings', () => {
+    const menuTreatment = { id: 8, name: 'Foot massage', priceCents: 120000, durationMinutes: 45, currency: 'INR' };
+    const google = { ...spa, menuTreatment, googleRating: { stars: 4.6, count: 21 } };
+    const html = render(google);
+    expect(html).toContain('21 Google reviews');
+    expect(html).toContain('45 min');
+    expect(html).toContain('Foot massage');
+    expect(html).toContain('Checking availability');
+    const request = render({ ...google, bookingMode: 'REQUEST', reviewCount: 3, rating: 4 });
+    expect(request).toContain('3 Nirvana reviews');
+    expect(request).not.toContain('Google reviews');
+    expect(request).not.toContain('Checking availability');
   });
   it('falls back to the city alone', () => {
     expect(locationLine(undefined, 'Jaipur')).toBe('Jaipur');

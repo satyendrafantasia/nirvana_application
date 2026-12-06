@@ -70,6 +70,21 @@ class NearbySpaSearchTest {
                 LAT,LON,5.0,"distance",0,10,null,false,"Coral lounge").content().stream().anyMatch(m -> m.id()==onlyFacial));
     }
 
+    @Test void nearbyCardsUseTheLowestPublicTreatmentAndKeepGoogleReviewsSeparate() {
+        long spa = spa("Reef Wellness", 0.1, 1, 1, "APPROVED");
+        treatment(spa, "Private menu", 10000, false);
+        treatment(spa, "Foot massage", 150000, true);
+        treatment(spa, "Swedish massage", 200000, true);
+        jdbc.update("INSERT INTO spa_google_profile(spa_id,rating,review_count,updated_at) VALUES (?,4.6,21,NOW())", spa);
+        var card = near(5, 10).get(0);
+        assertNull(card.matchedTreatment());
+        assertEquals("Foot massage", card.menuTreatment().name());
+        assertEquals(150000, card.menuTreatment().priceCents());
+        assertEquals(60, card.menuTreatment().durationMinutes());
+        assertEquals(new SpaSummaryResponse.ReviewRating(4.6f, 21), card.googleRating());
+        assertTrue(card.ratingCount() == null || card.ratingCount() == 0);
+    }
+
     @Test void suggestionsAndAppointmentPreviewRespectThePublishedMenu() {
         long spa = spa("Rimaya Baths", 0.1, 1, 1, "APPROVED");
         long hidden = spa("Rimaya Unpublished", 0.2, 0, 1, "APPROVED");

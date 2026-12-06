@@ -25,6 +25,8 @@ export interface Spa {
   bookingOffer?: { code: string; serviceId: number; treatment: string; currency: string; minutes: number;
     priceCents: number; savingCents: number } | null;
   matchedTreatment?: { id: number; name: string; durationMinutes: number; priceCents: number; currency: string } | null;
+  menuTreatment?: Spa['matchedTreatment'];
+  googleRating?: { stars: number; count: number } | null;
   rating?: number;
   reviewCount?: number;
   coverImage?: string;

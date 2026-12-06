@@ -10,7 +10,6 @@ import com.nirvana.application.repository.SpaRepository;
 import com.nirvana.application.repository.ServiceRepository;
 import com.nirvana.application.model.dto.SpaSummaryResponse.MatchedTreatment;
 import jakarta.persistence.criteria.*;
-import com.nirvana.application.repository.projection.SpaStartingPriceProjection;
 import com.nirvana.application.service.S3Service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -281,7 +280,7 @@ public class SpaSearchService {
             order = Sort.unsorted();
         }
         var result = spaRepository.findAll(spec, PageRequest.of(pageNumber, pageSize, order));
-        return summarize(result, needle, nearby ? centerLat : null, centerLon, promotions);
+        return summarize(result, needle, serviceId, serviceCategory, nearby ? centerLat : null, centerLon, promotions);
     }
 
     public static String shortTreatmentName(String term) {
@@ -345,24 +344,39 @@ public class SpaSearchService {
         var selection = isActiveAndVerifiedAndKycOk().and(cityEquals(city))
                 .and((root, query, cb) -> cb.isTrue(root.get("isFeatured")));
         var order = Sort.by(Sort.Order.desc("ratingAvg"), Sort.Order.desc("ratingCount"), Sort.Order.asc("id"));
-        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)), "", null, null, Map.of());
+        return summarize(spaRepository.findAll(selection, PageRequest.of(page, size, order)), "", null, null, null, null, Map.of());
     }
 
-    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> page, String needle, Double lat, Double lon,
+    private PagedResponse<SpaSummaryResponse> summarize(Page<Spa> page, String needle, Long serviceId, String category, Double lat, Double lon,
                                                         Map<Long, SpaSummaryResponse.BookingOffer> promotions) {
         var ids = page.getContent().stream().map(Spa::getId).toList();
-        var prices = fetchStartingPrices(ids);
+        Map<Long, MatchedTreatment> menus = new java.util.HashMap<>();
         Map<Long, MatchedTreatment> matches = new java.util.HashMap<>();
-        if (!ids.isEmpty() && !needle.isEmpty()) {
-            for (var s : serviceRepository.matchingTreatments(ids, needle, shortTreatmentName(needle)))
-                matches.putIfAbsent(s.getSpa().getId(), new MatchedTreatment(s.getId(), s.getName(),
-                        s.getPriceCents() != null ? s.getPriceCents() : s.getBasePriceCents(), s.getCurrency(),
-                        s.getDurationMinutes() != null ? s.getDurationMinutes() : s.getDurationMin()));
+        Map<Long, SpaSummaryResponse.ReviewRating> ratings = new java.util.HashMap<>();
+        if (!ids.isEmpty()) {
+            // The query orders public, active treatments by price, then ID for ties.
+            String shortName = shortTreatmentName(needle);
+            for (var service : serviceRepository.matchingTreatments(ids, "", "")) {
+                Long spaId = service.getSpa().getId();
+                Integer price = service.getPriceCents() != null ? service.getPriceCents() : service.getBasePriceCents();
+                Integer minutes = service.getDurationMinutes() != null ? service.getDurationMinutes() : service.getDurationMin();
+                if (price == null || minutes == null || minutes <= 0) continue;
+                var treatment = new MatchedTreatment(service.getId(), service.getName(), price, service.getCurrency(), minutes);
+                menus.putIfAbsent(spaId, treatment);
+                String name = service.getName().toLowerCase(java.util.Locale.ROOT);
+                if ((!needle.isEmpty() || serviceId != null || StringUtils.hasText(category))
+                        && (serviceId == null || serviceId.equals(service.getId()))
+                        && (!StringUtils.hasText(category) || category.equalsIgnoreCase(service.getCategory()))
+                        && (name.contains(needle) || name.equals(shortName)))
+                    matches.putIfAbsent(spaId, treatment);
+            }
+            for (var rating : spaRepository.storedRatings(ids))
+                ratings.put(rating.getSpaId(), new SpaSummaryResponse.ReviewRating(rating.getRating(), rating.getReviewCount()));
         }
         var content = page.getContent().stream().map(s -> {
             Double distance = lat == null ? null : distanceKm(lat, lon, s.getAddress().getLatitude().doubleValue(),
                     s.getAddress().getLongitude().doubleValue());
-            return toSummary(s, distance, prices.get(s.getId()), matches.get(s.getId()), promotions.get(s.getId()));
+            return toSummary(s, distance, menus.get(s.getId()), matches.get(s.getId()), promotions.get(s.getId()), ratings.get(s.getId()));
         }).toList();
         return new PagedResponse<>(content, page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
@@ -404,19 +418,8 @@ public class SpaSearchService {
         };
     }
 
-    private Map<Long, Integer> fetchStartingPrices(List<Long> spaIds) {
-        if (spaIds == null || spaIds.isEmpty()) {
-            return Map.of();
-        }
-
-        return serviceRepository.findStartingPricesBySpaIds(spaIds).stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        SpaStartingPriceProjection::getSpaId,
-                        SpaStartingPriceProjection::getStartingPriceCents
-                ));
-    }
-
-    private SpaSummaryResponse toSummary(Spa spa, Double distanceKm, Integer startingPriceCents, MatchedTreatment match, SpaSummaryResponse.BookingOffer offer) {
+    private SpaSummaryResponse toSummary(Spa spa, Double distanceKm, MatchedTreatment menu, MatchedTreatment match,
+                                         SpaSummaryResponse.BookingOffer offer, SpaSummaryResponse.ReviewRating googleRating) {
         var thumbnailAsset = mediaAssetRepository
                 .findFirstBySpaIdAndMediaTypeOrderByPositionAscIdAsc(spa.getId(), MediaType.IMAGE);
 
@@ -445,13 +448,13 @@ public class SpaSearchService {
                 spa.getRatingAvg(),
                 spa.getRatingCount(),
                 thumbnail,
-                startingPriceCents,
+                menu == null ? null : menu.priceCents(),
                 distanceKm, spa.getBookingMode(),
                 spa.getAddress() == null ? null
                         : AddressArea.area(spa.getAddress().getLocality(), spa.getAddress().getAddressLine(), city),
                 spa.getAddress() == null ? null
                         : spa.getAddress().getFormattedAddress() != null ? spa.getAddress().getFormattedAddress() : spa.getAddress().getAddressLine(),
-                Boolean.TRUE.equals(spa.getIsFeatured()), match, offer
+                Boolean.TRUE.equals(spa.getIsFeatured()), match, offer, menu, googleRating
         );
     }
 }

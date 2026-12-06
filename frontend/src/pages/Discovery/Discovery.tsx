@@ -54,7 +54,7 @@ type Search = {
 };
 export function DiscoveryCard({ place }: { place: GooglePlace }) {
   return (
-    <SpaCardLayout name={place.displayName?.text || 'Spa'} address={place.formattedAddress}
+    <SpaCardLayout ratingSource="Google" name={place.displayName?.text || 'Spa'} address={place.formattedAddress}
       rating={place.rating} count={place.userRatingCount}
       cover={place.photos?.[0]?.name
         ? <SpaPhoto key={place.photos[0].name} photo={place.photos[0]} place={place} cover />
