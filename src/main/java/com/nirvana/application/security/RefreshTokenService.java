@@ -47,6 +47,7 @@ public class RefreshTokenService {
                 .deviceFingerprint(hashFingerprint(deviceFingerprint))
                 .userAgent(userAgent)
                 .ipAddress(ipAddress)
+                .authenticatedAt(now)
                 .createdAt(now)
                 .expiresAt(now.plusDays(jwtProperties.getRefreshExpirationDays()))
                 .build();
@@ -63,6 +64,8 @@ public class RefreshTokenService {
         existing.setRevokedAt(OffsetDateTime.now());
         RefreshToken next = issue(existing.getUser(), deviceFingerprint, existing.getUserAgent(), existing.getIpAddress(), existing.isMfaVerified());
         if (existing.getSessionFamily() != null) next.setSessionFamily(existing.getSessionFamily());
+        next.setAuthenticatedAt(existing.getAuthenticatedAt());
+        next.setAuthenticatedGoogleEmail(existing.getAuthenticatedGoogleEmail());
         next.recordEmailLink(existing.getVerifiedLinkEmail(), existing.getLinkVerifiedAt());
         existing.setReplacedByToken(next.getToken());
         refreshTokenRepository.save(existing);

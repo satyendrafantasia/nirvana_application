@@ -52,6 +52,8 @@ public class RefreshToken {
     @Column(name = "session_family", length = 36)
     private String sessionFamily;
 
+    private OffsetDateTime authenticatedAt;
+    private String authenticatedGoogleEmail;
     private String verifiedLinkEmail;
     private OffsetDateTime linkVerifiedAt;
 

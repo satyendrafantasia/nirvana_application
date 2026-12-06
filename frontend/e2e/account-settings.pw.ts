@@ -90,3 +90,67 @@ test('profile prefers the account contact email and shows its saved phone number
   await expect(contacts.getByText('+12025550123')).toBeVisible();
   await expect(contacts.getByText('linked@example.test')).toHaveCount(0);
 });
+
+
+test('a customer can verify a new mobile number from Profile', async ({ page }) => {
+  let phone: string | undefined;
+  await page.route('**/api/me/account', route => route.fulfill({ json: {
+    id: 7, firstName: 'Mira', email: 'mira@example.test', emailVerified: true, phone,
+    phoneVerified: !!phone, marketingOptIn: false, timezone: 'Asia/Kolkata'
+  } }));
+  await page.route('**/api/auth/phone-codes', route => route.fulfill({ json: { mode: 'SMS' } }));
+  await page.route('**/api/me/account/contacts', async route => {
+    expect(route.request().postDataJSON()).toEqual({ channel: 'PHONE', phone: '+919000100201' });
+    await route.fulfill({ json: { requestId: 'phone-change' } });
+  });
+  await page.route('**/api/me/account/contacts/phone-change/verify', async route => {
+    expect(route.request().postDataJSON()).toEqual({ code: '382945' });
+    phone = '+919000100201';
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/me/settings');
+  await page.getByRole('button', { name: 'Add a phone number' }).click();
+  await page.getByLabel('New mobile number').fill('9000100201');
+  await page.getByRole('button', { name: 'Send verification code' }).click();
+  await expect(page.getByText('No phone number added')).toBeVisible();
+  await page.getByRole('textbox', { name: /^Verification code/ }).fill('382945');
+  await page.getByRole('button', { name: 'Verify and save number' }).click();
+  await expect(page.getByText('Mobile number verified and saved.')).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: '+919000100201' })).toBeVisible();
+});
+
+test('new contact email link verifies a change on the current session', async ({ page }) => {
+  const id = 'ab8df2c9-0db3-4542-9ca4-85859e289bf8';
+  let verified = false;
+  await page.route('**/api/me/account/contacts/' + id + '/verify', async route => {
+    expect(route.request().postDataJSON()).toEqual({ email: 'new@example.test', code: 'example-code' });
+    verified = true;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/auth/email-link?flow=contact-email&mode=signIn&request=' + id + '&oobCode=example-code');
+  await page.getByLabel('Email that received this link').fill('new@example.test');
+  await page.getByRole('button', { name: 'Save verified email' }).click();
+  await expect(page).toHaveURL(/me.settings$/);
+  expect(verified).toBe(true);
+});
+
+test('using the linked Google email saves it as the contact on the same profile', async ({ page }) => {
+  let saved = false;
+  await page.route('**/api/me/account', route => route.fulfill({ json: {
+    id: 7, firstName: 'Mira', email: saved ? 'linked@example.test' : null,
+    emailVerified: saved, timezone: 'Asia/Kolkata', marketingOptIn: false
+  } }));
+  await page.route('**/api/me/account/google', route => route.fulfill({ json: {
+    customer: true, email: 'linked@example.test', recentEmailLink: false
+  } }));
+  await page.route('**/api/me/account/contacts/google', async route => {
+    expect(route.request().method()).toBe('POST');
+    saved = true;
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/me/settings');
+  await page.getByRole('button', { name: 'Use my Google email' }).click();
+  await expect(page.getByText('Email verified and saved.')).toBeVisible();
+  await expect(page.locator('.account-contacts dt').first()).toHaveText('Email');
+  await expect(page.locator('.account-contacts dd').first()).toHaveText('linked@example.test');
+});

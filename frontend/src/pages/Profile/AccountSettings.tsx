@@ -1,5 +1,6 @@
 import { showToast } from '../../components/common/Toast';
 import { googleLinkOptions } from '../../api/googleAuth';
+import ContactSettings from './ContactSettings';
 import ConnectGoogle from './ConnectGoogle';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -182,13 +183,16 @@ function Profile({ account }: { account: Account }) {
           <dd className="inline">{account.phone || 'No phone number added'}</dd>
         </div>
       </dl>
-      <p className="text-sm text-slate-600">
-        To change your email or phone number,{' '}
+      {user?.roles?.every(role => ['ROLE_CUSTOMER', 'ROLE_USER'].includes(role)) ? (
+        <ContactSettings account={account} googleEmail={googleEmail || undefined}
+          onChanged={(kind) => setForm(f => kind === 'phone' ? { ...f, whatsappUpdates: false } : { ...f, marketingOptIn: false })} />
+      ) : <p className="text-sm text-slate-600">
+        For help changing your sign-in details,{' '}
         <Link className="underline" to="/support">
           contact support
         </Link>
         .
-      </p>
+      </p>}
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input

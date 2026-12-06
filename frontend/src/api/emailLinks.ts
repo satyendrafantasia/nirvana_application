@@ -1,9 +1,9 @@
 import client from './client';
 import { loadFirebase, PhoneCodeConfig } from './phoneCodes';
 
-export type EmailFlow = 'login' | 'register' | 'owner-register' | 'connect-google';
+export type EmailFlow = 'login' | 'register' | 'owner-register' | 'connect-google' | 'contact-email';
 
-export async function sendEmailLink(email: string, flow: EmailFlow, redirect: string) {
+export async function sendEmailLink(email: string, flow: EmailFlow, redirect: string, changeId?: string) {
   const address = email.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error('Enter a valid email address.');
   const { data } = await client.get<NonNullable<PhoneCodeConfig['firebase']>>(
@@ -12,7 +12,7 @@ export async function sendEmailLink(email: string, flow: EmailFlow, redirect: st
   if (!data.apiKey) throw new Error('Email links are not configured.');
   const { auth, sdk } = await loadFirebase(data);
   const url = new URL('/auth/email-link', window.location.origin);
-  const request = crypto.randomUUID();
+  const request = changeId ?? crypto.randomUUID();
   url.search = new URLSearchParams({ flow, request, redirect }).toString();
   try {
     await sdk.sendSignInLinkToEmail(auth, address, { url: url.href, handleCodeInApp: true });

@@ -48,12 +48,20 @@ public class FirebaseGoogleController {
         var identity = tokens.verifiedGoogle(request.idToken());
         var linked = jdbc.queryForList("SELECT user_id FROM customer_google_identity WHERE project_id=? AND firebase_uid=?",
                 Long.class, identity.project(), identity.uid());
-        if (!linked.isEmpty()) return auth.finishSignIn(customer(linked.get(0)));
+        if (!linked.isEmpty()) return googleSession(customer(linked.get(0)), identity);
         if (!request.createCustomer() || users.existsByEmail(identity.email()) || users.existsByUsername(identity.email()))
             throw conflict("Sign in with your existing method and choose Connect Google in My Account. New customers can choose Create an account.");
         User user = auth.createGoogleCustomer(identity.email());
         saveLink(user.getId(), identity);
-        return auth.finishSignIn(user);
+        return googleSession(user, identity);
+    }
+
+    private AuthResponse googleSession(User user, GoogleIdentity identity) {
+        var result = auth.finishSignIn(user);
+        if (result.getRefreshToken() != null)
+            sessions.findByTokenAndRevokedAtIsNull(result.getRefreshToken()).orElseThrow()
+                    .setAuthenticatedGoogleEmail(identity.email());
+        return result;
     }
 
     @GetMapping("/api/me/account/google")
