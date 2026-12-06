@@ -1,0 +1,51 @@
+.appointments-dashboard {
+  --visit-ink: #243d2a;
+  --visit-muted: #536456;
+  max-width: 68rem;
+  margin: clamp(1.5rem, 4vw, 3.5rem) auto;
+  padding: 0 clamp(1rem, 3vw, 2rem);
+  color: var(--visit-ink);
+}
+.appointments-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1.5rem; }
+.appointments-heading h1 { font-size: clamp(2rem,4vw,3rem); font-weight: 600; line-height: 1.1; letter-spacing: -.045em; }
+.appointments-heading a { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.appointments-dashboard > :not(.appointments-heading) + * { margin-top: .9rem; }
+.visit-card { border: 1px solid #dce4d7; border-radius: 1.4rem; background: #fff; padding: clamp(1rem,2.5vw,1.65rem); box-shadow: 0 12px 30px -26px #284c35aa; }
+.visit-card > * + * { margin-top: .8rem; }
+.visit-summary { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: clamp(.8rem,2vw,1.6rem); align-items: center; }
+.visit-date { display: grid; justify-items: center; align-content: center; align-self: start; min-width: 4.5rem; padding: .65rem .45rem; border-radius: 1rem; background: #edf2e7; color: #314b35; font-variant-numeric: tabular-nums; line-height: 1; }
+.visit-date span { font-size: .75rem; font-weight: 650; text-transform: uppercase; letter-spacing: .09em; }
+.visit-date strong { font-size: 2.05rem; letter-spacing: -.06em; font-weight: 550; margin: .18rem 0; }
+.visit-date small { font-size: .72rem; color: var(--visit-muted); }
+.visit-identity { min-width: 0; overflow-wrap: anywhere; }
+.visit-spa, .visit-time, .visit-mode, .visit-response { font-size: .9rem; color: var(--visit-muted); }
+.visit-identity h2 { font-weight: 600; font-size: clamp(1.15rem,2vw,1.55rem); letter-spacing: -.035em; line-height: 1.2; margin: .2rem 0 .35rem; }
+.visit-state { display: grid; justify-items: end; gap: .45rem; }
+.visit-status { display: inline-flex; align-items: center; gap: .4rem; padding: .23rem .65rem; border-radius: 2rem; background: #eff1ed; color: #465546; font-size: .8rem; font-weight: 600; }
+.visit-status::before { content: ''; width: .4rem; height: .4rem; background: currentColor; border-radius: 50%; }
+.visit-status:is([data-status="CONFIRMED"],[data-status="COMPLETED"],[data-status="ARRIVED"]) { background: #e6f1e5; color: #345d3d; }
+.visit-status[data-status="PENDING_PAYMENT"] { background: #faf0d9; color: #7d561c; }
+.visit-price { display: grid; text-align: right; }
+.visit-price span { font-size: .76rem; color: var(--visit-muted); }
+.visit-price strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.visit-response { color: #59614b; font-size: .83rem; }
+.visit-details { border-top: 1px solid #e3e8de; }
+.visit-details > summary { display: flex; align-items: center; gap: .65rem; min-height: 44px; cursor: pointer; list-style: none; padding-top: .5rem; font-size: .9rem; font-weight: 600; }
+.visit-details > summary::-webkit-details-marker { display: none; }
+.visit-details > summary small { margin-left: auto; font-size: .75rem; font-weight: 400; letter-spacing: .045em; color: var(--visit-muted); overflow-wrap: anywhere; }
+.visit-chevron { margin-left: auto; margin-right: .25rem; width: .5rem; height: .5rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.visit-details small + .visit-chevron { margin-left: .2rem; }
+.visit-details[open] > summary .visit-chevron { transform: rotate(225deg); }
+.visit-details > summary:focus-visible { outline: 2px solid #658152; outline-offset: 2px; border-radius: .4rem; }
+.visit-detail-body { padding: 1rem; background: #f4f6f0; border-radius: .9rem; overflow-wrap: anywhere; font-size: .92rem; }
+.visit-detail-body > * + * { margin-top: .65rem; }
+.visit-actions, .visit-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.visit-actions:empty { display: none; }
+.visit-pagination { justify-content: center; }
+@media (max-width: 639px) {
+  .visit-summary { grid-template-columns: auto minmax(0,1fr); align-items: start; }
+  .visit-date { min-width: 3.45rem; padding: .55rem .35rem; }
+  .visit-date strong { font-size: 1.75rem; }
+  .visit-state { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
+  .visit-actions button { max-width: 100%; white-space: normal; }
+}

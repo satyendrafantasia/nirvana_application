@@ -32,10 +32,10 @@ describe('My Bookings checkout amount', () => {
     expect(renderAppointment({ payAtSpaCheckoutCents: undefined })).not.toContain('Download pro forma');
   });
   it('shows the original at-spa total even when the current service price differs', () => {
-    expect(renderAppointment()).toContain('Original Pay at spa total · ₹1,500.00');
+    expect(renderAppointment()).toContain('Original Pay at spa total</span><strong>₹1,500.00');
   });
   it('preserves a fully credited amount of zero', () => {
-    expect(renderAppointment({ payAtSpaCheckoutCents: 0 })).toContain('Original Pay at spa total · ₹0.00');
+    expect(renderAppointment({ payAtSpaCheckoutCents: 0 })).toContain('Original Pay at spa total</span><strong>₹0.00');
   });
   it('omits the at-spa total for package and online bookings', () => {
     expect(renderAppointment({ payAtSpaCheckoutCents: undefined })).not.toContain('Original Pay at spa total');

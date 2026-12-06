@@ -1,7 +1,7 @@
 import { showToast } from '../../components/common/Toast';
 import ConnectGoogle from './ConnectGoogle';
 import { FormEvent, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../hooks/useAuth';
 import client, { errorMessage } from '../../api/client';
@@ -20,6 +20,7 @@ import {
 } from '../../api/accountApi';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
+import './AccountSettings.css';
 import { LoyaltyPoints, ReferFriends } from './Rewards';
 
 const LOCALES: [string, string][] = [
@@ -38,11 +39,20 @@ const timeZones = (current: string): string[] => {
   return all.includes(current) ? all : [current, ...all];
 };
 
+const accountSections = [
+  { id: 'profile', label: 'Profile', icon: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2' },
+  { id: 'security', label: 'Sign-in & security', icon: 'M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6l-8-3ZM9 12l2 2 4-4' },
+  { id: 'loyalty', label: 'Loyalty points', icon: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z' },
+  { id: 'referrals', label: 'Refer a friend', icon: 'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1m2-14v6m-3-3h6' },
+  { id: 'benefits', label: 'Employer benefits', icon: 'M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 8h18v12H3zM3 12a25 25 0 0 0 18 0m-9 0v3' },
+  { id: 'privacy', label: 'Data & privacy', icon: 'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3' }
+] as const;
+
 export default function AccountSettings() {
   const account = useQuery({ queryKey: ['account'], queryFn: getAccount });
   return (
-    <div className="mx-auto my-10 max-w-2xl space-y-6 px-4">
-      <h1 className="text-3xl font-bold">Your account</h1>
+    <div className="account-dashboard">
+      <h1 className="account-title">Your account</h1>
       {account.isPending && <p role="status">Loading your account…</p>}
       {account.isError && (
         <div className="card space-y-3 p-6">
@@ -52,13 +62,52 @@ export default function AccountSettings() {
           <Button onClick={() => void account.refetch()}>Try again</Button>
         </div>
       )}
-      {account.data && (
-        <>
-          <LoyaltyPoints />
-          <ReferFriends />
-          <Profile key={account.data.id} account={account.data} />
-          <ConnectGoogle key={account.data.id} account={account.data} />
-          <Password />
+      {account.data && <AccountDashboard key={account.data.id} account={account.data} />}
+    </div>
+  );
+}
+
+function AccountDashboard({ account }: { account: Account }) {
+  const [params, setParams] = useSearchParams();
+  const section = accountSections.find(item => item.id === params.get('section')) ?? accountSections[0];
+  const name = account.displayName?.trim() || [account.firstName, account.lastName].filter(Boolean).join(' ');
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join('');
+  function destination(id: string) {
+    const next = new URLSearchParams(params);
+    next.set('section', id);
+    return next;
+  }
+
+  return (
+    <div className="account-layout">
+      <aside className="account-sidebar">
+        {name && <div className="account-identity">
+          <span className="account-monogram" aria-hidden="true">{initials}</span>
+          <div className="min-w-0"><strong>{name}</strong>{account.homeCity && <small>{account.homeCity}</small>}</div>
+        </div>}
+        <nav className="account-links" aria-label="Account sections">
+          {accountSections.map(item => (
+            <Link key={item.id} to={'?' + destination(item.id)} preventScrollReset
+              aria-current={section.id === item.id ? 'page' : undefined}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={item.icon} /></svg>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+        <label className="account-picker">
+          <span>Account section</span>
+          <select value={section.id} onChange={event => setParams(destination(event.target.value), { preventScrollReset: true })}>
+            {accountSections.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </select>
+        </label>
+      </aside>
+      <div className="account-content" role="region" aria-label={section.label}>
+        <div hidden={section.id !== 'profile'}><Profile account={account} /></div>
+        {section.id === 'security' && <><ConnectGoogle account={account} /><Password /></>}
+        {section.id === 'loyalty' && <LoyaltyPoints />}
+        {section.id === 'referrals' && <ReferFriends />}
+        {section.id === 'benefits' && (
           <section className="card space-y-2 p-6" aria-labelledby="benefits-heading">
             <h2 id="benefits-heading" className="text-xl font-semibold">
               Employer benefits
@@ -71,10 +120,9 @@ export default function AccountSettings() {
               View corporate benefits
             </Link>
           </section>
-          <YourData />
-          <DeleteAccount account={account.data} />
-        </>
-      )}
+        )}
+        {section.id === 'privacy' && <><YourData /><DeleteAccount account={account} /></>}
+      </div>
     </div>
   );
 }
@@ -116,16 +164,16 @@ function Profile({ account }: { account: Account }) {
       <h2 id="profile-heading" className="text-xl font-semibold">
         Profile
       </h2>
-      <dl className="grid gap-1 text-sm">
+      <dl className="account-contacts">
         <div>
-          <dt className="inline font-medium">Email: </dt>
+          <dt>Email</dt>
           <dd className="inline">
             {account.email || 'Not set'}
             {account.email && !account.emailVerified && ' (not verified)'}
           </dd>
         </div>
         <div>
-          <dt className="inline font-medium">Phone: </dt>
+          <dt>Phone</dt>
           <dd className="inline">{account.phone || 'Not set'}</dd>
         </div>
       </dl>
@@ -138,7 +186,6 @@ function Profile({ account }: { account: Account }) {
       </p>
       <form className="space-y-4" onSubmit={submit}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Home city" value={form.homeCity} maxLength={100} autoComplete="address-level2" onChange={(e) => set('homeCity', e.target.value)} />
           <Input
             label="First name"
             required
@@ -155,44 +202,47 @@ function Profile({ account }: { account: Account }) {
             onChange={(e) => set('lastName', e.target.value)}
           />
         </div>
-        <Input
-          label="Name shown to spas"
-          helperText="Leave empty to use your first name."
-          maxLength={100}
-          value={form.displayName}
-          onChange={(e) => set('displayName', e.target.value)}
-        />
-        <label className="block text-sm font-medium text-slate-700">
-          Time zone
-          <select
-            className="mt-1 block min-h-11 w-full rounded-xl border border-gray-200 bg-white px-3"
-            value={form.timezone}
-            onChange={(e) => set('timezone', e.target.value)}
-          >
-            {timeZones(form.timezone).map((z) => (
-              <option key={z} value={z}>
-                {z.replaceAll('_', ' ')}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm font-medium text-slate-700">
-          Language
-          <select
-            className="mt-1 block min-h-11 w-full rounded-xl border border-gray-200 bg-white px-3"
-            value={form.locale}
-            onChange={(e) => set('locale', e.target.value)}
-          >
-            {(LOCALES.some(([v]) => v === form.locale)
-              ? LOCALES
-              : [...LOCALES, [form.locale || '', form.locale || ''] as [string, string]]
-            ).map(([value, name]) => (
-              <option key={value} value={value}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input label="Home city" value={form.homeCity} maxLength={100} autoComplete="address-level2" onChange={(e) => set('homeCity', e.target.value)} />
+          <Input
+            label="Name shown to spas"
+            helperText="Leave empty to use your first name."
+            maxLength={100}
+            value={form.displayName}
+            onChange={(e) => set('displayName', e.target.value)}
+          />
+          <label className="block text-sm font-medium text-slate-700">
+            Time zone
+            <select
+              className="mt-1 block min-h-11 w-full rounded-xl border border-gray-200 bg-white px-3"
+              value={form.timezone}
+              onChange={(e) => set('timezone', e.target.value)}
+            >
+              {timeZones(form.timezone).map((z) => (
+                <option key={z} value={z}>
+                  {z.replaceAll('_', ' ')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-sm font-medium text-slate-700">
+            Language
+            <select
+              className="mt-1 block min-h-11 w-full rounded-xl border border-gray-200 bg-white px-3"
+              value={form.locale}
+              onChange={(e) => set('locale', e.target.value)}
+            >
+              {(LOCALES.some(([v]) => v === form.locale)
+                ? LOCALES
+                : [...LOCALES, [form.locale || '', form.locale || ''] as [string, string]]
+              ).map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <label className="flex items-center gap-2">
           <input
             type="checkbox"

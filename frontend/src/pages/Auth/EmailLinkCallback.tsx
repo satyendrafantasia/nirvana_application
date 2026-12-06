@@ -47,7 +47,7 @@ export default function EmailLinkCallback() {
       if (linking) {
         await qc.invalidateQueries({ queryKey: ['google-link'] });
         showToast('Email verified. Choose the Google account to connect.', 'success');
-        navigate('/me/settings', { replace: true });
+        navigate('/me/settings?section=security', { replace: true });
       } else if (registration) {
         navigate(start + next, {
           replace: true,
@@ -98,7 +98,7 @@ export default function EmailLinkCallback() {
           This link is incomplete. Open the full link in your email or request another.
         </p>
       )}
-      <Link className="underline" to={linking ? '/me/settings' : start + next}>
+      <Link className="underline" to={linking ? '/me/settings?section=security' : start + next}>
         Request a new email link
       </Link>
     </section>

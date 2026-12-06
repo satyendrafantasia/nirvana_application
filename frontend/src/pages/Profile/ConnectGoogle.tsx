@@ -49,7 +49,7 @@ export default function ConnectGoogle({ account }: { account: Account }) {
         setProof(data.loginToken);
         setCode('');
       } else if (email) {
-        await sendEmailLink(email, 'connect-google', '/me/settings');
+        await sendEmailLink(email, 'connect-google', '/me/settings?section=security');
         setLinkSent(true);
       } else {
         if (!mobile) throw new Error('Verify an account contact before connecting Google.');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CatalogPackage, PackageSpa, searchPackageSpas } from '../../api/packageApi';
@@ -145,8 +145,8 @@ export function EligibleSpas({
   const [open, setOpen] = useState(initiallyOpen);
   const [query, setQuery] = useState('');
   const found = useSpaSearch(query, packageId, open);
+  const listId = useId();
   if (spaCount === 0) return <p className="text-slate-600">No eligible spas configured yet</p>;
-  const listId = `package-${packageId}-spas`;
   const spas = found.data?.spas ?? [];
   const more = (found.data?.total ?? 0) - spas.length;
   return (

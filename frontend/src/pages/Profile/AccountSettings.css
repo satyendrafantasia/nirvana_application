@@ -1,0 +1,53 @@
+.account-dashboard {
+  max-width: 72rem;
+  margin: clamp(1.5rem, 4vw, 3.5rem) auto;
+  padding: 0 clamp(1rem, 3vw, 2rem);
+  color: #233b2a;
+}
+.account-title {
+  margin: 0 0 clamp(1rem, 2vw, 1.75rem);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -.045em;
+}
+.account-layout { display: grid; align-items: start; gap: 1.5rem; grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr); }
+.account-sidebar, .account-content .card {
+  border: 1px solid #dce4d7;
+  border-radius: 1.4rem;
+  background: #fff;
+  box-shadow: 0 12px 36px -28px #27472f80;
+}
+.account-sidebar { overflow: hidden; }
+.account-identity { display: flex; align-items: center; gap: .8rem; padding: 1.25rem; background: #edf2e7; }
+.account-monogram {
+  display: grid; place-items: center; flex-shrink: 0; width: 2.75rem; height: 2.75rem;
+  border-radius: 50%; background: #314d37; color: #f2f6e1; font-weight: 600; text-transform: uppercase;
+}
+.account-identity strong, .account-identity small { display: block; overflow-wrap: anywhere; }
+.account-identity small { margin-top: .1rem; color: #546551; }
+.account-links { display: grid; gap: .2rem; padding: .65rem; }
+.account-links a {
+  display: flex; align-items: center; min-height: 2.85rem; gap: .75rem;
+  padding: .6rem .9rem; border-radius: .85rem; color: #394d3c; font-weight: 500;
+}
+.account-links svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
+.account-links a:hover { background: #f1f4ec; }
+.account-links a[aria-current] { background: #29482f; color: #fff; }
+.account-links a:focus-visible, .account-picker select:focus-visible { outline: 3px solid #74964f; outline-offset: 2px; }
+.account-picker { display: none; }
+.account-content { min-width: 0; display: grid; gap: 1rem; }
+.account-content .card { min-width: 0; padding: clamp(1.2rem, 3vw, 2rem); overflow-wrap: anywhere; }
+.account-content h2 { color: #203824; font-size: clamp(1.4rem, 2.5vw, 1.8rem); line-height: 1.2; letter-spacing: -.03em; }
+.account-contacts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8rem; padding: 1rem; background: #f3f6ef; border-radius: .9rem; }
+.account-contacts dt { font-size: .78rem; color: #52674e; }
+.account-contacts dd { font-size: .94rem; font-weight: 500; }
+@media (max-width: 767px) {
+  .account-layout { grid-template-columns: minmax(0,1fr); gap: .8rem; }
+  .account-links { display: none; }
+  .account-identity { padding: .8rem 1rem; }
+  .account-picker { display: flex; align-items: center; gap: .7rem; padding: .55rem 1rem; }
+  .account-picker span { flex-shrink: 0; font-size: .82rem; color: #52674e; }
+  .account-picker select { width: 100%; min-width: 0; min-height: 2.75rem; border: 0; background: #fff; font-weight: 600; }
+}
+@media (max-width: 479px) { .account-contacts { grid-template-columns: 1fr; } }

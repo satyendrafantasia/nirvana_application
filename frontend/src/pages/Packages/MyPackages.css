@@ -1,0 +1,42 @@
+.owned-packages {
+  max-width: 68rem; margin: clamp(1.5rem,4vw,3.5rem) auto;
+  padding: 0 clamp(1rem,3vw,2rem); color: #243d2a;
+}
+.owned-heading, .owned-links, .owned-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.owned-heading { justify-content: space-between; }
+.owned-heading h1 { font-size: clamp(2rem,4vw,3rem); font-weight: 600; line-height: 1.1; letter-spacing: -.045em; }
+.owned-heading a, .owned-actions button { border-radius: 999px; }
+.owned-links { margin: 1rem 0 1.4rem; gap: .35rem 1.4rem; }
+.owned-links a { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; font-size: .9rem; font-weight: 550; }
+.owned-links a:hover, .owned-message a { text-decoration: underline; text-underline-offset: 4px; }
+.owned-pass { display: grid; grid-template-columns: minmax(13rem,.8fr) minmax(0,1.8fr); margin-bottom: 1rem;
+  background: #fff; border: 1px solid #dce4d7; border-radius: 1.5rem; box-shadow: 0 12px 30px -26px #284c35aa; }
+.owned-pass-face { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column;
+  align-items: flex-start; padding: clamp(1.25rem,3vw,2rem); border-radius: 1.45rem 0 0 1.45rem;
+  color: #fbfcf5; background: linear-gradient(125deg,#223e31,#385842); }
+.owned-pass-face::after { content: ''; z-index: -1; position: absolute; right: -4.1rem; bottom: -6.8rem;
+  width: 12rem; height: 15rem; border-radius: 50%; border: 1px solid #c7d0a740; transform: rotate(30deg);
+  box-shadow: 0 0 0 .9rem #ffffff05, 0 0 0 calc(.9rem + 1px) #c7d0a729, 0 0 0 1.9rem #ffffff04, 0 0 0 calc(1.9rem + 1px) #c7d0a71c; }
+.owned-status { padding: .22rem .65rem; border-radius: 999px; background: #edf0e7; color: #344637; font-size: .79rem; font-weight: 650; }
+.owned-status[data-status="PAYMENT_PENDING"] { background: #f8eac8; color: #6a4816; }
+.owned-status[data-status="ACTIVE"] { background: #e4efd8; color: #294c36; }
+.owned-pass-face h2 { margin: auto 0 .2rem; padding-top: 1.35rem; font-size: clamp(1.5rem,3vw,2.2rem);
+  letter-spacing: -.035em; line-height: 1.1; font-weight: 550; text-transform: capitalize; color: inherit; }
+.owned-pass-face p { font-size: .85rem; color: #d7e2d2; }
+.owned-pass-body { display: grid; gap: .9rem; align-content: center; padding: clamp(1.25rem,3vw,2rem); min-width: 0; }
+.owned-facts { display: flex; flex-wrap: wrap; gap: .8rem clamp(1.25rem,4vw,3rem); }
+.owned-facts dt, .owned-note { font-size: .88rem; color: #536456; }
+.owned-facts dd { margin-top: .15rem; font-size: clamp(1.3rem,2.4vw,1.75rem); font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.owned-facts small { font-size: 1rem; font-weight: 450; letter-spacing: 0; }
+.owned-actions, .owned-redemption { border-top: 1px solid #e1e7dc; padding-top: .9rem; }
+.owned-actions { justify-content: space-between; }
+.owned-actions p { flex: 1 1 13rem; }
+.owned-redemption > p { margin-bottom: .5rem; }
+.owned-message { background: white; border: 1px solid #dce4d7; border-radius: 1.25rem; padding: 1.5rem; }
+.owned-message h2 { font-size: 1.3rem; margin-bottom: .5rem; }
+@media(max-width: 639px) {
+  .owned-pass { grid-template-columns: minmax(0,1fr); }
+  .owned-pass-face { border-radius: 1.45rem 1.45rem 0 0; }
+  .owned-pass-face h2 { padding-top: .85rem; }
+  .owned-links { column-gap: 1rem; }
+}
