@@ -91,7 +91,8 @@ describe('Owner entry and access boundaries', () => {
       'Reviews',
       'Analytics',
       'Schedule',
-      'Services & team',
+      'Services',
+      'Therapists',
       'Packages',
       'Offers & discounts',
       'Settings'
@@ -110,8 +111,10 @@ describe('Owner entry and access boundaries', () => {
     const html = renderAt(<OwnerPortal />, '/owner/packages?spa=108', ['ROLE_SPA_OWNER']);
     expect(isCurrent(html, '/owner/packages?spa=108')).toBe(true);
     expect(isCurrent(html, '/owner/services?spa=108')).toBe(false);
-    const services = renderAt(<OwnerPortal />, '/owner/services', ['ROLE_SPA_OWNER']);
-    expect(services).toContain('Treatments &amp; prices');
+    const therapists = renderAt(<OwnerPortal />, '/owner/therapists?spa=108', ['ROLE_SPA_OWNER']);
+    expect(isCurrent(therapists, '/owner/therapists?spa=108')).toBe(true);
+    expect(isCurrent(therapists, '/owner/services?spa=108')).toBe(false);
+    expect(therapists).not.toContain('owner-subnav');
     const settings = renderAt(<OwnerPortal />, '/owner/onboarding', ['ROLE_SPA_OWNER']);
     expect(settings).toContain('Setup &amp; verification');
     expect(settings).toContain('/owner/photos');

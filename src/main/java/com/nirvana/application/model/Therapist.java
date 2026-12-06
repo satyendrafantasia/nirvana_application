@@ -62,6 +62,11 @@ public class Therapist extends BaseEntity {
     @Column(name = "profile_image_url", length = 1000)
     private String profileImageUrl;
 
+    private String nature;
+
+    @Column(name = "profile_photo_key")
+    private String profilePhotoKey;
+
     // Multiple images stored as json: [{"url":"...","alt":"...","order":1}, ...]
     @Column(name = "images", columnDefinition = "json")
     private String imagesJson;

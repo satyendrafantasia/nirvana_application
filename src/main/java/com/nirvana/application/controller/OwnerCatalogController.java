@@ -37,13 +37,15 @@ public class OwnerCatalogController {
         var therapist=therapists.findByIdAndSpa_Id(id,spaId).orElseThrow(this::missing);
         requireAvailableForRemoval(id);therapist.setIsActive(false);therapist.setIsAvailable(false);
     }
+    private final com.nirvana.application.service.impl.TherapistPhotos photos;
     private final TherapistRepository therapists;
     private final ServiceRepository services;
     public record TherapistInput(@NotBlank @Size(max=255) String name, @Size(max=128) String type,
         @Size(max=2000) String bio, @NotNull Boolean active, @NotNull Boolean available,
-        @NotNull Set<@NotNull Long> serviceIds, Long version, @Size(max=128) String publicName) {}
+        @NotNull Set<@NotNull Long> serviceIds, Long version, @Size(max=128) String publicName,
+        @Pattern(regexp="Professional|Cooperative|") String nature, @Size(max=255) String photoUploadKey, Boolean removePhoto) {}
     public record TherapistView(Long id, String name, String type, String bio, Boolean active,
-        Boolean available, Set<Long> serviceIds, Long version, @Size(max=128) String publicName) {}
+        Boolean available, Set<Long> serviceIds, Long version, String publicName, String nature, String profileImageUrl) {}
     public record ServiceInput(@NotBlank @Size(max=255) String name, @Size(max=2000) String description,
         @NotNull @Min(1) @Max(1440) Integer durationMin, @NotNull @Min(0) @Max(1440) Integer bufferMin,
         @NotNull @Min(0) Integer basePriceCents, @NotBlank @Pattern(regexp="[A-Z]{3}") String currency,
@@ -54,7 +56,7 @@ public class OwnerCatalogController {
     private TherapistView view(Therapist t){
         Set<Long> ids=new HashSet<>();t.getServices().forEach(s->ids.add(s.getId()));
         if(t.getService()!=null)ids.add(t.getService().getId());
-        return new TherapistView(t.getId(),t.getName(),t.getType(),t.getBio(),t.getIsActive(),t.getIsAvailable(),ids,t.getVersion(),t.getPublicName());
+        return new TherapistView(t.getId(),t.getName(),t.getType(),t.getBio(),t.getIsActive(),t.getIsAvailable(),ids,t.getVersion(),t.getPublicName(),t.getNature(),photos.url(t));
     }
     private ServiceView view(Service s){return new ServiceView(s.getId(),s.getName(),s.getDescription(),s.getDurationMin(),s.getBufferMin(),s.getBasePriceCents(),s.getCurrency(),s.getIsActive(),s.getCategory(),s.getIsVisibleOnMarketplace());}
     private String clean(String value){return value==null || value.isBlank()?null:value.trim();}
@@ -112,6 +114,8 @@ public class OwnerCatalogController {
         var assigned=services.findAllById(in.serviceIds());
         if(assigned.size()!=in.serviceIds().size() || assigned.stream().anyMatch(s->!Objects.equals(s.getSpa().getId(),t.getSpa().getId())))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Services must belong to this spa");
+        if (in.nature()!=null) t.setNature(clean(in.nature()));
+        photos.change(t,in.photoUploadKey(),Boolean.TRUE.equals(in.removePhoto()));
         t.setName(in.name().trim());t.setDisplayName(in.name().trim());t.setType(clean(in.type()));t.setPublicName(clean(in.publicName()));t.setBio(in.bio());
         t.setIsActive(in.active());t.setIsAvailable(in.available());t.setService(null);
         t.getServices().clear();t.getServices().addAll(assigned);

@@ -98,6 +98,35 @@ class OwnerScheduleTest {
     long matches(long slot) throws Exception {return lookup(slot).findValues("therapistId").stream().filter(n->n.asLong()==1).count();}
     Map<String,String> interval(String kind,int start,int end){return Map.of("kind",kind,"start",time(start,0),"end",time(end,0));}
     Reply hours(List<?> list)throws Exception{return owner(put(BASE+"/therapists/1/days/"+day),Map.of("intervals",list));}
+    @Test @Transactional void ownerManagesTherapistProfile() throws Exception {
+        String path="/api/owner/spas/1/therapists";
+        var input=new HashMap<String,Object>(Map.of("name","Profile fixture","active",true,"available",true,
+                "nature","Professional","serviceIds",List.of(1)));
+        var created=ok(owner(post(path),input));
+        assertEquals("Professional",created.path("nature").asText());
+        assertTrue(created.path("profileImageUrl").isNull() || created.path("profileImageUrl").isMissingNode());
+        long id=created.get("id").asLong();
+        input.put("nature","Cooperative");
+        input.put("version",created.get("version").asLong());
+        var updated=ok(owner(put(path+"/"+id),input));
+        assertEquals("Cooperative",updated.path("nature").asText());
+        assertTrue(ok(owner(get(path),null)).findValuesAsText("nature").contains("Cooperative"));
+        input.put("nature","Other");
+        assertEquals(400,owner(put(path+"/"+id),input).status());
+        assertEquals(403,call(delete(path+"/"+id),3,"ROLE_USER",null).status());
+        ok(owner(delete(path+"/"+id),null));
+        entityManager.flush();
+        assertFalse(jdbc.queryForObject("select is_active from therapist where id=?",Boolean.class,id));
+    }
+
+    @Test @Transactional void removalPreservesUpcomingNamedBooking() throws Exception {
+        ok(hours(List.of(interval("WORK",10,18))));
+        var result=book(slot(11,0,1),true);
+        assertEquals(2,result.status()/100,()->result.body().toString());
+        assertEquals(409,owner(delete("/api/owner/spas/1/therapists/1"),null).status());
+        assertEquals(1L,jdbc.queryForObject("select therapist_id from booking where id=?",Long.class,result.body().get("bookingId").asLong()));
+    }
+
     @Test @Transactional void frontDeskReceiptAndMovePreserveCustomerAndCapacity() throws Exception {
         ok(hours(List.of(interval("WORK",10,18))));
         long first=slot(11,0,1), next=slot(15,0,1);

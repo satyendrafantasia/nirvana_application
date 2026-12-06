@@ -44,15 +44,8 @@ export const ownerTabs: { label: string; to: string; sections: string[]; pages?:
   { label: 'Reviews', to: '/owner/reviews', sections: ['reviews'] },
   { label: 'Analytics', to: '/owner/analytics', sections: ['analytics'] },
   { label: 'Schedule', to: '/owner/availability', sections: ['availability'] },
-  {
-    label: 'Services & team',
-    to: '/owner/services',
-    sections: ['services', 'therapists'],
-    pages: [
-      { label: 'Treatments & prices', to: '/owner/services', section: 'services' },
-      { label: 'Therapists', to: '/owner/therapists', section: 'therapists' }
-    ]
-  },
+  { label: 'Services', to: '/owner/services', sections: ['services'] },
+  { label: 'Therapists', to: '/owner/therapists', sections: ['therapists'] },
   { label: 'Packages', to: '/owner/packages', sections: ['packages'] },
   { label: 'Offers & discounts', to: '/owner/offers', sections: ['offers'] },
   {

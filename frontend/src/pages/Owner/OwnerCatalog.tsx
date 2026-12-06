@@ -1,6 +1,6 @@
 import { showToast } from '../../components/common/Toast';
 import { Link } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import client, { errorMessage } from '../../api/client';
 import Fields from '../../features/Fields';
@@ -32,6 +32,7 @@ const therapistSchema: Schema = {
     publicName: { type: 'string', maxLength: 128 },
     type: { type: 'string', maxLength: 128 },
     bio: { type: 'string', maxLength: 2000 },
+    nature: { type: 'string', enum: ['Professional', 'Cooperative'] },
     active: { type: 'boolean' },
     available: { type: 'boolean' }
   }
@@ -61,6 +62,21 @@ export default function OwnerCatalog({
   const qc = useQueryClient();
   const [value, setValue] = useState<RecordValue>(defaults(kind));
   const [editing, setEditing] = useState<string>();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File>();
+  const [preview, setPreview] = useState('');
+  const [removePhoto, setRemovePhoto] = useState(false);
+  useEffect(() => {
+    if (!photo) { setPreview(''); return; }
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+  const resetPhoto = () => {
+    setPhoto(undefined);
+    setRemovePhoto(false);
+    if (photoInput.current) photoInput.current.value = '';
+  };
   const path =
     kind === 'packages' ? `/api/v1/spa/${spaId}/packages` : `/api/owner/spas/${spaId}/${kind}`;
   const key = ['owner-catalog', spaId, kind];
@@ -110,7 +126,7 @@ export default function OwnerCatalog({
       (await client.get<{ names: boolean; labels: boolean }>(visibilityPath)).data
   });
   const refreshAvailability = () => {
-    for (const queryKey of [['therapist-directory'], ['slots'], ['reschedule'], ['my-bookings']])
+    for (const queryKey of [['therapist-directory'], ['owner-schedule', spaId], ['slot-therapists'], ['slots'], ['reschedule'], ['my-bookings']])
       void qc.invalidateQueries({ queryKey });
   };
   const publish = useMutation({
@@ -127,12 +143,34 @@ export default function OwnerCatalog({
       client.delete(
         kind === 'packages' ? '/api/owner/spas/' + spaId + '/desk/packages/' + id : path + '/' + id
       ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key })
+    onSuccess: () => {
+      if (kind === 'therapists') {
+        refreshAvailability();
+        setEditing(undefined);
+        setValue(defaults(kind));
+        resetPhoto();
+        showToast('Therapist removed from active scheduling.', 'success');
+      }
+      return qc.invalidateQueries({ queryKey: key });
+    }
   });
   const action = useMutation({
     mutationFn: async () => {
       const body = { ...value };
       delete body.id;
+      if (kind === 'therapists') {
+        delete body.profileImageUrl;
+        if (photo) {
+          if (!['image/jpeg','image/png','image/webp'].includes(photo.type) || !photo.size || photo.size > 10 * 1024 * 1024)
+            throw new Error('Choose a JPEG, PNG or WebP image up to 10 MiB.');
+          const { data } = await client.post('/api/media/presign', {
+            spaId: Number(spaId), fileName: photo.name, sizeBytes: photo.size, contentType: photo.type, mediaType: 'IMAGE'
+          });
+          const uploaded = await fetch(data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': photo.type }, body: photo });
+          if (!uploaded.ok) throw new Error('Could not upload the therapist photo. Please try again.');
+          body.photoUploadKey = data.objectKey;
+        } else if (removePhoto) body.removePhoto = true;
+      }
       if (kind === 'packages') {
         const sameLevel = records.data?.find((r) => r.level === body.level);
         if (sameLevel && String(sameLevel.id) !== editing)
@@ -157,6 +195,7 @@ export default function OwnerCatalog({
       showToast(kind === 'therapists' ? 'Therapist saved.' : kind === 'packages' ? 'Package saved.' : 'Service saved.', 'success');
       setValue(defaults(kind));
       setEditing(undefined);
+      resetPhoto();
     }
   });
   const schema =
@@ -202,7 +241,11 @@ export default function OwnerCatalog({
         {records.data?.length === 0 && <p>No {kind} yet. Add your first one.</p>}
         {records.data?.map((row) => (
           <article className="border rounded-xl p-4 space-y-2" key={String(row.id)}>
+            {kind === 'therapists' && typeof row.profileImageUrl === 'string' && row.profileImageUrl && (
+              <img src={row.profileImageUrl} alt="" className="h-14 w-14 rounded-full object-cover" />
+            )}
             <h3 className="font-semibold">{String(row.name || row.title || row.level)}</h3>
+            {kind === 'therapists' && !!row.nature && <p className="text-sm">Nature · {String(row.nature)}</p>}
             <p>
               {kind === 'packages'
                 ? `${row.price} · ${row.freeSessionsCount} sessions · ${row.archived ? 'Archived' : row.status}`
@@ -269,6 +312,7 @@ export default function OwnerCatalog({
             {kind === 'therapists' && Boolean(row.active) && (
               <Button
                 variant="ghost"
+                disabled={retire.isPending || action.isPending}
                 onClick={() => {
                   if (window.confirm('Remove this therapist from active scheduling?'))
                     retire.mutate(String(row.id));
@@ -281,6 +325,7 @@ export default function OwnerCatalog({
               variant="secondary"
               disabled={action.isPending}
               onClick={() => {
+                resetPhoto();
                 setEditing(String(row.id));
                 setValue({ ...row });
                 action.reset();
@@ -308,6 +353,16 @@ export default function OwnerCatalog({
             selection. Type is the optional customer-facing profile label.
           </p>
         )}
+        {kind === 'therapists' && <fieldset className="space-y-2" disabled={action.isPending}>
+          <label className="block font-medium">Profile photo (optional)
+            <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block max-w-full text-sm"
+              onChange={e => { setPhoto(e.target.files?.[0]); setRemovePhoto(false); }} />
+          </label>
+          {(preview || (!removePhoto && !!value.profileImageUrl)) && <>
+            <img src={preview || String(value.profileImageUrl)} alt="Therapist profile preview" className="h-20 w-20 rounded-xl object-cover" />
+            <button type="button" className="underline text-sm" onClick={() => { resetPhoto(); setRemovePhoto(true); }}>Remove photo</button>
+          </>}
+        </fieldset>}
         <Fields schema={schema} value={value} onChange={(v) => setValue(v as RecordValue)} />
         {kind === 'services' && (
           <p className="text-sm">
@@ -454,6 +509,7 @@ export default function OwnerCatalog({
             type="button"
             disabled={action.isPending}
             onClick={() => {
+              resetPhoto();
               setEditing(undefined);
               setValue(defaults(kind));
               action.reset();

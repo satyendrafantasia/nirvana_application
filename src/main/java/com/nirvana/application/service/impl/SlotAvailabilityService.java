@@ -26,6 +26,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SlotAvailabilityService {
 
+    private final TherapistPhotos therapistPhotos;
     private final StandardAppointmentSlots standardSlots;
     private final TherapistRoster roster;
     private final SessionAllocation allocation;
@@ -353,7 +354,7 @@ public class SlotAvailabilityService {
                         therapist.getId(),
                         staff?therapist.getName():therapist.getPublicName(),
                         staff?therapist.getDisplayName():therapist.getPublicName(),
-                        therapist.getProfileImageUrl(),
+                        therapistPhotos.url(therapist),
                         labels?therapist.getType():null,
                         true
                 ))
