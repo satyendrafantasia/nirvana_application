@@ -5,7 +5,7 @@ import { requestOtp } from '../../api/authApi';
 import { sendEmailLink } from '../../api/emailLinks';
 import { isAxiosError } from 'axios';
 import client, { errorMessage } from '../../api/client';
-import { useGoogleAuth } from '../../api/googleAuth';
+import { googleLinkOptions, useGoogleAuth } from '../../api/googleAuth';
 import { otpBody, usePhoneCode } from '../../api/phoneCodes';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
@@ -13,16 +13,8 @@ import Input from '../../components/common/Input';
 export default function ConnectGoogle({ account }: { account: Account }) {
   const google = useGoogleAuth();
   const qc = useQueryClient();
-  const key = ['google-link', account.id];
-  const status = useQuery({
-    queryKey: key,
-    queryFn: async () =>
-      (
-        await client.get<{ customer: boolean; email: string | null; recentEmailLink: boolean }>(
-          '/api/me/account/google'
-        )
-      ).data
-  });
+  const options = googleLinkOptions(account.id);
+  const status = useQuery(options);
   const phone = usePhoneCode();
   const [challenge, setChallenge] = useState('');
   const [code, setCode] = useState('');
@@ -39,7 +31,7 @@ export default function ConnectGoogle({ account }: { account: Account }) {
           idToken,
           loginToken: proof || undefined
         });
-        qc.setQueryData(key, data);
+        qc.setQueryData(options.queryKey, data);
         setProof('');
       } else if (challenge) {
         const { data } = await client.post('/api/auth/login/otp/verify', {

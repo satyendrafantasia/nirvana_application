@@ -2,6 +2,13 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import client from './client';
 import { loadFirebase, PhoneCodeConfig } from './phoneCodes';
 
+export const googleLinkOptions = (accountId: number) => queryOptions({
+  queryKey: ['google-link', accountId],
+  queryFn: async () => (await client.get<{
+    customer: boolean; email: string | null; recentEmailLink: boolean
+  }>('/api/me/account/google')).data
+});
+
 export const googleAuthOptions = queryOptions({
   queryKey: ['firebase-google-config'],
   staleTime: Infinity,

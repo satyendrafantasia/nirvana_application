@@ -60,3 +60,33 @@ test('mobile section picker reaches referrals, benefits and privacy without hori
   await page.goto('/me/settings?section=unknown');
   await expect(picker).toHaveValue('profile');
 });
+
+test('profile displays the linked Google email when the contact email is missing', async ({ page }) => {
+  await page.route('**/api/me/account', route => route.fulfill({ json: {
+    id: 7, firstName: 'Mira', email: null, phone: null, emailVerified: false, phoneVerified: false,
+    timezone: 'Asia/Kolkata', marketingOptIn: false
+  } }));
+  await page.route('**/api/me/account/google', route => route.fulfill({ json: {
+    customer: true, email: 'linked@example.test', recentEmailLink: false
+  } }));
+  await page.goto('/me/settings');
+  const contacts = page.locator('.account-contacts');
+  await expect(contacts.getByText('Google sign-in email')).toBeVisible();
+  await expect(contacts.getByText('linked@example.test')).toBeVisible();
+  await expect(contacts.getByText('No phone number added')).toBeVisible();
+});
+
+test('profile prefers the account contact email and shows its saved phone number', async ({ page }) => {
+  await page.route('**/api/me/account', route => route.fulfill({ json: {
+    id: 7, firstName: 'Mira', email: 'contact@example.test', phone: '+12025550123',
+    emailVerified: true, phoneVerified: true, timezone: 'Asia/Kolkata', marketingOptIn: false
+  } }));
+  await page.route('**/api/me/account/google', route => route.fulfill({ json: {
+    customer: true, email: 'linked@example.test', recentEmailLink: false
+  } }));
+  await page.goto('/me/settings');
+  const contacts = page.locator('.account-contacts');
+  await expect(contacts.getByText('contact@example.test')).toBeVisible();
+  await expect(contacts.getByText('+12025550123')).toBeVisible();
+  await expect(contacts.getByText('linked@example.test')).toHaveCount(0);
+});

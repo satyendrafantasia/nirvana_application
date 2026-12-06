@@ -1,4 +1,5 @@
 import { showToast } from '../../components/common/Toast';
+import { googleLinkOptions } from '../../api/googleAuth';
 import ConnectGoogle from './ConnectGoogle';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -129,6 +130,8 @@ function AccountDashboard({ account }: { account: Account }) {
 
 function Profile({ account }: { account: Account }) {
   const { user, setUser } = useAuth();
+  const linked = useQuery({ ...googleLinkOptions(account.id), enabled: !account.email });
+  const googleEmail = !account.email && linked.data?.email;
   const qc = useQueryClient();
   const [form, setForm] = useState<ProfileInput>({
     firstName: account.firstName || '',
@@ -166,15 +169,17 @@ function Profile({ account }: { account: Account }) {
       </h2>
       <dl className="account-contacts">
         <div>
-          <dt>Email</dt>
+          <dt>{googleEmail ? 'Google sign-in email' : 'Email'}</dt>
           <dd className="inline">
-            {account.email || 'Not set'}
+            {account.email || googleEmail || (linked.isError
+              ? <button type="button" className="underline" onClick={() => void linked.refetch()}>Retry email lookup</button>
+              : linked.isPending ? 'Checking linked email…' : 'No email added')}
             {account.email && !account.emailVerified && ' (not verified)'}
           </dd>
         </div>
         <div>
           <dt>Phone</dt>
-          <dd className="inline">{account.phone || 'Not set'}</dd>
+          <dd className="inline">{account.phone || 'No phone number added'}</dd>
         </div>
       </dl>
       <p className="text-sm text-slate-600">
